@@ -2,11 +2,11 @@
 
 import type { Ed25519PublicKey } from '@session/util-crypto/keys';
 import { useWallet } from '@session/wallet/hooks/useWallet';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { type Address, zeroAddress } from 'viem';
 import { readContract } from 'wagmi/actions';
-import { ServiceNodeRewardsAbi } from '../abis';
+import { SENTAbi, ServiceNodeRewardsAbi } from '../abis';
 import { SENT_DECIMALS, SENT_SYMBOL, addresses } from '../constants';
 import { readIfImplemented } from '../optional-read';
 import {
@@ -119,6 +119,43 @@ export function useStakingTokens() {
     decimals,
     decimalsStatus,
   ]);
+}
+
+export type TokenInfo = { symbol: string; decimals: number };
+
+/**
+ * Each token's symbol and decimals, in the order of `tokens`: SESH's from its constants, any other
+ * token's read from its contract. Undefined while a token's are loading.
+ */
+export function useTokenInfos(tokens: Array<Address>): Array<TokenInfo | undefined> {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const sesh = addresses.Token[stakingChainId].toLowerCase();
+
+  const results = useQueries({
+    queries: tokens.map((token) => ({
+      queryKey: ['tokenInfo', stakingChainId, token.toLowerCase()],
+      queryFn: async (): Promise<TokenInfo> => {
+        if (token.toLowerCase() === sesh) return { symbol: SENT_SYMBOL, decimals: SENT_DECIMALS };
+        const read = <F extends 'symbol' | 'decimals'>(functionName: F) =>
+          readContract(config, {
+            abi: SENTAbi,
+            address: token,
+            functionName,
+            chainId: stakingChainId,
+          });
+        const [symbol, decimals] = await Promise.all([read('symbol'), read('decimals')]);
+        return { symbol, decimals };
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+    })),
+  });
+  return results.map(({ data }) => data);
+}
+
+/** A token's symbol and decimals (see {@link useTokenInfos}). */
+export function useTokenInfo(address?: Address | null) {
+  return useTokenInfos(address ? [address] : [])[0];
 }
 
 /** The staking token at `address`: a node's `staking_token` (see {@link stakingTokenFor}). */

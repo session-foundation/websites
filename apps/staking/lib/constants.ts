@@ -209,7 +209,7 @@ export const SESSION_NODE_TIME = (chainId?: number) =>
 
 export enum DYNAMIC_MODULE {
   /** The number of decimal places to round SENT values to */
-  SENT_ROUNDED_DECIMALS = 2,
+  ROUNDED_DECIMALS = 2,
 }
 
 const MEDIAN_GAS_PRICE_ARBITRUM_ONE_2024 = 67681024783n;

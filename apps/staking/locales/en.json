@@ -332,14 +332,20 @@
         "amountClaimableTooltip": "Unlocked amount able to be claimed.",
         "buttons": {
           "submit": "Claim {tokenSymbol}",
-          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount} {gasTokenSymbol}"
+          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount} {gasTokenSymbol}",
+          "submitAll": "Claim",
+          "submitAllAria": "Claim {tokenAmount} with a claim gas fee of {gasAmount} {gasTokenSymbol}"
         },
         "alert": {
           "gasFetchFailedUpdateBalance": "Failed to fetch fee estimate for updating rewards balance. Fee estimate may be inaccurate.",
           "gasFetchFailedClaimRewards": "Failed to fetch fee estimate for claiming rewards. Fee estimate may be inaccurate.",
           "highGas": "The price of gas is higher than usual."
         },
-        "successToast": "Claimed {tokenAmount} on Arbitrum"
+        "successToast": "Claimed {tokenAmount} on Arbitrum",
+        "partialClaim": "This claim pays <amount></amount> now: the claim limit or the contract's funds cap it. Claim the rest later.",
+        "leftToClaim": "<amount></amount> is still to claim, once the claim limit resets or the contract has the funds.",
+        "upgradePending": "Claims are paused until the rewards contract is upgraded for the hard fork. Your rewards are kept and can be claimed after it.",
+        "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes."
       },
       "error": "An error occurred while fetching the signature for your unclaimed rewards. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",

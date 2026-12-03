@@ -1,4 +1,4 @@
-import { formatSENT, parseSENT } from '../util';
+import { encodeRewardsBalances, formatSENT, parseSENT } from '../util';
 
 // #region - formatSENT
 
@@ -42,3 +42,20 @@ describe('parseSENT', () => {
 });
 
 // #endregion
+
+describe('encodeRewardsBalances', () => {
+  test('packs each token and its 32-byte amount, in order', () => {
+    const encoded = encodeRewardsBalances([
+      { token: '0x0D8DC3494421F70A74767bD6BCdc187F141fa4c3', amount: 0x2e225278n },
+      { token: '0xbA8348828e7Ba0B9b914c50CF8B81C2A539243f7', amount: 0x123de9ab152680c4709en },
+    ]);
+    expect(encoded).toBe(
+      `0x0d8dc3494421f70a74767bd6bcdc187f141fa4c3${'2e225278'.padStart(64, '0')}` +
+        `ba8348828e7ba0b9b914c50cf8b81c2a539243f7${'123de9ab152680c4709e'.padStart(64, '0')}`
+    );
+  });
+
+  test('is empty for no balances', () => {
+    expect(encodeRewardsBalances([])).toBe('0x');
+  });
+});

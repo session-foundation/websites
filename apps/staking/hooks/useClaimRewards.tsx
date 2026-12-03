@@ -3,11 +3,15 @@
 import { getContractErrorName } from '@session/contracts';
 import {
   type UpdateRewardsBalanceArgs,
+  type UpdateRewardsBalancesArgs,
   useClaimRewardsQuery,
   useUpdateRewardsBalanceQuery,
+  useUpdateRewardsBalancesQuery,
 } from '@session/contracts/hooks/ServiceNodeRewards';
+import type { BlsRewardsSignature } from '@session/staking-api-js/schema';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import type { Address } from 'viem';
 
 import {
   formatAndHandleLocalizedContractErrorMessages,
@@ -15,14 +19,42 @@ import {
 } from '@/lib/contracts';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 
+/** A signed SESH amount (before the hard fork), or the signed balances of every reward token. */
+export type ClaimRewardsArgs = UpdateRewardsBalanceArgs | UpdateRewardsBalancesArgs;
+
+const isMultiToken = (args?: ClaimRewardsArgs): args is UpdateRewardsBalancesArgs =>
+  !!args && 'balances' in args;
+
+/** The balance update a network signature allows, or null when it carries no amount. */
+export function claimRewardsArgsFromSignature(
+  address: Address,
+  signature: BlsRewardsSignature
+): ClaimRewardsArgs | null {
+  const common = {
+    address,
+    blsSignature: signature.signature,
+    excludedSigners: signature.non_signer_indices,
+  };
+  if (signature.balances) {
+    return {
+      ...common,
+      balances: signature.balances.map(({ token, amount }) => ({
+        token: token as Address,
+        amount,
+      })),
+    };
+  }
+  return signature.amount !== undefined ? { ...common, rewards: signature.amount } : null;
+}
+
 /**
  * Hook to claim rewards. This executes the claim rewards flow:
- * 1. Updates the rewards balance
- * 2. Claims the rewards
- * @param defaultArgs - The default arguments for the hook. @see {@link UpdateRewardsBalanceArgs}
+ * 1. Updates the rewards balance: one SESH amount, or every token's balance from the hard fork
+ * 2. Claims the rewards, of every token
+ * @param defaultArgs - The default arguments for the hook. @see {@link ClaimRewardsArgs}
  * @returns The claim rewards hook.
  */
-export default function useClaimRewards(defaultArgs?: UpdateRewardsBalanceArgs) {
+export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
   const [enabled, setEnabled] = useState<boolean>(false);
   const [skipUpdateBalance, setSkipUpdateBalance] = useState<boolean>(false);
 
@@ -32,8 +64,11 @@ export default function useClaimRewards(defaultArgs?: UpdateRewardsBalanceArgs) 
 
   const vestingContractAddress = useActiveVestingContractAddress();
 
+  const multiToken = isMultiToken(defaultArgs);
+  // Only the query with default args estimates its gas, so the other one stays idle.
+  const singleTokenQuery = useUpdateRewardsBalanceQuery(multiToken ? undefined : defaultArgs);
+  const multiTokenQuery = useUpdateRewardsBalancesQuery(multiToken ? defaultArgs : undefined);
   const {
-    updateRewardsBalance,
     fee: updateBalanceFee,
     gasPrice: updateBalanceGasPrice,
     gasAmount: updateBalanceGasAmountEstimate,
@@ -43,7 +78,12 @@ export default function useClaimRewards(defaultArgs?: UpdateRewardsBalanceArgs) 
     simulateError: updateBalanceSimulateError,
     writeError: updateBalanceWriteError,
     transactionError: updateBalanceTransactionError,
-  } = useUpdateRewardsBalanceQuery(defaultArgs);
+  } = multiToken ? multiTokenQuery : singleTokenQuery;
+
+  const updateBalance = (args: ClaimRewardsArgs) =>
+    isMultiToken(args)
+      ? multiTokenQuery.updateRewardsBalances(args)
+      : singleTokenQuery.updateRewardsBalance(args);
 
   const {
     claimRewards,
@@ -66,10 +106,10 @@ export default function useClaimRewards(defaultArgs?: UpdateRewardsBalanceArgs) 
     [claimContractCallStatus]
   );
 
-  const updateBalanceAndClaimRewards = (args: UpdateRewardsBalanceArgs) => {
+  const updateBalanceAndClaimRewards = (args: ClaimRewardsArgs) => {
     setEnabled(true);
     if (!skipUpdateBalance) {
-      updateRewardsBalance(args);
+      updateBalance(args);
     }
   };
 

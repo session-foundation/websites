@@ -7,6 +7,7 @@ import { QUERY } from '@/lib/constants';
 import { getRewardsClaimSignature } from '@/lib/queries/getRewardsClaimSignature';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { useStakingTokens } from '@session/contracts/hooks/StakingTokens';
 import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
 import { useMount } from '@session/util-react/hooks/useMount';
 import { useState } from 'react';
@@ -17,7 +18,16 @@ export function ClaimTokensDialog({
   dictionary,
   refetchBalance,
 }: { address: Address; dictionary: ClaimDict; refetchBalance?: () => void }) {
-  const { canClaim, isClaimOverLimit, refetch } = useNetworkBalances({ addressOverride: address });
+  const {
+    canClaim,
+    isClaimOverLimit: isSeshClaimOverLimit,
+    refetch,
+  } = useNetworkBalances({
+    addressOverride: address,
+  });
+  // Before the upgrade a claim over the limit reverts; the upgraded contract pays what it can.
+  const { newToken, isLoading: isLoadingTokens } = useStakingTokens();
+  const isClaimOverLimit = isSeshClaimOverLimit && !isLoadingTokens && !newToken;
 
   const { data: claimData, isError } = useStakingBackendQueryWithParams(
     getRewardsClaimSignature,

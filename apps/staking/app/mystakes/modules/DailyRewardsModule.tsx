@@ -57,7 +57,7 @@ export default function DailyRewardsModule({
       size={size}
       variant={variant}
     >
-      {formatSENTBigInt(dailyRewardAmount, DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS)}
+      {formatSENTBigInt(dailyRewardAmount, DYNAMIC_MODULE.ROUNDED_DECIMALS)}
     </DynamicModuleCard>
   );
 }

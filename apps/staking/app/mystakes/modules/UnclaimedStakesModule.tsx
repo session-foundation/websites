@@ -2,11 +2,11 @@
 
 import DynamicModuleCard from '@/app/mystakes/modules/DynamicModuleCard';
 import type { AddressModuleProps } from '@/app/mystakes/modules/types';
+import { TokenAmountList, amountsOf } from '@/components/TokenAmounts';
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { DYNAMIC_MODULE, URL } from '@/lib/constants';
 import { externalLink } from '@/lib/locale-defaults';
 import type { QUERY_STATUS } from '@/lib/query';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import { useTranslations } from 'next-intl';
 
 export default function UnclaimedStakesModule({
@@ -17,7 +17,7 @@ export default function UnclaimedStakesModule({
 }: AddressModuleProps) {
   const dict = useTranslations('modules.unclaimedStakes');
 
-  const { claimableStakes, status, refetch, enabled } = useNetworkBalances({
+  const { byToken, status, refetch, enabled } = useNetworkBalances({
     addressOverride,
   });
 
@@ -33,7 +33,10 @@ export default function UnclaimedStakesModule({
       size={size}
       variant={variant}
     >
-      {formatSENTBigInt(claimableStakes, DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS)}
+      <TokenAmountList
+        amounts={amountsOf(byToken, 'claimableStakes')}
+        decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS}
+      />
     </DynamicModuleCard>
   );
 }

@@ -282,12 +282,17 @@ export const rewardsInfoSchema = z.object({
   claimed_stakes: z.coerce.bigint(),
   /** Amount of tokens that have been claimed from the rewards that have been earned from the nodes this address has staked into. */
   claimed_rewards: z.coerce.bigint(),
+  /** The token these amounts are in. Absent from backends before the upgrade: SESH. */
+  token: ethereumAddressSchema.nullish(),
 });
 
 export type BlsRewardsInfo = z.infer<typeof rewardsInfoSchema>;
 
 export const blsRewardsResponseSchema = z.object({
+  /** SESH's rewards */
   rewards: rewardsInfoSchema,
+  /** Every token's rewards, by token address. Absent from backends before the upgrade. */
+  rewards_by_token: z.record(z.string(), rewardsInfoSchema).optional(),
   network: networkInfoSchema,
   t: z.number(),
 });
@@ -297,8 +302,12 @@ export type BlsRewardsResponse = z.infer<typeof blsRewardsResponseSchema>;
 export const blsRewardsSignatureSchema = z.object({
   aggregate_pubkey: z.string(),
   /** The lifetime amount that the address can submit to the smart contract (the claimed amount
-   *  allowed will be this minus any previously claimed amounts)*/
-  amount: z.coerce.bigint(),
+   *  allowed will be this minus any previously claimed amounts). Before the hard fork only. */
+  amount: z.coerce.bigint().optional(),
+  /** From the hard fork: each token's lifetime amount, in the order the network signed them. */
+  balances: z
+    .array(z.object({ token: ethereumAddressSchema, amount: z.coerce.bigint() }))
+    .optional(),
   /** The appchain blockchain height that the rewards have been calculated for */
   height: z.number(),
   /** The message that has been signed by the network */
