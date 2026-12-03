@@ -40,6 +40,29 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [
       {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'X',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'Y',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct BN256G1.G1Point',
+        name: 'pubkey',
+        type: 'tuple',
+      },
+    ],
+    name: 'BLSPubkeyDoesNotExist',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint64',
         name: 'serviceNodeID',
         type: 'uint64',
@@ -74,7 +97,7 @@ export const ServiceNodeRewardsAbi = [
       },
       {
         internalType: 'address',
-        name: 'contributor',
+        name: 'caller',
         type: 'address',
       },
     ],
@@ -134,6 +157,27 @@ export const ServiceNodeRewardsAbi = [
     type: 'error',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint64',
+        name: 'serviceNodeID',
+        type: 'uint64',
+      },
+      {
+        internalType: 'uint256',
+        name: 'addedTimestamp',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'currenttime',
+        type: 'uint256',
+      },
+    ],
+    name: 'ExitTooEarly',
+    type: 'error',
+  },
+  {
     inputs: [],
     name: 'ExpectedPause',
     type: 'error',
@@ -146,17 +190,12 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [
       {
-        internalType: 'address',
-        name: 'operator',
-        type: 'address',
-      },
-      {
-        internalType: 'address',
-        name: 'contributor',
-        type: 'address',
+        internalType: 'uint16',
+        name: 'fee',
+        type: 'uint16',
       },
     ],
-    name: 'FirstContributorMismatch',
+    name: 'FeeTooHigh',
     type: 'error',
   },
   {
@@ -183,6 +222,22 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [],
     name: 'InsufficientNodes',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'operatorStake',
+        type: 'uint256',
+      },
+    ],
+    name: 'InsufficientOperatorContribution',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'InsufficientRewardFunds',
     type: 'error',
   },
   {
@@ -219,6 +274,11 @@ export const ServiceNodeRewardsAbi = [
     type: 'error',
   },
   {
+    inputs: [],
+    name: 'InvalidRewardsList',
+    type: 'error',
+  },
+  {
     inputs: [
       {
         internalType: 'uint64',
@@ -251,29 +311,8 @@ export const ServiceNodeRewardsAbi = [
     type: 'error',
   },
   {
-    inputs: [
-      {
-        internalType: 'uint64',
-        name: 'serviceNodeID',
-        type: 'uint64',
-      },
-      {
-        internalType: 'uint256',
-        name: 'addedTimestamp',
-        type: 'uint256',
-      },
-      {
-        internalType: 'uint256',
-        name: 'currenttime',
-        type: 'uint256',
-      },
-    ],
-    name: 'LiquidationTooEarly',
-    type: 'error',
-  },
-  {
     inputs: [],
-    name: 'LiquidatorRewardsTooLow',
+    name: 'LiquidatorPenaltyTooHigh',
     type: 'error',
   },
   {
@@ -289,6 +328,17 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [],
     name: 'MaxPubkeyAggregationsExceeded',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'ed25519Pubkey',
+        type: 'uint256',
+      },
+    ],
+    name: 'NotGrandfathered',
     type: 'error',
   },
   {
@@ -424,6 +474,17 @@ export const ServiceNodeRewardsAbi = [
     type: 'error',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'ZeroContribution',
+    type: 'error',
+  },
+  {
     anonymous: false,
     inputs: [
       {
@@ -453,6 +514,12 @@ export const ServiceNodeRewardsAbi = [
     anonymous: false,
     inputs: [
       {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
         indexed: false,
         internalType: 'uint256',
         name: 'newThreshold',
@@ -460,6 +527,19 @@ export const ServiceNodeRewardsAbi = [
       },
     ],
     name: 'ClaimThresholdUpdated',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'newWindow',
+        type: 'uint256',
+      },
+    ],
+    name: 'GrandfatherWindowUpdated',
     type: 'event',
   },
   {
@@ -481,11 +561,23 @@ export const ServiceNodeRewardsAbi = [
       {
         indexed: false,
         internalType: 'uint256',
-        name: 'newValue',
+        name: 'liquidatorRatio',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'poolRatio',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'recipientRatio',
         type: 'uint256',
       },
     ],
-    name: 'LiquidatorRewardRatioUpdated',
+    name: 'LiquidationRatiosUpdated',
     type: 'event',
   },
   {
@@ -625,6 +717,114 @@ export const ServiceNodeRewardsAbi = [
     inputs: [
       {
         indexed: true,
+        internalType: 'uint64',
+        name: 'serviceNodeID',
+        type: 'uint64',
+      },
+      {
+        indexed: false,
+        internalType: 'address',
+        name: 'initiator',
+        type: 'address',
+      },
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'X',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'Y',
+            type: 'uint256',
+          },
+        ],
+        indexed: false,
+        internalType: 'struct BN256G1.G1Point',
+        name: 'pubkey',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'serviceNodePubkey',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'serviceNodeSignature1',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'serviceNodeSignature2',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint16',
+            name: 'fee',
+            type: 'uint16',
+          },
+        ],
+        indexed: false,
+        internalType: 'struct IServiceNodeRewards.ServiceNodeParams',
+        name: 'serviceNode',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            components: [
+              {
+                internalType: 'address',
+                name: 'addr',
+                type: 'address',
+              },
+              {
+                internalType: 'address',
+                name: 'beneficiary',
+                type: 'address',
+              },
+            ],
+            internalType: 'struct IServiceNodeRewards.Staker',
+            name: 'staker',
+            type: 'tuple',
+          },
+          {
+            internalType: 'uint256',
+            name: 'stakedAmount',
+            type: 'uint256',
+          },
+        ],
+        indexed: false,
+        internalType: 'struct IServiceNodeRewards.Contributor[]',
+        name: 'contributors',
+        type: 'tuple[]',
+      },
+    ],
+    name: 'NewServiceNodeV3',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'newRequirement',
+        type: 'uint256',
+      },
+    ],
+    name: 'NewTokenStakingRequirementUpdated',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
         internalType: 'address',
         name: 'previousOwner',
         type: 'address',
@@ -675,35 +875,15 @@ export const ServiceNodeRewardsAbi = [
     anonymous: false,
     inputs: [
       {
-        indexed: false,
-        internalType: 'uint256',
-        name: 'newValue',
-        type: 'uint256',
-      },
-    ],
-    name: 'PoolShareOfLiquidationRatioUpdated',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: false,
-        internalType: 'uint256',
-        name: 'newValue',
-        type: 'uint256',
-      },
-    ],
-    name: 'RecipientRatioUpdated',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
         indexed: true,
         internalType: 'address',
         name: 'recipientAddress',
+        type: 'address',
+      },
+      {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
         type: 'address',
       },
       {
@@ -732,6 +912,12 @@ export const ServiceNodeRewardsAbi = [
         type: 'address',
       },
       {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
         indexed: false,
         internalType: 'uint256',
         name: 'amount',
@@ -753,7 +939,7 @@ export const ServiceNodeRewardsAbi = [
       {
         indexed: false,
         internalType: 'address',
-        name: 'operator',
+        name: 'initiator',
         type: 'address',
       },
       {
@@ -796,7 +982,7 @@ export const ServiceNodeRewardsAbi = [
       {
         indexed: false,
         internalType: 'address',
-        name: 'contributor',
+        name: 'initiator',
         type: 'address',
       },
       {
@@ -833,7 +1019,7 @@ export const ServiceNodeRewardsAbi = [
       {
         indexed: false,
         internalType: 'address',
-        name: 'operator',
+        name: 'initiator',
         type: 'address',
       },
       {
@@ -856,6 +1042,19 @@ export const ServiceNodeRewardsAbi = [
       },
     ],
     name: 'ServiceNodeLiquidated',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'contract ITokenSwap',
+        name: 'swap',
+        type: 'address',
+      },
+    ],
+    name: 'SeshSwapUpdated',
     type: 'event',
   },
   {
@@ -912,6 +1111,19 @@ export const ServiceNodeRewardsAbi = [
   },
   {
     inputs: [],
+    name: 'MAX_FEE',
+    outputs: [
+      {
+        internalType: 'uint16',
+        name: '',
+        type: 'uint16',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'MAX_PERMITTED_PUBKEY_AGGREGATIONS_LOWER_BOUND',
     outputs: [
       {
@@ -938,7 +1150,7 @@ export const ServiceNodeRewardsAbi = [
   },
   {
     inputs: [],
-    name: 'MINIMUM_LIQUIDATION_AGE',
+    name: 'MIN_TIME_BEFORE_REPEATED_LEAVE_REQUEST',
     outputs: [
       {
         internalType: 'uint256',
@@ -951,7 +1163,7 @@ export const ServiceNodeRewardsAbi = [
   },
   {
     inputs: [],
-    name: 'MIN_TIME_BEFORE_REPEATED_LEAVE_REQUEST',
+    name: 'POOL_RELEASE_INTERVAL',
     outputs: [
       {
         internalType: 'uint256',
@@ -978,6 +1190,19 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [],
     name: 'SMALL_CONTRIBUTOR_LEAVE_DELAY',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'VERSION',
     outputs: [
       {
         internalType: 'uint256',
@@ -1104,6 +1329,114 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'X',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'Y',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct BN256G1.G1Point',
+        name: 'blsPubkey',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'sigs0',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs1',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs2',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs3',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        name: 'blsSignature',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'serviceNodePubkey',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'serviceNodeSignature1',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'serviceNodeSignature2',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint16',
+            name: 'fee',
+            type: 'uint16',
+          },
+        ],
+        internalType: 'struct IServiceNodeRewards.ServiceNodeParams',
+        name: 'serviceNodeParams',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            components: [
+              {
+                internalType: 'address',
+                name: 'addr',
+                type: 'address',
+              },
+              {
+                internalType: 'address',
+                name: 'beneficiary',
+                type: 'address',
+              },
+            ],
+            internalType: 'struct IServiceNodeRewards.Staker',
+            name: 'staker',
+            type: 'tuple',
+          },
+          {
+            internalType: 'uint256',
+            name: 'stakedAmount',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct IServiceNodeRewards.Contributor[]',
+        name: 'contributors',
+        type: 'tuple[]',
+      },
+    ],
+    name: 'addBLSPublicKeyNewToken',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'aggregatePubkey',
     outputs: [
@@ -1200,6 +1533,35 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [
       {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'claimLimits',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'limit',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'cycle',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'claimed',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint256',
         name: 'amount',
         type: 'uint256',
@@ -1218,42 +1580,16 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
-    inputs: [],
-    name: 'claimThreshold',
-    outputs: [
+    inputs: [
       {
-        internalType: 'uint256',
-        name: '',
-        type: 'uint256',
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
       },
     ],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'currentClaimCycle',
-    outputs: [
-      {
-        internalType: 'uint256',
-        name: '',
-        type: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'currentClaimTotal',
-    outputs: [
-      {
-        internalType: 'uint256',
-        name: '',
-        type: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
+    name: 'claimTokenRewards',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -1381,9 +1717,59 @@ export const ServiceNodeRewardsAbi = [
     name: 'foundationPool',
     outputs: [
       {
-        internalType: 'contract IERC20',
+        internalType: 'contract IRewardRatePool',
         name: '',
         type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'grandfatherCutoff',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'grandfatherWindow',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'ed25519Pubkey',
+        type: 'uint256',
+      },
+    ],
+    name: 'grandfathered',
+    outputs: [
+      {
+        internalType: 'address',
+        name: 'beneficiary',
+        type: 'address',
+      },
+      {
+        internalType: 'uint64',
+        name: 'expiry',
+        type: 'uint64',
       },
     ],
     stateMutability: 'view',
@@ -1448,6 +1834,34 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [
       {
+        internalType: 'contract IERC20',
+        name: 'newToken_',
+        type: 'address',
+      },
+      {
+        internalType: 'uint256',
+        name: 'newTokenStakingRequirement_',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'newTokenClaimThreshold_',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'grandfatherCutoff_',
+        type: 'uint256',
+      },
+    ],
+    name: 'initializeV2',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint64',
         name: 'serviceNodeID',
         type: 'uint64',
@@ -1474,6 +1888,19 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [],
     name: 'lastHeightPubkeyWasAggregated',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'lastPoolReleaseTrigger',
     outputs: [
       {
         internalType: 'uint256',
@@ -1600,6 +2027,32 @@ export const ServiceNodeRewardsAbi = [
   },
   {
     inputs: [],
+    name: 'newToken',
+    outputs: [
+      {
+        internalType: 'contract IERC20',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'newTokenStakingRequirement',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'nextServiceNodeID',
     outputs: [
       {
@@ -1697,6 +2150,35 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'recipientAddress',
+        type: 'address',
+      },
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'recipientBalances',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'rewards',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'claimed',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'recipientRatio',
     outputs: [
@@ -1761,6 +2243,56 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'rewardsTag',
+    outputs: [
+      {
+        internalType: 'bytes32',
+        name: '',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'ed25519Pubkey',
+            type: 'uint256',
+          },
+          {
+            components: [
+              {
+                internalType: 'address',
+                name: 'beneficiary',
+                type: 'address',
+              },
+              {
+                internalType: 'uint64',
+                name: 'expiry',
+                type: 'uint64',
+              },
+            ],
+            internalType: 'struct ServiceNodeRewards.Grandfathered',
+            name: 'entry',
+            type: 'tuple',
+          },
+        ],
+        internalType: 'struct ServiceNodeRewards.GrandfatheredSeed[]',
+        name: 'seeds',
+        type: 'tuple[]',
+      },
+    ],
+    name: 'seedGrandfathered',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         components: [
@@ -1784,6 +2316,11 @@ export const ServiceNodeRewardsAbi = [
           {
             internalType: 'uint256',
             name: 'ed25519Pubkey',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'addedTimestamp',
             type: 'uint256',
           },
           {
@@ -1953,6 +2490,19 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'seshSwap',
+    outputs: [
+      {
+        internalType: 'contract ITokenSwap',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'uint256',
@@ -1981,6 +2531,11 @@ export const ServiceNodeRewardsAbi = [
   {
     inputs: [
       {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
         internalType: 'uint256',
         name: 'newMax',
         type: 'uint256',
@@ -1995,11 +2550,11 @@ export const ServiceNodeRewardsAbi = [
     inputs: [
       {
         internalType: 'uint256',
-        name: 'newValue',
+        name: 'newWindow',
         type: 'uint256',
       },
     ],
-    name: 'setLiquidatorRewardRatio',
+    name: 'setGrandfatherWindow',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -2008,11 +2563,21 @@ export const ServiceNodeRewardsAbi = [
     inputs: [
       {
         internalType: 'uint256',
-        name: 'newValue',
+        name: 'liquidator',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'pool',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'recipient',
         type: 'uint256',
       },
     ],
-    name: 'setPoolShareOfLiquidationRatio',
+    name: 'setLiquidationRatios',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -2021,11 +2586,24 @@ export const ServiceNodeRewardsAbi = [
     inputs: [
       {
         internalType: 'uint256',
-        name: 'newValue',
+        name: 'newRequirement',
         type: 'uint256',
       },
     ],
-    name: 'setRecipientRatio',
+    name: 'setNewTokenStakingRequirement',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract ITokenSwap',
+        name: 'swap',
+        type: 'address',
+      },
+    ],
+    name: 'setSeshSwap',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -2070,6 +2648,25 @@ export const ServiceNodeRewardsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint64',
+        name: 'serviceNodeID',
+        type: 'uint64',
+      },
+    ],
+    name: 'stakedInNewToken',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'stakingRequirement',
     outputs: [
@@ -2096,6 +2693,25 @@ export const ServiceNodeRewardsAbi = [
       {
         internalType: 'uint256',
         name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'totalStaked',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'amount',
         type: 'uint256',
       },
     ],
@@ -2168,6 +2784,56 @@ export const ServiceNodeRewardsAbi = [
       },
     ],
     name: 'updateRewardsBalance',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'recipientAddress',
+        type: 'address',
+      },
+      {
+        internalType: 'bytes',
+        name: 'balances',
+        type: 'bytes',
+      },
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'sigs0',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs1',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs2',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'sigs3',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        name: 'blsSignature',
+        type: 'tuple',
+      },
+      {
+        internalType: 'uint64[]',
+        name: 'ids',
+        type: 'uint64[]',
+      },
+    ],
+    name: 'updateRewardsBalances',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',

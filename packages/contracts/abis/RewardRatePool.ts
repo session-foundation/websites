@@ -28,6 +28,22 @@ export const RewardRatePoolAbi = [
   },
   {
     inputs: [],
+    name: 'BeneficiaryAlreadySet',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'CurrencyAlreadyAdded',
+    type: 'error',
+  },
+  {
+    inputs: [],
     name: 'FailedInnerCall',
     type: 'error',
   },
@@ -66,12 +82,39 @@ export const RewardRatePoolAbi = [
   {
     inputs: [
       {
+        internalType: 'uint256',
+        name: 'rate',
+        type: 'uint256',
+      },
+    ],
+    name: 'PayoutRateTooHigh',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
         internalType: 'address',
         name: 'token',
         type: 'address',
       },
     ],
     name: 'SafeERC20FailedOperation',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'TooManyCurrencies',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'UnknownCurrency',
     type: 'error',
   },
   {
@@ -90,6 +133,31 @@ export const RewardRatePoolAbi = [
   {
     anonymous: false,
     inputs: [
+      {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'rate',
+        type: 'uint256',
+      },
+    ],
+    name: 'CurrencyAdded',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
       {
         indexed: false,
         internalType: 'uint256',
@@ -152,6 +220,25 @@ export const RewardRatePoolAbi = [
     type: 'event',
   },
   {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'rate',
+        type: 'uint256',
+      },
+    ],
+    name: 'PayoutRateUpdated',
+    type: 'event',
+  },
+  {
     inputs: [],
     name: 'ANNUAL_SIMPLE_PAYOUT_RATE',
     outputs: [
@@ -179,7 +266,33 @@ export const RewardRatePoolAbi = [
   },
   {
     inputs: [],
-    name: 'SENT',
+    name: 'MAX_CURRENCIES',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MAX_PAYOUT_RATE',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'SESH',
     outputs: [
       {
         internalType: 'contract IERC20',
@@ -192,7 +305,38 @@ export const RewardRatePoolAbi = [
   },
   {
     inputs: [],
+    name: 'VERSION',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'acceptOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
+        internalType: 'uint256',
+        name: 'rate',
+        type: 'uint256',
+      },
+    ],
+    name: 'addCurrency',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -222,6 +366,11 @@ export const RewardRatePoolAbi = [
         name: 'timeElapsed',
         type: 'uint256',
       },
+      {
+        internalType: 'uint256',
+        name: 'rate',
+        type: 'uint256',
+      },
     ],
     name: 'calculatePayoutAmount',
     outputs: [
@@ -235,7 +384,13 @@ export const RewardRatePoolAbi = [
     type: 'function',
   },
   {
-    inputs: [],
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
     name: 'calculateReleasedAmount',
     outputs: [
       {
@@ -249,15 +404,62 @@ export const RewardRatePoolAbi = [
   },
   {
     inputs: [],
-    name: 'calculateTotalDeposited',
+    name: 'currencies',
+    outputs: [
+      {
+        internalType: 'contract IERC20[]',
+        name: '',
+        type: 'address[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'currencyInfo',
     outputs: [
       {
         internalType: 'uint256',
-        name: '',
+        name: 'rate',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'totalPaidOut',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'lastPaidOutTime',
         type: 'uint256',
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+      {
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
+    ],
+    name: 'deposit',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -269,7 +471,7 @@ export const RewardRatePoolAbi = [
       },
       {
         internalType: 'address',
-        name: '_sent',
+        name: '_sesh',
         type: 'address',
       },
     ],
@@ -280,15 +482,9 @@ export const RewardRatePoolAbi = [
   },
   {
     inputs: [],
-    name: 'lastPaidOutTime',
-    outputs: [
-      {
-        internalType: 'uint256',
-        name: '',
-        type: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
+    name: 'initializeV2',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -332,6 +528,25 @@ export const RewardRatePoolAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'rewardRate',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'rewardRate',
     outputs: [
@@ -339,6 +554,31 @@ export const RewardRatePoolAbi = [
         internalType: 'uint256',
         name: '',
         type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'rewardRates',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'contract IERC20',
+            name: 'token',
+            type: 'address',
+          },
+          {
+            internalType: 'uint256',
+            name: 'perBlock',
+            type: 'uint256',
+          },
+        ],
+        internalType: 'struct RewardRatePool.CurrencyRate[]',
+        name: 'rates',
+        type: 'tuple[]',
       },
     ],
     stateMutability: 'view',
@@ -358,16 +598,21 @@ export const RewardRatePoolAbi = [
     type: 'function',
   },
   {
-    inputs: [],
-    name: 'totalPaidOut',
-    outputs: [
+    inputs: [
+      {
+        internalType: 'contract IERC20',
+        name: 'token',
+        type: 'address',
+      },
       {
         internalType: 'uint256',
-        name: '',
+        name: 'rate',
         type: 'uint256',
       },
     ],
-    stateMutability: 'view',
+    name: 'setPayoutRate',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {

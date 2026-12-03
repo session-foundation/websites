@@ -11,7 +11,6 @@ import {
 } from '@/components/StakedNode/StakeCard';
 import { STAKE_CONTRACT_STATE, parseStakeContractState } from '@/components/StakedNode/state';
 import { getTotalStakedAmountForAddressFormatted } from '@/components/getTotalStakedAmountForAddressFormatted';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import type { VolatileStorageNodeConfirming } from '@/lib/volatile-storage';
 import { useUser } from '@/providers/user-provider';
@@ -271,9 +270,9 @@ export const getStakedContractCardContractFromConfirmation = (
     contributors: [
       {
         address: node.operatorAddress,
-        amount: SESSION_NODE_FULL_STAKE_AMOUNT,
+        amount: BigInt(node.stakeAmount),
         beneficiary_address: node.rewardsAddress,
-        reserved: SESSION_NODE_FULL_STAKE_AMOUNT,
+        reserved: BigInt(node.stakeAmount),
       },
     ],
     events: [],

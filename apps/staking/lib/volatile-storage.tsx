@@ -8,6 +8,7 @@ import {
 } from '@session/staking-api-js/schema';
 import { safeTrySyncWithFallback } from '@session/util-js/try';
 import { useCallback, useMemo } from 'react';
+import { type Address, isAddress } from 'viem';
 import { z } from 'zod';
 
 export enum CONFIRMATION_TYPE {
@@ -24,6 +25,10 @@ const volatileStorageNodeConfirmingSchema = z.object({
   estimatedConfirmationTimestampMs: z.coerce.number(),
   confirmationType: z.nativeEnum(CONFIRMATION_TYPE),
   confirmationOwner: ethereumAddressSchema,
+  /** The token the node is registered in: its card shows this until the backend has the node */
+  stakingToken: z.custom<Address>((value) => typeof value === 'string' && isAddress(value)),
+  /** The registration's stake in that token's smallest unit, as decimal text (JSON has no bigint) */
+  stakeAmount: z.string().regex(/^\d+$/),
 });
 
 export type VolatileStorageNodeConfirming = z.infer<typeof volatileStorageNodeConfirmingSchema>;

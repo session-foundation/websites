@@ -11,6 +11,7 @@ import {
   encodeED25519PubKey,
   encodeED25519Signature,
 } from '../util';
+import { STAKING_LANE } from './StakingTokens';
 import {
   type ContractReadQueryProps,
   mergeContractReadStatuses,
@@ -135,7 +136,12 @@ export type UseAddBlsPubKeyParams = {
   fee?: number;
   /** Contributors to the node, requires at least one contributor */
   contributors: Array<RegisterNodeContributor> & { [0]: RegisterNodeContributor };
+  /** The token the node stakes */
+  lane: STAKING_LANE;
 };
+
+const addBLSPublicKeyFunction = (lane?: STAKING_LANE) =>
+  lane === STAKING_LANE.NEW_TOKEN ? 'addBLSPublicKeyNewToken' : 'addBLSPublicKey';
 
 export function encodeAddBlsPubKeyArgs({
   blsPubKey,
@@ -143,7 +149,7 @@ export function encodeAddBlsPubKeyArgs({
   nodePubKey,
   userSignature,
   fee,
-}: Omit<Required<UseAddBlsPubKeyParams>, 'contributors'>) {
+}: Omit<Required<UseAddBlsPubKeyParams>, 'contributors' | 'lane'>) {
   const encodedBlsPubKey = encodeBlsPubKey(blsPubKey);
   const encodedBlsSignature = encodeBlsSignature(blsSignature);
   const { pubKey } = encodeED25519PubKey(nodePubKey);
@@ -170,6 +176,7 @@ export function useAddBLSPubKey({
   userSignature,
   fee = 0,
   contributors,
+  lane,
 }: UseAddBlsPubKeyParams): UseAddBLSPubKeyReturn {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -183,7 +190,7 @@ export function useAddBLSPubKey({
 
   const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
     contract: 'ServiceNodeRewards',
-    functionName: 'addBLSPublicKey',
+    functionName: addBLSPublicKeyFunction(lane),
     args: [encodedBlsPubKey, encodedBlsSignature, encodedNodeParams, contributors],
   });
 
@@ -200,6 +207,7 @@ export function useAddBlsPubKeyFeeEstimate({
   userSignature,
   fee = 0,
   contributors,
+  lane,
 }: UseAddBlsPubKeyParams) {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -213,7 +221,7 @@ export function useAddBlsPubKeyFeeEstimate({
 
   return useEstimateContractFee({
     contract: 'ServiceNodeRewards',
-    functionName: 'addBLSPublicKey',
+    functionName: addBLSPublicKeyFunction(lane),
     args: [encodedBlsPubKey, encodedBlsSignature, encodedNodeParams, contributors],
   });
 }
@@ -299,19 +307,6 @@ export function useGetRecipients({ address }: { address: Address }) {
   };
 }
 
-export function useClaimThreshold({ enabled }: { enabled?: boolean }) {
-  const { data: claimThreshold, ...rest } = useContractReadQuery({
-    contract: 'ServiceNodeRewards',
-    functionName: 'claimThreshold',
-    enabled,
-  });
-
-  return {
-    claimThreshold,
-    ...rest,
-  };
-}
-
 export function useClaimCycle({ enabled }: { enabled?: boolean }) {
   const { data: claimCycle, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
@@ -325,54 +320,52 @@ export function useClaimCycle({ enabled }: { enabled?: boolean }) {
   };
 }
 
-export function useCurrentClaimTotal({ enabled }: { enabled?: boolean }) {
-  const { data: currentClaimTotal, ...rest } = useContractReadQuery({
+/**
+ * A token's claim limit: the most of it that can be claimed per claim cycle (`limit`), and how much
+ * of it was claimed (`claimed`) in the cycle it last counted (`cycle`).
+ */
+export function useClaimLimits({ token, enabled }: { token?: Address; enabled?: boolean }) {
+  const { data, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
-    functionName: 'currentClaimTotal',
-    enabled,
+    functionName: 'claimLimits',
+    args: token ? [token] : undefined,
+    enabled: enabled && !!token,
   });
 
-  return {
-    currentClaimTotal,
-    ...rest,
-  };
+  const [limit, cycle, claimed] = data ?? [undefined, undefined, undefined];
+  return { limit, cycle, claimed, ...rest };
 }
 
-export function useCurrentClaimCycle({ enabled }: { enabled?: boolean }) {
-  const { data: currentClaimCycle, ...rest } = useContractReadQuery({
-    contract: 'ServiceNodeRewards',
-    functionName: 'currentClaimCycle',
-    enabled,
-  });
-
-  return {
-    currentClaimCycle,
-    ...rest,
-  };
-}
-
-export function useClaimCycleDetails({ enabled }: { enabled?: boolean }) {
-  const claimThresholdHook = useClaimThreshold({ enabled });
+/**
+ * The claim limit of `token` in the current claim cycle: `claimThreshold`, the most
+ * that can be claimed per cycle, and `currentClaimTotal`, how much was claimed in this cycle so far.
+ */
+export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; token: Address }) {
   const claimCycleHook = useClaimCycle({ enabled });
-  const currentClaimTotalHook = useCurrentClaimTotal({ enabled });
+  const limitsHook = useClaimLimits({ token, enabled });
 
-  const status = mergeContractReadStatuses(
-    mergeContractReadStatuses(claimThresholdHook.status, claimCycleHook.status),
-    currentClaimTotalHook.status
-  );
+  const status = mergeContractReadStatuses(claimCycleHook.status, limitsHook.status);
 
   const refetch = async () => {
-    return await Promise.allSettled([
-      claimThresholdHook.refetch(),
-      claimCycleHook.refetch(),
-      currentClaimTotalHook.refetch(),
-    ]);
+    return await Promise.allSettled([claimCycleHook.refetch(), limitsHook.refetch()]);
   };
 
+  const { claimCycle } = claimCycleHook;
+  const { limit, cycle, claimed } = limitsHook;
+  // The contract restarts the count when a claim falls in a later cycle than `cycle`.
+  const currentCycle =
+    claimCycle && claimCycle > 0n ? BigInt(Math.trunc(Date.now() / 1000)) / claimCycle : undefined;
+  const currentClaimTotal =
+    claimed === undefined || cycle === undefined
+      ? undefined
+      : currentCycle !== undefined && cycle === currentCycle
+        ? claimed
+        : 0n;
+
   return {
-    claimThreshold: claimThresholdHook.claimThreshold,
-    claimCycle: claimCycleHook.claimCycle,
-    currentClaimTotal: currentClaimTotalHook.currentClaimTotal,
+    claimThreshold: limit,
+    claimCycle,
+    currentClaimTotal,
     refetch,
     status,
     enabled,

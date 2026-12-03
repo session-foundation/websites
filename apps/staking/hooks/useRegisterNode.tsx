@@ -1,6 +1,4 @@
 'use client';
-
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
@@ -14,6 +12,7 @@ import { useProxyApproval } from '@session/contracts/hooks/Token';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import type { Address } from 'viem';
 
 export type NodeRegistrationBasicParams = {
   blsPubKey: string;
@@ -22,7 +21,10 @@ export type NodeRegistrationBasicParams = {
   userSignature: string;
 };
 
-export type UseRegisterNodeParams = Omit<UseAddBlsPubKeyParams, 'fee'>;
+export type UseRegisterNodeParams = Omit<UseAddBlsPubKeyParams, 'fee'> & {
+  /** The token to approve and stake */
+  tokenAddress: Address;
+};
 
 /**
  * Hook to register a node.
@@ -38,6 +40,8 @@ export default function useRegisterNode({
   nodePubKey,
   userSignature,
   contributors,
+  lane,
+  tokenAddress,
 }: UseRegisterNodeParams) {
   const [enabled, setEnabled] = useState<boolean>(false);
   const { chainId } = useWallet();
@@ -56,8 +60,9 @@ export default function useRegisterNode({
     transactionError: approveTransactionError,
   } = useProxyApproval({
     contractAddress: isValidChainId(chainId) ? addresses.ServiceNodeRewards[chainId] : null,
-    tokenAmount: contributors[0].stakedAmount ?? SESSION_NODE_FULL_STAKE_AMOUNT,
+    tokenAmount: contributors[0].stakedAmount,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress,
   });
 
   const {
@@ -72,6 +77,7 @@ export default function useRegisterNode({
     nodePubKey,
     userSignature,
     contributors,
+    lane,
   });
 
   const registerAndStake = () => {

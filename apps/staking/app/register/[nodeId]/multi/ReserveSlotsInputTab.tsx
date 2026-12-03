@@ -1,6 +1,7 @@
 import {
   type MultiRegistrationFormSchema,
   REGISTRATION_QUERY_PARAM,
+  tokenAmountsFor,
   useRegistrationWizard,
 } from '@/app/register/[nodeId]/Registration';
 import { REG_MODE, REG_TAB } from '@/app/register/[nodeId]/types';
@@ -14,14 +15,13 @@ import {
   getStakeAmountFormFieldSchema,
 } from '@/components/Form/StakeAmountField';
 import { ReservedStakesTable } from '@/components/ReservedStakesTable';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
-import { SESSION_NODE, SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
+import { SESSION_NODE } from '@/lib/constants';
 import { useDecimalDelimiter } from '@/lib/locale-client';
 import { getContributionRangeFromContributors } from '@/lib/maths';
 import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { TOKEN } from '@session/contracts';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
 import { PlusIcon } from '@session/ui/icons/PlusIcon';
 import { cn } from '@session/ui/lib/utils';
 import { Button } from '@session/ui/ui/button';
@@ -37,7 +37,8 @@ import { isAddress } from 'viem';
 import { z } from 'zod';
 
 export const getContributionRangeFromReservedContributorStructs = (
-  contributors: Array<ReservedContributorStruct> = []
+  contributors: Array<ReservedContributorStruct> = [],
+  fullStake?: bigint
 ) => {
   return getContributionRangeFromContributors(
     contributors
@@ -49,7 +50,8 @@ export const getContributionRangeFromReservedContributorStructs = (
           beneficiary_address: slot.addr,
         };
       })
-      .filter((v) => v !== null)
+      .filter((v) => v !== null),
+    fullStake
   );
 };
 
@@ -62,7 +64,8 @@ export const isValidReservedSlot = (slot: object | null): slot is ReservedContri
 };
 
 export const isValidReservedSlots = (
-  slots: Array<object | null>
+  slots: Array<object | null>,
+  fullStake?: bigint
 ): slots is Array<ReservedContributorStruct> => {
   if (!Array.isArray(slots)) return false;
 
@@ -73,7 +76,10 @@ export const isValidReservedSlots = (
   for (const slot of slots) {
     if (!isValidReservedSlot(slot)) return false;
 
-    const { minStake, maxStake } = getContributionRangeFromReservedContributorStructs(contributors);
+    const { minStake, maxStake } = getContributionRangeFromReservedContributorStructs(
+      contributors,
+      fullStake
+    );
 
     if (slot.amount < minStake || slot.amount > maxStake) {
       return false;
@@ -99,10 +105,14 @@ export function ReserveSlotsInputTab() {
 
   const { formMulti, changeTab, mode, setBackButtonClickCallback, pushQueryParam } =
     useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const amounts = tokenAmountsFor(stakingToken);
 
   const reservedStakes = formMulti.watch('reservedContributors');
-  const { minStake, maxStake, totalStaked } =
-    getContributionRangeFromReservedContributorStructs(reservedStakes);
+  const { minStake, maxStake, totalStaked } = getContributionRangeFromReservedContributorStructs(
+    reservedStakes,
+    amounts.fullStake
+  );
 
   const initialReservedStakes = useRef<Array<ReservedContributorStruct>>(reservedStakes);
 
@@ -124,8 +134,11 @@ export function ReserveSlotsInputTab() {
    */
   const recomputeFormDefaultsAndReset = (newSlots: Array<ReservedContributorStruct>) => {
     formSlot.reset();
-    const { minStake } = getContributionRangeFromReservedContributorStructs(newSlots);
-    formSlot.setValue('amount', bigIntToString(minStake, TOKEN.DECIMALS, decimalDelimiter));
+    const { minStake } = getContributionRangeFromReservedContributorStructs(
+      newSlots,
+      amounts.fullStake
+    );
+    formSlot.setValue('amount', bigIntToString(minStake, amounts.decimals, decimalDelimiter));
   };
 
   const handleSubmit = (data: MultiRegistrationFormSchema) => {
@@ -153,23 +166,24 @@ export function ReserveSlotsInputTab() {
         amount: {
           isOperator: false,
           decimalDelimiter,
+          decimals: amounts.decimals,
           minStake,
           maxStake,
           underMinMessage: dict('validation.underMin', {
-            min: formatSENTBigIntNoRounding(minStake),
+            min: amounts.formatNoRounding(minStake),
           }),
           underMinOperatorMessage: dictStakeAmount('underMinOperator', {
-            min: formatSENTBigIntNoRounding(minStake),
+            min: amounts.formatNoRounding(minStake),
           }),
           overMaxMessage: dict('validation.overMax', {
-            max: formatSENTBigIntNoRounding(maxStake),
+            max: amounts.formatNoRounding(maxStake),
           }),
         },
       })
     ),
     defaultValues: {
       addr: '',
-      amount: bigIntToString(minStake, TOKEN.DECIMALS, decimalDelimiter),
+      amount: bigIntToString(minStake, amounts.decimals, decimalDelimiter),
     },
     reValidateMode: 'onChange',
     mode: 'onChange',
@@ -194,7 +208,9 @@ export function ReserveSlotsInputTab() {
       return;
     }
 
-    const [errBigInt, stakeAmount] = safeTrySync(() => stringToBigInt(data.amount, TOKEN.DECIMALS));
+    const [errBigInt, stakeAmount] = safeTrySync(() =>
+      stringToBigInt(data.amount, amounts.decimals)
+    );
 
     if (errBigInt) {
       formMulti.setError('root', {
@@ -216,7 +232,7 @@ export function ReserveSlotsInputTab() {
 
     const newSlots = [...reservedStakes, slot];
 
-    if (!isValidReservedSlots(newSlots)) {
+    if (!isValidReservedSlots(newSlots, amounts.fullStake)) {
       formMulti.setError('root', {
         type: 'manual',
         message: dict('validation.invalidReservedSlots'),
@@ -255,7 +271,7 @@ export function ReserveSlotsInputTab() {
 
     formMulti.setValue('reservedContributors', newSlots);
     recomputeFormDefaultsAndReset(newSlots);
-    formSlot.setValue('amount', bigIntToString(slot.amount, TOKEN.DECIMALS, decimalDelimiter));
+    formSlot.setValue('amount', bigIntToString(slot.amount, amounts.decimals, decimalDelimiter));
     formSlot.setValue('addr', slot.addr);
     setIsEditingExistingSlot(true);
     setIsNewSlotFormVisible(true);
@@ -267,12 +283,12 @@ export function ReserveSlotsInputTab() {
   });
 
   const canReserveSlots =
-    reservedStakes.length < SESSION_NODE.MAX_CONTRIBUTORS &&
-    totalStaked < SESSION_NODE_FULL_STAKE_AMOUNT;
+    reservedStakes.length < SESSION_NODE.MAX_CONTRIBUTORS && totalStaked < amounts.fullStake;
 
   return (
     <div className="flex w-full flex-col gap-6">
       <ReservedStakesTable
+        token={stakingToken}
         reservedStakes={reservedStakes}
         editRowOnClick={handleEditSlot}
         removeRowOnClick={handleRemoveSlot}
@@ -315,6 +331,7 @@ export function ReserveSlotsInputTab() {
               name={'amount'}
               render={({ field }) => (
                 <StakeAmountField
+                  token={stakingToken}
                   minStake={minStake}
                   maxStake={maxStake}
                   watchedStakeAmount={formSlot.watch('amount')}

@@ -1,9 +1,11 @@
 import { useSubmitSolo } from '@/app/register/[nodeId]/solo/useSubmitSolo';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import useRegisterNode, { type UseRegisterNodeParams } from '@/hooks/useRegisterNode';
 import { SESSION_NODE } from '@/lib/constants';
 import { CONFIRMATION_TYPE, useNodesWithConfirmations } from '@/lib/volatile-storage';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import Typography from '@session/ui/components/Typography';
 import { cn } from '@session/ui/lib/utils';
 import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
@@ -14,6 +16,11 @@ import { useEffect } from 'react';
 export function SubmitSoloWallet({ params }: { params: UseRegisterNodeParams }) {
   const dict = useTranslations('actionModules.registration.submitSolo');
   const dictShared = useTranslations('actionModules.shared');
+  const stakingToken = useGatedToken();
+  const tokenValues = {
+    tokenSymbol: stakingToken.symbol,
+    fullStateAmount: formatTokenBigInt(stakingToken.requirement, stakingToken, 0),
+  };
 
   const {
     registerAndStake,
@@ -66,6 +73,8 @@ export function SubmitSoloWallet({ params }: { params: UseRegisterNodeParams }) 
         confirmationType: CONFIRMATION_TYPE.REGISTRATION,
         estimatedConfirmationTimestampMs: confirmedTimestamp,
         confirmationOwner: staker.addr,
+        stakingToken: params.tokenAddress,
+        stakeAmount: params.contributors[0].stakedAmount.toString(),
       });
       setConfirmTimestampMs(confirmedTimestamp);
     }
@@ -80,18 +89,18 @@ export function SubmitSoloWallet({ params }: { params: UseRegisterNodeParams }) 
         steps={[
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('approve.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('approve.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('approve.success'),
+              [PROGRESS_STATUS.IDLE]: dict('approve.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('approve.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('approve.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: approveErrorMessage,
             },
             status: Math.min(allowanceReadStatus, approveWriteStatus),
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('arbitrum.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('arbitrum.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('arbitrum.success'),
+              [PROGRESS_STATUS.IDLE]: dict('arbitrum.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('arbitrum.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('arbitrum.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: addBLSErrorMessage,
             },
             status: Math.min(

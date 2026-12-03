@@ -1,5 +1,6 @@
 import {
   type MultiRegistrationFormSchema,
+  tokenAmountsFor,
   useRegistrationWizard,
 } from '@/app/register/[nodeId]/Registration';
 import { isValidReservedSlots } from '@/app/register/[nodeId]/multi/ReserveSlotsInputTab';
@@ -11,6 +12,7 @@ import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import type { ErrorBoxProps } from '@/components/Error/ErrorBox';
 import { ReservedStakesTable } from '@/components/ReservedStakesTable';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { useNetworkStatus } from '@/components/StatusBar';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
@@ -25,6 +27,7 @@ import { BACKEND, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/co
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
 import {
+  formatDate,
   formatLocalizedRelativeTimeToNowClient,
   formatPercentage,
   useDecimalDelimiter,
@@ -34,9 +37,9 @@ import { externalLink } from '@/lib/locale-defaults';
 import { getContributionContractBySnKey } from '@/lib/queries/getContributionContractBySnKey';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { SENT_DECIMALS, SENT_SYMBOL, getContractErrorName } from '@session/contracts';
+import { getContractErrorName } from '@session/contracts';
 import { useCreateOpenNodeFeeEstimate } from '@session/contracts/hooks/ServiceNodeContributionFactory';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { formatTokenBigInt, useStakingTokenBalance } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import {
   type ContributionContract,
@@ -51,7 +54,6 @@ import { AlertTooltip, Tooltip } from '@session/ui/ui/tooltip';
 import { isEthereumAddress } from '@session/util-crypto/keys';
 import { stringToBigInt } from '@session/util-crypto/maths';
 import { safeTrySync, safeTrySyncWithFallback } from '@session/util-js/try';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import { useEffect, useMemo, useState } from 'react';
@@ -66,13 +68,17 @@ export function SubmitMultiTab() {
     'contractAddress'
   > | null>(null);
 
-  const { props, setIsSubmitting, formMulti, address } = useRegistrationWizard();
+  const { props, setIsSubmitting, formMulti, address, grandfathered, grandfatheredBeneficiary } =
+    useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const amounts = tokenAmountsFor(stakingToken);
+  const { value: balanceValue, formatted: balance } = useStakingTokenBalance(stakingToken);
+  const formatAmount = (amount: bigint | null | undefined) =>
+    formatTokenBigInt(amount, stakingToken, 0);
 
   const { enabled: isReservedSlotsDisabled } = useRemoteFeatureFlagQuery(
     REMOTE_FEATURE_FLAG.DISABLE_NODE_REGISTRATION_RESERVED
   );
-
-  const { balance, value: balanceValue } = useWalletTokenBalance();
 
   const decimalDelimiter = useDecimalDelimiter();
 
@@ -106,8 +112,9 @@ export function SubmitMultiTab() {
       reservedContributors,
       fee,
       autoStart,
+      lane: stakingToken.lane,
     };
-  }, [props, operatorFee, autoStart, reservedContributors]);
+  }, [props, operatorFee, autoStart, reservedContributors, stakingToken]);
 
   const formattedPreparedAtDate = useFormatDate(props.preparedAt, {
     dateStyle: 'full',
@@ -167,7 +174,7 @@ export function SubmitMultiTab() {
       }
 
       const [errBigInt, stakeAmount] = safeTrySync(() =>
-        stringToBigInt(data.stakeAmount, SENT_DECIMALS)
+        stringToBigInt(data.stakeAmount, amounts.decimals)
       );
 
       if (errBigInt) {
@@ -178,7 +185,7 @@ export function SubmitMultiTab() {
         return;
       }
 
-      if (!isValidReservedSlots(data.reservedContributors)) {
+      if (!isValidReservedSlots(data.reservedContributors, amounts.fullStake)) {
         formMulti.setError('root', {
           type: 'manual',
           message: dictReservedSlots('validation.invalidReservedSlots'),
@@ -194,6 +201,7 @@ export function SubmitMultiTab() {
         reservedContributors: data.reservedContributors,
         fee: operatorFee,
         autoStart: data.autoActivate,
+        lane: stakingToken.lane,
       });
 
       setStakingParams({
@@ -253,28 +261,45 @@ export function SubmitMultiTab() {
           trailingChars={4}
           className="font-semibold"
         />
-        <RegistrationEditButton
-          aria-label={dictRegistrationShared('buttonEditField.aria')}
-          data-testid={ButtonDataTestId.Registration_Submit_Multi_Edit_Rewards_Address}
-          tab={REG_TAB.REWARDS_ADDRESS_INPUT_MULTI}
-        />
+        {grandfatheredBeneficiary ? null : (
+          <RegistrationEditButton
+            aria-label={dictRegistrationShared('buttonEditField.aria')}
+            data-testid={ButtonDataTestId.Registration_Submit_Multi_Edit_Rewards_Address}
+            tab={REG_TAB.REWARDS_ADDRESS_INPUT_MULTI}
+          />
+        )}
       </ActionModuleRow>
+      {grandfatheredBeneficiary && grandfathered ? (
+        <ActionModuleRow
+          label={dictSubmit('grandfatheredDeadline')}
+          tooltip={dictSubmit('grandfatheredDeadlineDescription', {
+            symbol: stakingToken.symbol,
+          })}
+        >
+          <span className="font-semibold">
+            {formatDate(new Date(Number(grandfathered.expiry) * 1000), {
+              dateStyle: 'long',
+              timeStyle: 'short',
+            })}
+          </span>
+        </ActionModuleRow>
+      ) : null}
       <ActionModuleRow
         label={dictShared('stakeAmount')}
         tooltip={dictShared('stakeAmountDescription')}
       >
         <span className="inline-flex items-center gap-1.5">
           {balanceValue !== undefined &&
-          balanceValue < stringToBigInt(watchedStakeAmount, SENT_DECIMALS) ? (
+          balanceValue < stringToBigInt(watchedStakeAmount, amounts.decimals) ? (
             <AlertTooltip
               tooltipContent={dictShared('notEnoughTokensAlert', {
                 walletAmount: balance,
-                tokenAmount: formatSENTBigInt(stringToBigInt(watchedStakeAmount, SENT_DECIMALS), 0),
+                tokenAmount: formatAmount(stringToBigInt(watchedStakeAmount, amounts.decimals)),
               })}
             />
           ) : null}
           <span className="font-semibold">
-            {watchedStakeAmount} {SENT_SYMBOL}
+            {watchedStakeAmount} {stakingToken.symbol}
           </span>
         </span>
         <RegistrationEditButton
@@ -322,6 +347,7 @@ export function SubmitMultiTab() {
         {hasReservedSlots ? (
           <div className="flex w-full flex-col gap-2">
             <ReservedStakesTable
+              token={stakingToken}
               reservedStakes={formMulti.watch('reservedContributors')}
               className="my-2 w-full"
               actionButton={
@@ -351,7 +377,7 @@ export function SubmitMultiTab() {
                 formMulti.setValue('reservedContributors', [
                   {
                     addr: address,
-                    amount: stringToBigInt(watchedStakeAmount, SENT_DECIMALS, decimalDelimiter),
+                    amount: stringToBigInt(watchedStakeAmount, amounts.decimals, decimalDelimiter),
                   },
                 ]);
               }}
@@ -476,6 +502,7 @@ function SubmitMulti({
   stakingParams: Omit<UseContributeStakeToOpenNodeParams, 'contractAddress'>;
 }) {
   const dict = useTranslations('actionModules.registration.submitMulti');
+  const tokenValues = { tokenSymbol: useGatedToken().symbol };
   const dictShared = useTranslations('actionModules.shared');
   const { setIsSubmitting, setIsSuccess, changeTab, setIsError, setContract, address } =
     useRegistrationWizard();
@@ -741,18 +768,18 @@ function SubmitMulti({
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('approve.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('approve.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('approve.success'),
+              [PROGRESS_STATUS.IDLE]: dict('approve.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('approve.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('approve.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: approveErrorMessage,
             },
             status: Math.min(allowanceReadStatus, approveWriteStatus),
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('contribute.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('contribute.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success'),
+              [PROGRESS_STATUS.IDLE]: dict('contribute.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('contribute.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: contributeFundsErrorMessage,
             },
             status: Math.min(

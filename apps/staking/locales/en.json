@@ -5,6 +5,7 @@
     "or": "or",
     "and": "and",
     "unknownError": "unknown error",
+    "stakingTokenError": "The staking token could not be read from the network. Check your connection and reload the page.",
     "viewOnExplorer": "View on Explorer",
     "viewOnExplorerShort": "View",
     "you": "You",
@@ -19,7 +20,8 @@
       "InvalidBLSSignature": "invalid BLS signature, try again later",
       "InvalidBLSProofOfPossession": "BLS proof of possession is invalid",
       "SignatureExpired": "signature expired, try again later",
-      "InsufficientBalance": "insufficient {tokenSymbol} balance for transaction"
+      "InsufficientBalance": "insufficient {tokenSymbol} balance for transaction",
+      "NotGrandfathered": "this node can only stake SESH within its grandfathering window, with the rewards address it was grandfathered for"
     },
     "reserved": "Reserved",
     "staked": "Staked"
@@ -584,6 +586,12 @@
           "text": "Stake with others",
           "aria": "Continue the registration process by staking at least {minStakeMulti} yourself."
         },
+        "chooseToken": {
+          "title": "Which token do you want to stake?",
+          "grandfathered": "This node can stake {symbol} until {deadline}, with {beneficiary} as the rewards address. Otherwise it stakes {newSymbol}.",
+          "newTokenOnly": "New nodes stake {symbol}.",
+          "noLane": "Vesting contracts stake {symbol}, which this node can no longer stake."
+        },
         "chooseMode": {
           "title": "Choose your setup mode:",
           "express": {
@@ -740,6 +748,8 @@
         "specialDescription": "Your node is staked and running on the {sessionNetwork}."
       },
       "submitMulti": {
+        "grandfatheredDeadline": "Deadline",
+        "grandfatheredDeadlineDescription": "This node can stake {symbol} until this deadline. If the contract fills after it, every contributor is refunded and no node is registered.",
         "deployCost": "Deploy Cost:",
         "proxyApprovalCost": "Proxy Approval Cost:",
         "contributeFundsCost": "Contribute Funds Cost:",

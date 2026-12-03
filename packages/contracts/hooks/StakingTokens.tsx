@@ -1,0 +1,200 @@
+'use client';
+
+import type { Ed25519PublicKey } from '@session/util-crypto/keys';
+import { useWallet } from '@session/wallet/hooks/useWallet';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { type Address, zeroAddress } from 'viem';
+import { readContract } from 'wagmi/actions';
+import { ServiceNodeRewardsAbi } from '../abis';
+import { SENT_DECIMALS, SENT_SYMBOL, addresses } from '../constants';
+import { readIfImplemented } from '../optional-read';
+import {
+  STAKING_LANE,
+  type StakingToken,
+  formatTokenBigInt,
+  stakingTokenFor,
+} from '../staking-lanes';
+import { encodeED25519PubKey } from '../util';
+import { useContributionContractToken } from './ServiceNodeContribution';
+import { useContractReadQuery } from './useContractReadQuery';
+import { useStakingChainId } from './useStakingChainId';
+
+export * from '../staking-lanes';
+
+/**
+ * The tokens a node can stake. Before the contract upgrade the rewards contract has no `newToken`, and
+ * SESH is the only one. `isLoading` holds until every read has answered: a read that failed is not an
+ * answer (`isError`), so no new token never means it couldn't be read.
+ */
+export function useStakingTokens() {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+
+  const { data: seshRequirement, status: seshStatus } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'stakingRequirement',
+    chainIdOverride: stakingChainId,
+  });
+  const { data: newTokenAddress, status: newTokenStatus } = useQuery({
+    queryKey: ['stakingNewToken', stakingChainId],
+    queryFn: () =>
+      readIfImplemented(() =>
+        readContract(config, {
+          abi: ServiceNodeRewardsAbi,
+          address: addresses.ServiceNodeRewards[stakingChainId],
+          functionName: 'newToken',
+          chainId: stakingChainId,
+        })
+      ),
+  });
+  const hasNewToken = !!newTokenAddress && newTokenAddress !== zeroAddress;
+  const { data: newTokenRequirement, status: requirementStatus } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'newTokenStakingRequirement',
+    chainIdOverride: stakingChainId,
+    enabled: hasNewToken,
+  });
+  const { data: symbol, status: symbolStatus } = useContractReadQuery({
+    contract: 'Token',
+    functionName: 'symbol',
+    chainIdOverride: stakingChainId,
+    addressOverride: hasNewToken ? newTokenAddress : null,
+    enabled: hasNewToken,
+  });
+  const { data: decimals, status: decimalsStatus } = useContractReadQuery({
+    contract: 'Token',
+    functionName: 'decimals',
+    chainIdOverride: stakingChainId,
+    addressOverride: hasNewToken ? newTokenAddress : null,
+    enabled: hasNewToken,
+  });
+
+  return useMemo(() => {
+    const sesh: StakingToken | undefined =
+      seshRequirement !== undefined
+        ? {
+            lane: STAKING_LANE.SESH,
+            address: addresses.Token[stakingChainId],
+            symbol: SENT_SYMBOL,
+            decimals: SENT_DECIMALS,
+            requirement: seshRequirement,
+          }
+        : undefined;
+    const newToken: StakingToken | undefined =
+      hasNewToken &&
+      newTokenRequirement !== undefined &&
+      symbol !== undefined &&
+      decimals !== undefined
+        ? {
+            lane: STAKING_LANE.NEW_TOKEN,
+            address: newTokenAddress,
+            symbol,
+            decimals,
+            requirement: newTokenRequirement,
+          }
+        : undefined;
+    const statuses = [
+      seshStatus,
+      newTokenStatus,
+      ...(hasNewToken ? [requirementStatus, symbolStatus, decimalsStatus] : []),
+    ];
+    return {
+      sesh,
+      newToken,
+      isLoading: statuses.some((status) => status !== 'success'),
+      isError: statuses.includes('error'),
+    };
+  }, [
+    stakingChainId,
+    seshRequirement,
+    seshStatus,
+    hasNewToken,
+    newTokenAddress,
+    newTokenStatus,
+    newTokenRequirement,
+    requirementStatus,
+    symbol,
+    symbolStatus,
+    decimals,
+    decimalsStatus,
+  ]);
+}
+
+/** The staking token at `address`: a node's `staking_token` (see {@link stakingTokenFor}). */
+export function useStakingToken(address?: Address | null) {
+  const tokens = useStakingTokens();
+  return {
+    token: stakingTokenFor(tokens, address),
+    isLoading: tokens.isLoading,
+    isError: tokens.isError,
+  };
+}
+
+/** The staking token a contribution contract takes. */
+export function useContractStakingToken(contractAddress?: Address | null) {
+  const {
+    token: address,
+    isSettled,
+    isError: isContractError,
+  } = useContributionContractToken(contractAddress);
+  const { token, isLoading, isError } = useStakingToken(address);
+  return {
+    token: isSettled ? token : undefined,
+    isLoading: !isSettled || isLoading,
+    isError: isContractError || isError,
+  };
+}
+
+/**
+ * A node's grandfathering: it may stake SESH, rather than the new token, while `expiry` (seconds) has
+ * not passed and only with `beneficiary` as the operator's beneficiary. No entry has a zero
+ * beneficiary; a staked node's `expiry` is the uint64 maximum.
+ */
+export function useGrandfathered(nodePubKey: Ed25519PublicKey) {
+  const stakingChainId = useStakingChainId();
+  const args = useMemo(() => [encodeED25519PubKey(nodePubKey).pubKey] as const, [nodePubKey]);
+
+  const { data, status, refetch } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'grandfathered',
+    args,
+    chainIdOverride: stakingChainId,
+  });
+
+  return useMemo(() => {
+    const [beneficiary, expiry] = data ?? [undefined, undefined];
+    return {
+      beneficiary: beneficiary && beneficiary !== zeroAddress ? beneficiary : undefined,
+      expiry,
+      status,
+      refetch,
+    };
+  }, [data, status, refetch]);
+}
+
+/** The connected wallet's balance of a staking token, raw and formatted in that token. */
+export function useStakingTokenBalance(token?: StakingToken) {
+  const { balance, status, refetch } = useTokenBalance(token?.address);
+  return {
+    value: balance,
+    formatted: token && balance !== undefined ? formatTokenBigInt(balance, token) : undefined,
+    status,
+    refetch,
+  };
+}
+
+/** The connected wallet's balance of a staking token. */
+export function useTokenBalance(token?: Address) {
+  const { address } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const { data, status, refetch } = useContractReadQuery({
+    contract: 'Token',
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainIdOverride: stakingChainId,
+    addressOverride: token ?? null,
+    enabled: !!address && !!token,
+  });
+  return { balance: data, status, refetch };
+}

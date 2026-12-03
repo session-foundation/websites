@@ -1,7 +1,7 @@
 import { useRegistrationWizard } from '@/app/register/[nodeId]/Registration';
 import { StakedNodeCard } from '@/components/StakedNodeCard';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WizardSectionDescription, WizardSectionTitle } from '@/components/Wizard';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { useNodesWithConfirmations } from '@/lib/volatile-storage';
 import { useStakes, useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
@@ -20,6 +20,7 @@ import { useEffect, useMemo } from 'react';
 
 export function SuccessSoloTab() {
   const { props } = useRegistrationWizard();
+  const stakingToken = useGatedToken();
   const { activeAddress } = useUser();
 
   const dict = useTranslations('actionModules.registration.successSolo');
@@ -52,20 +53,20 @@ export function SuccessSoloTab() {
         contributors: [
           {
             addr: activeAddress,
-            amount: SESSION_NODE_FULL_STAKE_AMOUNT,
+            amount: stakingToken.requirement,
           },
         ],
         operator_address: activeAddress,
         pubkey_bls: props.blsKey,
         pubkey_ed25519: props.ed25519PubKey,
         service_node_pubkey: props.ed25519PubKey,
-        stake_amount: SESSION_NODE_FULL_STAKE_AMOUNT,
-        staking_requirement: SESSION_NODE_FULL_STAKE_AMOUNT,
+        stake_amount: stakingToken.requirement,
+        staking_requirement: stakingToken.requirement,
         events: [],
-        total_contributed: SESSION_NODE_FULL_STAKE_AMOUNT,
+        total_contributed: stakingToken.requirement,
         active: false,
       } as unknown as Stake;
-  }, [stake, confirmingNode, activeAddress, props.blsKey, props.ed25519PubKey]);
+  }, [stake, confirmingNode, activeAddress, props.blsKey, props.ed25519PubKey, stakingToken]);
 
   useEffect(() => {
     if (!stake) void refetch();

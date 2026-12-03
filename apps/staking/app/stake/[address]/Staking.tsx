@@ -4,17 +4,20 @@ import { ManageStake } from '@/app/stake/[address]/ManageStake';
 import { NewStake } from '@/app/stake/[address]/NewStake';
 import { getContributedContributor } from '@/app/stake/[address]/StakeInfo';
 import { ActionModuleRowSkeleton } from '@/components/ActionModule';
+import { StakingTokenGate } from '@/components/StakingTokenGate';
 import { getReadyContracts } from '@/hooks/parseContracts';
 import { getContributionContracts } from '@/lib/queries/getContributionContracts';
 import { useStakingBackendSuspenseQuery } from '@/lib/staking-api-client';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
+import { useContractStakingToken } from '@session/contracts/hooks/StakingTokens';
 import { Loading } from '@session/ui/components/loading';
 import { ButtonSkeleton } from '@session/ui/ui/button';
 import { type EthereumAddress, isEthereumAddress } from '@session/util-crypto/keys';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
+import type { Address } from 'viem';
 
 export function getContractAndContributor({
   data,
@@ -74,13 +77,25 @@ export default function Staking({ address }: { address: string }) {
   return isLoading ? (
     <Loading />
   ) : contract ? (
-    contributor ? (
-      <ManageStake contract={contract} refetch={refetch} />
-    ) : !isLoadingVesting ? (
-      <NewStake contract={contract} refetch={refetch} />
-    ) : null
+    <ContractTokenGate address={contract.address}>
+      {contributor ? (
+        <ManageStake contract={contract} refetch={refetch} />
+      ) : !isLoadingVesting ? (
+        <NewStake contract={contract} refetch={refetch} />
+      ) : null}
+    </ContractTokenGate>
   ) : (
     <span>{dictionary('nodeNotFound')}</span>
+  );
+}
+
+/** Everything on the page is in the contract's token, so the page waits for it. */
+function ContractTokenGate({ address, children }: { address: Address; children: ReactNode }) {
+  const { token, isError } = useContractStakingToken(address);
+  return (
+    <StakingTokenGate token={token} isError={isError} fallback={<NodeStakingFormSkeleton />}>
+      {children}
+    </StakingTokenGate>
   );
 }
 

@@ -223,11 +223,13 @@ function ContractActions() {
     status: allowanceStatus,
   } = useAllowanceQuery({
     contractAddress: serviceNodeRewardsAddress,
+    tokenAddress: addresses.Token[arbitrumSepolia.id],
   });
 
   const { approveWrite, resetApprove, status } = useProxyApproval({
     contractAddress: serviceNodeRewardsAddress,
     tokenAmount,
+    tokenAddress: addresses.Token[arbitrumSepolia.id],
   });
 
   const handleClick = () => {

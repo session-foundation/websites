@@ -6,6 +6,7 @@ import {
 } from '@/lib/contracts';
 import { useCreateOpenNode } from '@session/contracts/hooks/ServiceNodeContributionFactory';
 import type { UseAddBlsPubKeyParams } from '@session/contracts/hooks/ServiceNodeRewards';
+import type { STAKING_LANE } from '@session/contracts/hooks/StakingTokens';
 import type { EthereumAddress } from '@session/util-crypto/keys';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,10 +17,12 @@ export type ReservedContributorStruct = {
 };
 
 export type UseCreateOpenNodeContractParams = Required<
-  Omit<UseAddBlsPubKeyParams, 'contributors'>
+  Omit<UseAddBlsPubKeyParams, 'contributors' | 'lane'>
 > & {
   reservedContributors: Array<ReservedContributorStruct>;
   autoStart: boolean;
+  /** The token the contract takes */
+  lane: STAKING_LANE;
 };
 
 /**
@@ -40,6 +43,7 @@ export default function useCreateOpenNodeRegistration({
   userSignature,
   fee,
   autoStart,
+  lane,
 }: UseCreateOpenNodeContractParams) {
   const [enabled, setEnabled] = useState<boolean>(false);
 
@@ -58,6 +62,7 @@ export default function useCreateOpenNodeRegistration({
     blsSignature,
     nodePubKey,
     userSignature,
+    lane,
     reservedContributors,
     fee,
     autoStart,

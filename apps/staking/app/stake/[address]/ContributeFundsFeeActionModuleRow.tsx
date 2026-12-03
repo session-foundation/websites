@@ -1,4 +1,5 @@
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WizardSectionDescription } from '@/components/Wizard';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
@@ -29,9 +30,12 @@ export function ContributeFundsFeeActionModuleRow({
   const dictSubmit = useTranslations('actionModules.registration.submitMulti');
   const dictShared = useTranslations('actionModules.shared');
 
+  const token = useGatedToken();
+
   const { allowance } = useAllowanceQuery({
     contractAddress: contract.address,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress: token.address,
   });
 
   const needsApproval = !allowance || allowance < stakeAmount;
@@ -43,6 +47,7 @@ export function ContributeFundsFeeActionModuleRow({
   } = useProxyApprovalFeeEstimate({
     contractAddress: contract.address,
     amount: maxStake,
+    tokenAddress: token.address,
   });
 
   const {

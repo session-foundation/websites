@@ -170,6 +170,8 @@ export enum SwitchDataTestId {
 export enum RadioDataTestId {
   Registration_Start_Radio_Express = 'radio:registration-start-radio-express',
   Registration_Start_Radio_Guided = 'radio:registration-start-radio-guided',
+  Registration_Start_Radio_Token_Sesh = 'radio:registration-start-radio-token-sesh',
+  Registration_Start_Radio_Token_New = 'radio:registration-start-radio-token-new',
 }
 
 export enum CheckboxDataTestId {

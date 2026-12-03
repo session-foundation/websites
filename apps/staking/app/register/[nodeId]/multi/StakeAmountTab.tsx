@@ -1,16 +1,13 @@
 import {
   REGISTRATION_QUERY_PARAM,
+  tokenAmountsFor,
   useRegistrationWizard,
 } from '@/app/register/[nodeId]/Registration';
 import { REG_MODE, REG_TAB } from '@/app/register/[nodeId]/types';
 import { StakeAmountField } from '@/components/Form/StakeAmountField';
-import {
-  SESSION_NODE_FULL_STAKE_AMOUNT,
-  SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
-} from '@/lib/constants';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { useDecimalDelimiter } from '@/lib/locale-client';
 import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
-import { TOKEN } from '@session/contracts';
 import { Form, FormField } from '@session/ui/components/ui/form';
 import { Button } from '@session/ui/ui/button';
 import { stringToBigInt } from '@session/util-crypto/maths';
@@ -23,6 +20,8 @@ const FIELD_NAME = 'stakeAmount';
 export function StakeAmountTab() {
   const { formMulti, changeTab, mode, setBackButtonClickCallback, pushQueryParam, address } =
     useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const amounts = tokenAmountsFor(stakingToken);
 
   const dictConfirm = useTranslations('actionModules.registration.shared.buttonConfirm');
   const dictContinue = useTranslations('actionModules.registration.shared.buttonContinue');
@@ -52,7 +51,7 @@ export function StakeAmountTab() {
 
     reservedContributors[0] = {
       addr: address,
-      amount: stringToBigInt(stakeAmount, TOKEN.DECIMALS, decimalDelimiter),
+      amount: stringToBigInt(stakeAmount, amounts.decimals, decimalDelimiter),
     };
 
     formMulti.setValue('reservedContributors', reservedContributors);
@@ -79,8 +78,9 @@ export function StakeAmountTab() {
             name={FIELD_NAME}
             render={({ field }) => (
               <StakeAmountField
-                minStake={SESSION_NODE_MIN_STAKE_MULTI_OPERATOR}
-                maxStake={SESSION_NODE_FULL_STAKE_AMOUNT}
+                minStake={amounts.minOperatorStake}
+                maxStake={amounts.fullStake}
+                token={stakingToken}
                 watchedStakeAmount={stakeAmount}
                 disabled={formMulti.watch('reservedContributors').length > 1}
                 field={field}

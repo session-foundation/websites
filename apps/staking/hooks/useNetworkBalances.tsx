@@ -1,9 +1,10 @@
-import { BACKEND, HANDRAIL_THRESHOLD, PREFERENCE } from '@/lib/constants';
+import { BACKEND, HANDRAIL_THRESHOLD, PREFERENCE, STAKING_CHAIN } from '@/lib/constants';
 import { FEATURE_FLAG } from '@/lib/feature-flags';
 import { useFeatureFlag } from '@/lib/feature-flags-client';
 import logger from '@/lib/logger';
 import { getRewardsInfo } from '@/lib/queries/getRewardsInfo';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
+import { addresses } from '@session/contracts';
 import { useClaimCycleDetails } from '@session/contracts/hooks/ServiceNodeRewards';
 import { rewardsInfoSchema } from '@session/staking-api-js/schema';
 import { bigIntToNumber } from '@session/util-crypto/maths';
@@ -37,13 +38,14 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     }
   );
 
+  // These balances are SESH's, so the claim limit read with them is SESH's too.
   const {
     claimThreshold,
     claimCycle,
     currentClaimTotal,
     status: claimCycleStatus,
     refetch: refetchClaimCycleDetails,
-  } = useClaimCycleDetails({ enabled });
+  } = useClaimCycleDetails({ enabled, token: addresses.Token[STAKING_CHAIN.id] });
 
   const refetch = async () => {
     return await Promise.allSettled([refetchRewardsInfo(), refetchClaimCycleDetails()]);
@@ -93,7 +95,13 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     let isClaimOverLimit = false;
     let networkClaimPeriodEnd: number | null = null;
 
-    if (claimCycleStatus === 'success' && canClaim) {
+    if (
+      claimCycleStatus === 'success' &&
+      canClaim &&
+      currentClaimTotal !== undefined &&
+      claimThreshold !== undefined &&
+      claimCycle !== undefined
+    ) {
       const networkCycleTotalAfterClaim = currentClaimTotal + parsedData.unclaimed;
       if (networkCycleTotalAfterClaim > claimThreshold || forceClaimOverThreshold) {
         if (claimCycle === 0n) {

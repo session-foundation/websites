@@ -2,6 +2,7 @@ import type { BLSPublicKey, Ed25519PublicKey } from '@session/util-crypto/keys';
 import { useMemo } from 'react';
 import type { Address } from 'viem';
 import { encodeAddBlsPubKeyArgs } from './ServiceNodeRewards';
+import { STAKING_LANE } from './StakingTokens';
 import { type ContractWriteQueryProps, useContractWriteQuery } from './useContractWriteQuery';
 import { useEstimateContractFee } from './useEstimateContractFee';
 
@@ -20,7 +21,12 @@ type UseCreateOpenNodeParams = {
     amount: bigint;
   }>;
   fee: number;
+  /** The token the contract takes */
+  lane: STAKING_LANE;
 };
+
+const deployFunction = (lane?: STAKING_LANE) =>
+  lane === STAKING_LANE.NEW_TOKEN ? 'deployNewToken' : 'deploy';
 
 export function useCreateOpenNode({
   blsPubKey,
@@ -30,6 +36,7 @@ export function useCreateOpenNode({
   autoStart,
   reservedContributors,
   fee,
+  lane,
 }: UseCreateOpenNodeParams): UseCreateOpenNode {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -43,7 +50,7 @@ export function useCreateOpenNode({
 
   const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
     contract: 'ServiceNodeContributionFactory',
-    functionName: 'deploy',
+    functionName: deployFunction(lane),
     args: [
       encodedBlsPubKey,
       encodedBlsSignature,
@@ -68,6 +75,7 @@ export function useCreateOpenNodeFeeEstimate({
   fee,
   autoStart,
   reservedContributors,
+  lane,
 }: UseCreateOpenNodeParams) {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -81,7 +89,7 @@ export function useCreateOpenNodeFeeEstimate({
 
   return useEstimateContractFee({
     contract: 'ServiceNodeContributionFactory',
-    functionName: 'deploy',
+    functionName: deployFunction(lane),
     args: [
       encodedBlsPubKey,
       encodedBlsSignature,

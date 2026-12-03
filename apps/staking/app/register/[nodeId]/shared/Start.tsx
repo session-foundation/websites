@@ -1,15 +1,23 @@
 import { useRegistrationWizard } from '@/app/register/[nodeId]/Registration';
+import { NoStakingLane } from '@/app/register/[nodeId]/shared/NoStakingLane';
 import {
   NODE_TYPE,
   REG_MODE,
   isUserSelectableRegistrationMode,
 } from '@/app/register/[nodeId]/types';
 import { ActionModuleTooltip } from '@/components/ActionModule';
+import { StakingTokenError } from '@/components/StakingTokenGate';
 import { PREFERENCE, prefDetails } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
+import { formatDate } from '@/lib/locale-client';
 import { ButtonDataTestId, RadioDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  STAKING_LANE,
+  formatTokenBigInt,
+  minimumOperatorStake,
+} from '@session/contracts/hooks/StakingTokens';
 import {
   Form,
   FormControl,
@@ -35,7 +43,26 @@ export const RegistrationStartFormSchema = z.object({
 });
 
 export function StartTab() {
-  const { dict, setStartData, mode } = useRegistrationWizard();
+  const {
+    dict,
+    setStartData,
+    mode,
+    availableLanes,
+    stakingToken,
+    setLane,
+    isLoadingStakingTokens,
+    isStakingTokensError,
+    grandfathered,
+  } = useRegistrationWizard();
+  const newToken = availableLanes.find(({ lane }) => lane === STAKING_LANE.NEW_TOKEN);
+  const sesh = availableLanes.find(({ lane }) => lane === STAKING_LANE.SESH);
+  const noLane = !isLoadingStakingTokens && availableLanes.length === 0;
+  const stakeAmounts = stakingToken
+    ? {
+        minStakeSolo: formatTokenBigInt(stakingToken.requirement, stakingToken, 0),
+        minStakeMulti: formatTokenBigInt(minimumOperatorStake(stakingToken), stakingToken, 0),
+      }
+    : undefined;
 
   const { enabled: soloDisabled } = useRemoteFeatureFlagQuery(
     REMOTE_FEATURE_FLAG.DISABLE_NODE_REGISTRATION_SOLO
@@ -57,9 +84,9 @@ export function StartTab() {
   const soloButton = (
     <Button
       className={cn('uppercase', soloDisabled && 'w-full')}
-      disabled={soloDisabled}
+      disabled={soloDisabled || isLoadingStakingTokens || noLane}
       data-testid={ButtonDataTestId.Registration_Start_Button_Solo}
-      aria-label={dict('start.buttonSolo.aria')}
+      aria-label={dict('start.buttonSolo.aria', stakeAmounts)}
       onClick={() => {
         form.setValue('nodeType', NODE_TYPE.SOLO);
       }}
@@ -72,9 +99,9 @@ export function StartTab() {
   const multiButton = (
     <Button
       className={cn('uppercase', multiDisabled && 'w-full')}
-      disabled={multiDisabled}
+      disabled={multiDisabled || isLoadingStakingTokens || noLane}
       data-testid={ButtonDataTestId.Registration_Start_Button_Multi}
-      aria-label={dict('start.buttonMulti.aria')}
+      aria-label={dict('start.buttonMulti.aria', stakeAmounts)}
       onClick={() => {
         form.setValue('nodeType', NODE_TYPE.MULTI);
       }}
@@ -87,6 +114,49 @@ export function StartTab() {
   return (
     <Form {...form}>
       <form className="flex w-full flex-col gap-6" onSubmit={form.handleSubmit(setStartData)}>
+        {isStakingTokensError ? <StakingTokenError /> : null}
+        {grandfathered && sesh && newToken ? (
+          <div className="flex flex-col items-start gap-3">
+            <span className="font-semibold">{dict('start.chooseToken.title')}</span>
+            <RadioGroup
+              value={stakingToken?.lane}
+              onValueChange={(lane) => setLane(lane as STAKING_LANE)}
+              className="flex flex-col gap-3"
+            >
+              {[sesh, newToken].map((token) => (
+                <div key={token.lane} className="flex items-center gap-2">
+                  <RadioGroupItem
+                    id={`registration-token-${token.lane}`}
+                    value={token.lane}
+                    data-testid={
+                      token.lane === STAKING_LANE.SESH
+                        ? RadioDataTestId.Registration_Start_Radio_Token_Sesh
+                        : RadioDataTestId.Registration_Start_Radio_Token_New
+                    }
+                  />
+                  <label htmlFor={`registration-token-${token.lane}`}>{token.symbol}</label>
+                </div>
+              ))}
+            </RadioGroup>
+            <span className="text-session-text-secondary text-sm">
+              {dict('start.chooseToken.grandfathered', {
+                symbol: sesh.symbol,
+                newSymbol: newToken.symbol,
+                deadline: formatDate(new Date(Number(grandfathered.expiry) * 1000), {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                }),
+                beneficiary: grandfathered.beneficiary,
+              })}
+            </span>
+          </div>
+        ) : newToken ? (
+          <span className="text-session-text-secondary text-sm">
+            {dict('start.chooseToken.newTokenOnly', { symbol: newToken.symbol })}
+          </span>
+        ) : noLane ? (
+          <NoStakingLane />
+        ) : null}
         <div className="flex flex-col gap-4">
           {!soloDisabled ? (
             soloButton
