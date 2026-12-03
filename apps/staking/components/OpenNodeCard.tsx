@@ -17,7 +17,7 @@ import { NodeOperatorIndicator } from '@/components/StakedNodeCard';
 import { formatPercentage } from '@/lib/locale-client';
 import { getTotalStaked } from '@/lib/maths';
 import { useUser } from '@/providers/user-provider';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, NodeCardDataTestId } from '@/testing/data-test-ids';
 import {
   type StakingToken,
   formatTokenBigInt,
@@ -114,6 +114,7 @@ const OpenNodeCard = forwardRef<
     <InfoNodeCard
       ref={ref}
       className={className}
+      data-testid={NodeCardDataTestId.Open_Node_Card}
       pubKey={contract.service_node_pubkey}
       statusIndicatorColour={
         state === STAKE_CONTRACT_STATE.AWAITING_OPERATOR_CONTRIBUTION || showAlreadyRunningWarning
