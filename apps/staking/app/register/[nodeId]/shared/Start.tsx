@@ -137,7 +137,10 @@ export function StartTab() {
                         : RadioDataTestId.Registration_Start_Radio_Token_New
                     }
                   />
-                  <label htmlFor={`registration-token-${token.lane}`}>
+                  <label
+                    htmlFor={`registration-token-${token.lane}`}
+                    className="cursor-pointer select-none"
+                  >
                     {dict('start.chooseToken.option', {
                       symbol: token.symbol,
                       requirement: formatBigIntTokenValue(token.requirement, token.decimals, 0),
@@ -155,7 +158,10 @@ export function StartTab() {
           </div>
         ) : newToken ? (
           <span className="text-session-text-secondary text-sm">
-            {dict('start.chooseToken.newTokenOnly', { symbol: newToken.symbol })}
+            {dict.rich('start.chooseToken.newTokenOnly', {
+              symbol: newToken.symbol,
+              b: (chunks) => <b>{chunks}</b>,
+            })}
           </span>
         ) : noLane ? (
           <NoStakingLane />
@@ -195,7 +201,7 @@ export function StartTab() {
                         data-testid={RadioDataTestId.Registration_Start_Radio_Express}
                       />
                     </FormControl>
-                    <FormLabel className="inline-flex items-center gap-1.5 align-middle font-normal">
+                    <FormLabel className="inline-flex cursor-pointer select-none items-center gap-1.5 align-middle font-normal">
                       {dict('start.chooseMode.express.text')}
                       <ActionModuleTooltip>
                         {dict('start.chooseMode.express.tooltip')}
@@ -209,7 +215,7 @@ export function StartTab() {
                         data-testid={RadioDataTestId.Registration_Start_Radio_Guided}
                       />
                     </FormControl>
-                    <FormLabel className="inline-flex items-center gap-1.5 align-middle font-normal">
+                    <FormLabel className="inline-flex cursor-pointer select-none items-center gap-1.5 align-middle font-normal">
                       {dict('start.chooseMode.guided.text')}
                       <ActionModuleTooltip>
                         {dict('start.chooseMode.guided.tooltip')}
@@ -249,6 +255,7 @@ function GrandfatheringDeadline({
         deadline: formatDate(deadline, { dateStyle: 'long', timeStyle: 'short' }),
         beneficiary,
         b: (chunks) => <b>{chunks}</b>,
+        address: (chunks) => <span className="break-all">{chunks}</span>,
       })}
     </div>
   );

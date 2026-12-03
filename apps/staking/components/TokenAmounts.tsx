@@ -24,22 +24,11 @@ export function TokenAmountText({ token, amount, decimals }: TokenAmount & { dec
   );
 }
 
-/** An amount of any token followed by its symbol as plain text, as the My Stakes figures show them. */
-function TokenAmountPlain({ token, amount, decimals }: TokenAmount & { decimals?: number }) {
-  const info = useTokenInfo(token);
-  const text = info ? formatTokenBigInt(amount, info, decimals) : '…';
-  // One line, shrunk to the card's width (`cqi`) when long: a glyph is about 0.6em wide and the card's
-  // padding leaves about 85% of it.
-  return (
-    <span
-      data-token={token}
-      className="whitespace-nowrap"
-      style={{ fontSize: `min(1em, ${(85 / (0.6 * text.length)).toFixed(1)}cqi)` }}
-    >
-      {text}
-    </span>
-  );
-}
+/**
+ * Shrinks one line of `length` characters to the card's width (`cqi`) when it is long: a glyph is about
+ * 0.6em wide and the card's padding leaves about 85% of it.
+ */
+const fitToCard = (length: number) => `min(1em, ${(85 / (0.6 * length)).toFixed(1)}cqi)`;
 
 /**
  * Amounts of several tokens, one per row, in plain text. Zero amounts are left out, unless every amount is zero:
@@ -56,13 +45,22 @@ export function TokenAmountList({
 }) {
   const nonZero = amounts.filter(({ amount }) => amount > 0n);
   const shown = nonZero.length ? nonZero : amounts.slice(0, 1);
+  const infos = useTokenInfos(shown.map(({ token }) => token));
+  const texts = shown.map(({ amount }, i) => {
+    const info = infos[i];
+    return info ? formatTokenBigInt(amount, info, decimals) : '…';
+  });
+  // Every row takes the size of the longest, so the rows read as one list.
+  const fontSize = fitToCard(Math.max(...texts.map((text) => text.length)));
   return (
     <span
       className={cn('flex flex-col gap-0.5', className)}
       style={shown.length > 1 ? { fontSize: '0.72em' } : undefined}
     >
-      {shown.map(({ token, amount }) => (
-        <TokenAmountPlain key={token} token={token} amount={amount} decimals={decimals} />
+      {shown.map(({ token }, i) => (
+        <span key={token} data-token={token} className="whitespace-nowrap" style={{ fontSize }}>
+          {texts[i]}
+        </span>
       ))}
     </span>
   );

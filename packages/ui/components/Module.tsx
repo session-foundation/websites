@@ -186,11 +186,21 @@ const ModuleHeader = forwardRef<HTMLDivElement, ModuleHeaderProps>(
 );
 ModuleHeader.displayName = 'ModuleHeader';
 
-const moduleTitleClassName = 'text-gradient-white-mock truncate leading-none tracking-tight';
+const moduleTitleClassName = 'text-gradient-white-mock leading-tight tracking-tight';
 
 const ModuleTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn(moduleTitleClassName, className)} {...props} />
+  ({ className, children, ...props }, ref) => (
+    <h3
+      ref={ref}
+      // The end margin keeps the title clear of the tooltip icon, 12px inside the module's content box.
+      className={cn(moduleTitleClassName, 'me-5', className)}
+      {...props}
+    >
+      {/* The module sizes its h3, so the shrinking goes on an inner div (a span would take the
+          module's figure size): titles wrap by word, and shrink in tiles too narrow for their
+          longest word at full size (about 4.7em wide). */}
+      <div className="text-[length:min(1em,calc(20cqi-4px))] leading-tight">{children}</div>
+    </h3>
   )
 );
 ModuleTitle.displayName = 'ModuleTitle';

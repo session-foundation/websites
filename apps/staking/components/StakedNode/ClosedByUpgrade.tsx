@@ -30,7 +30,7 @@ export function ClosedByUpgradeAction({
 }: { contract: { address?: string }; isOperator: boolean }) {
   const dictionary = useTranslations('nodeCard.closedByUpgrade');
   return (
-    <span className="flex flex-col items-end gap-2">
+    <span className="flex flex-col items-start gap-2">
       <span className="text-sm text-warning">
         {dictionary(isOperator ? 'operator' : 'contributor')}
       </span>

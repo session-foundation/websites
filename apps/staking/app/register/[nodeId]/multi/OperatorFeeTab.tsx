@@ -14,8 +14,15 @@ import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
 export function OperatorFeeTab() {
-  const { formMulti, changeTab, mode, setBackButtonClickCallback, pushQueryParam, isVestingMode } =
-    useRegistrationWizard();
+  const {
+    formMulti,
+    changeTab,
+    mode,
+    setBackButtonClickCallback,
+    pushQueryParam,
+    isVestingMode,
+    grandfatheredBeneficiary,
+  } = useRegistrationWizard();
 
   const dictConfirm = useTranslations('actionModules.registration.shared.buttonConfirm');
   const dictContinue = useTranslations('actionModules.registration.shared.buttonContinue');
@@ -35,8 +42,11 @@ export function OperatorFeeTab() {
       changeTab(REG_TAB.SUBMIT_MULTI);
     } else if (isVestingMode) {
       changeTab(REG_TAB.REWARDS_ADDRESS_INPUT_MULTI);
+    } else if (mode === REG_MODE.EXPRESS) {
+      changeTab(REG_TAB.SUBMIT_MULTI);
     } else {
-      changeTab(mode === REG_MODE.EXPRESS ? REG_TAB.SUBMIT_MULTI : REG_TAB.REWARDS_ADDRESS);
+      // A grandfathered SESH node's rewards address is fixed, so there is nothing to ask.
+      changeTab(grandfatheredBeneficiary ? REG_TAB.RESERVE_SLOTS : REG_TAB.REWARDS_ADDRESS);
     }
   };
 

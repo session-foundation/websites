@@ -57,7 +57,7 @@ const ModuleGridTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadin
     <h2
       ref={ref}
       className={cn(
-        'mx-4 my-2 text-2xl leading-none tracking-tight md:block md:text-3xl',
+        'mx-4 my-2 whitespace-nowrap text-2xl leading-none tracking-tight md:block md:text-3xl',
         className
       )}
       {...props}

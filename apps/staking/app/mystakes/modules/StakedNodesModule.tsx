@@ -314,8 +314,8 @@ export default function StakedNodesModule() {
   return (
     <>
       <ModuleGridHeader>
-        <ModuleGridTitle>{dictionary('title')}</ModuleGridTitle>
-        <div className="me-4 flex flex-row items-center gap-2 align-middle">
+        <ModuleGridTitle className="mx-2 sm:mx-4">{dictionary('title')}</ModuleGridTitle>
+        <div className="flex flex-row items-center gap-1 align-middle sm:me-4 sm:gap-2">
           <StakingTokenFilter value={tokenFilter} onChange={setTokenFilter} />
           {inSettings ? (
             <>
@@ -404,6 +404,7 @@ function StakingTokenFilter({
   if (!sesh || !newToken) return null;
   return (
     <SegmentedToggle
+      compact
       label={dictionary('filterLabel')}
       value={value}
       onChange={onChange}

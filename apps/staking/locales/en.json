@@ -603,9 +603,9 @@
         },
         "chooseToken": {
           "title": "Which token do you want to stake?",
-          "grandfathered": "This node can stake {symbol} for <b>{remaining}</b> more (until {deadline}), with {beneficiary} as the rewards address. A {symbol} contract that fills after that refunds every contributor and registers nothing. Otherwise the node stakes {newSymbol}.",
-          "newTokenOnly": "New nodes stake {symbol}.",
-          "noLane": "Vesting contracts stake {symbol}, which this node can no longer stake.",
+          "grandfathered": "This node can stake <b>{symbol}</b> for <b>{remaining}</b> more (until {deadline}), with <address>{beneficiary}</address> as the rewards address. A <b>{symbol}</b> contract that fills after that refunds every contributor and registers nothing. Otherwise the node stakes <b>{newSymbol}</b>.",
+          "newTokenOnly": "New nodes stake <b>{symbol}</b>.",
+          "noLane": "Vesting contracts stake <b>{symbol}</b>, which this node can no longer stake.",
           "option": "{symbol} ({requirement})"
         },
         "chooseMode": {

@@ -15,6 +15,7 @@ export function SegmentedToggle<T>({
   options,
   value,
   onChange,
+  compact,
   className,
 }: {
   /** Names the group for assistive technology */
@@ -22,6 +23,8 @@ export function SegmentedToggle<T>({
   options: Array<SegmentedToggleOption<T>>;
   value: T;
   onChange: (value: T) => void;
+  /** Smaller below `sm`, for a toggle that shares a header row */
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -30,7 +33,8 @@ export function SegmentedToggle<T>({
       role="group"
       aria-label={label}
       className={cn(
-        'flex flex-row overflow-hidden rounded-lg border border-session-green/30 text-sm',
+        'flex flex-row overflow-hidden rounded-lg border border-session-green/30',
+        compact ? 'text-xs sm:text-sm' : 'text-sm',
         className
       )}
     >
@@ -42,7 +46,8 @@ export function SegmentedToggle<T>({
           aria-pressed={value === option.value}
           data-testid={option.testId}
           className={cn(
-            'px-3 py-1 transition-colors',
+            'py-1 transition-colors',
+            compact ? 'px-2 sm:px-3' : 'px-3',
             value === option.value
               ? 'bg-session-green text-session-black'
               : 'hover:bg-session-green/10'

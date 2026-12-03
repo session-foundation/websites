@@ -2,7 +2,15 @@
 
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import * as React from 'react';
-import { type ComponentPropsWithoutRef, type ElementRef, Fragment, type ReactNode, forwardRef, useState } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  type ElementRef,
+  Fragment,
+  type ReactNode,
+  forwardRef,
+  useRef,
+  useState,
+} from 'react';
 import { useDebounce } from '../../hooks/useDebounce';
 import { TriangleAlertIcon } from '../../icons/TriangleAlertIcon';
 import { cn } from '../../lib/utils';
@@ -26,7 +34,7 @@ const TooltipContent = forwardRef<
     sideOffset={sideOffset}
     side="top"
     className={cn(
-      'fade-in-0 zoom-in-95 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 m-1.5 max-w-[90svw] animate-in flex-wrap overflow-hidden text-wrap rounded-xl bg-session-black bg-opacity-50 px-4 py-2 text-session-white text-sm shadow-xl outline outline-1 outline-session-white data-[state=closed]:animate-out md:max-w-xl',
+      'select-none fade-in-0 zoom-in-95 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 m-1.5 max-w-[90svw] animate-in flex-wrap overflow-hidden text-wrap rounded-xl bg-session-black bg-opacity-50 px-4 py-2 text-session-white text-sm shadow-xl outline outline-1 outline-session-white data-[state=closed]:animate-out md:max-w-xl',
       className
     )}
     {...props}
@@ -75,11 +83,20 @@ const Tooltip = forwardRef<ElementRef<typeof PopoverPrimitive.Content>, TooltipP
       setClicked((prev) => !prev);
     };
 
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const unpinOnOutsideClick: TooltipProps['onPointerDownOutside'] = (event) => {
+      contentProps?.onPointerDownOutside?.(event);
+      if (triggerRef.current?.contains(event.target as Node)) return;
+      setClicked(false);
+      setHovered(false);
+    };
+
     const Container = putContentInPortal ? ReactPortal : Fragment;
 
     return (
       <TooltipRoot open={debouncedHover || clicked} onOpenChange={setHovered} {...props}>
         <TooltipTrigger
+          ref={triggerRef}
           asChild
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
@@ -94,6 +111,8 @@ const Tooltip = forwardRef<ElementRef<typeof PopoverPrimitive.Content>, TooltipP
             onMouseLeave={handleMouseLeave}
             ref={ref}
             {...contentProps}
+            onPointerDownOutside={unpinOnOutsideClick}
+            data-tooltip-pinned={clicked || undefined}
           >
             {tooltipContent}
           </TooltipContent>

@@ -5,7 +5,8 @@ import {
   StatusIndicator,
   type StatusIndicatorVariants,
 } from '@session/ui/components/StatusIndicator';
-import { type HTMLAttributes, type ReactNode, forwardRef } from 'react';
+import { cn } from '@session/ui/lib/utils';
+import { type HTMLAttributes, type MouseEvent, type ReactNode, forwardRef, useRef } from 'react';
 import type { Address } from 'viem';
 
 type StakeCardProps = HTMLAttributes<HTMLDivElement> & {
@@ -30,12 +31,44 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
       operatorAddress,
       isDetailedView,
       children,
+      onClick,
       ...props
     },
     ref
   ) => {
+    // A pinned tooltip closes on pointer down, so whether the click only dismissed one is read then.
+    const dismissedTooltip = useRef(false);
+    const noteTooltipDismissal = () => {
+      dismissedTooltip.current = !!document.querySelector('[data-tooltip-pinned]');
+    };
+
+    // In the simple view, a click anywhere on the card expands or collapses it, unless a control
+    // or tooltip takes it, it only dismisses a pinned tooltip, or it ends a text selection.
+    // Tooltip triggers count as controls: expanding hides the collapsed key a pinned tooltip is
+    // anchored to, which strands it at the top-left.
+    const toggleOnCardClick = (event: MouseEvent<HTMLDivElement>) => {
+      onClick?.(event);
+      if (isDetailedView || event.defaultPrevented || dismissedTooltip.current) return;
+      const target = event.target as HTMLElement;
+      if (
+        target.closest(
+          'a, button, input, label, select, textarea, [role="button"], [aria-haspopup], [data-copies-on-click], [data-radix-popper-content-wrapper]'
+        )
+      )
+        return;
+      if (window.getSelection()?.toString()) return;
+      (document.getElementById(toggleId) as HTMLInputElement | null)?.click();
+    };
+
     return (
-      <NodeCard ref={ref} {...props} className={className} data-testid={props['data-testid']}>
+      <NodeCard
+        ref={ref}
+        {...props}
+        onPointerDownCapture={noteTooltipDismissal}
+        onClick={toggleOnCardClick}
+        className={cn(className, !isDetailedView && 'cursor-pointer')}
+        data-testid={props['data-testid']}
+      >
         {!isDetailedView ? (
           <input id={toggleId} type="checkbox" className="peer hidden appearance-none" />
         ) : null}
@@ -98,11 +131,13 @@ export const getOrderingForMode = (mode: VIEW_MODE): Array<OrderableComponents> 
         'actionButton',
       ];
     default:
+      // The contributors come last in the header row: they change width as the card expands, and
+      // would slide a button or link placed after them from under the pointer.
       return [
         'status',
-        'contributors',
         'notification',
         'grandfathering',
+        'contributors',
         'expandButton',
         'unlockTimer',
         'updateSmall',

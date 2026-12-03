@@ -21,7 +21,14 @@ import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { PubkeyWithEns } from '@session/wallet/components/PubkeyWithEns';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { useTranslations } from 'next-intl';
-import { type HTMLAttributes, type ReactNode, forwardRef, useMemo, useState } from 'react';
+import {
+  type HTMLAttributes,
+  type ReactNode,
+  forwardRef,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 export const outerNodeCardVariants = cva(
   'rounded-xl bg-module-outline p-px bg-blend-lighten shadow-md transition-all ease-in-out',
@@ -367,6 +374,15 @@ export const ToggleCardExpansionButton = forwardRef<
 >(({ htmlFor, className, ...props }, ref) => {
   const [expanded, setExpanded] = useState(false);
   const dictionary = useTranslations('nodeCard.staked');
+  // Follows the checkbox, which this label and a click on the card both toggle.
+  useEffect(() => {
+    const toggle = htmlFor ? (document.getElementById(htmlFor) as HTMLInputElement | null) : null;
+    if (!toggle) return;
+    const sync = () => setExpanded(toggle.checked);
+    sync();
+    toggle.addEventListener('change', sync);
+    return () => toggle.removeEventListener('change', sync);
+  }, [htmlFor]);
   return (
     <label
       ref={ref}
@@ -374,7 +390,6 @@ export const ToggleCardExpansionButton = forwardRef<
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole lint/a11y/useSemanticElements: This is a toggle button
       role="button"
       tabIndex={-1}
-      onClick={() => setExpanded((prev) => !prev)}
       aria-label={expanded ? dictionary('ariaCollapse') : dictionary('ariaExpand')}
       data-testid={
         expanded ? StakedNodeDataTestId.Collapse_Button : StakedNodeDataTestId.Expand_Button
@@ -398,7 +413,9 @@ export const ToggleCardExpansionButton = forwardRef<
 });
 
 export const RowLabel = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('content-center font-semibold', className)}>{children} </span>
+  <span className={cn('content-center whitespace-nowrap font-semibold', className)}>
+    {children}{' '}
+  </span>
 );
 
 const collapsableContentVariants = cva(
@@ -408,7 +425,7 @@ const collapsableContentVariants = cva(
       size: {
         xs: 'text-xs peer-checked:max-h-4 md:text-xs',
         base: cn('text-sm peer-checked:max-h-5', 'md:text-base md:peer-checked:max-h-6'),
-        large: cn('peer-checked:max-h-12 sm:gap-1 sm:peer-checked:max-h-5'),
+        large: cn('peer-checked:max-h-12 sm:gap-1 sm:peer-checked:max-h-6'),
         buttonMd: cn('peer-checked:max-h-11'),
         buttonSm: cn('peer-checked:max-h-9'),
       },

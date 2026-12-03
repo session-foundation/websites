@@ -26,7 +26,7 @@ export function StakeCardWalletAddress({
   return address ? (
     <CollapsableContent size={size} width={width} forceExpanded={forceExpanded}>
       <RowLabel>{titleFormat('format', { title: generalNodeDictionary(addressLabel) })}</RowLabel>
-      <PubkeyWithEns expandOnHoverDesktopOnly {...pubkeyOptions} pubKey={address} />
+      <PubkeyWithEns {...pubkeyOptions} pubKey={address} />
     </CollapsableContent>
   ) : null;
 }
