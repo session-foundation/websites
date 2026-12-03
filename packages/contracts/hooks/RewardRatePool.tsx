@@ -1,10 +1,9 @@
 'use client';
 
-import { useWallet } from '@session/wallet/hooks/useWallet';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
 import type { ReadContractData } from 'wagmi/query';
 import type { RewardRatePoolAbi } from '../abis';
 import { type ContractReadQueryProps, useContractReadQuery } from './useContractReadQuery';
+import { useStakingChainId } from './useStakingChainId';
 
 type RewardRate = ReadContractData<typeof RewardRatePoolAbi, 'rewardRate', []>;
 
@@ -14,12 +13,12 @@ export type RewardRateQuery = ContractReadQueryProps & {
 };
 
 export function useRewardRateQuery(): RewardRateQuery {
-  const { chainId } = useWallet();
+  const stakingChainId = useStakingChainId();
 
   const { data: rewardRate, ...rest } = useContractReadQuery({
     contract: 'RewardRatePool',
     functionName: 'rewardRate',
-    chainIdOverride: chainId === arbitrumSepolia.id ? arbitrumSepolia.id : arbitrum.id,
+    chainIdOverride: stakingChainId,
   });
 
   return {

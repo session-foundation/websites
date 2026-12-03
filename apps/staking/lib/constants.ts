@@ -5,11 +5,21 @@ import {
   REG_TAB,
   type UserSelectableRegistrationMode,
 } from '@/app/register/[nodeId]/types';
+import { localDevnet, sessionDevnet } from '@session/contracts/chains';
 import { Social, type SocialLink } from '@session/ui/components/SocialLinkList';
 import { getEnvironmentTaggedDomain } from '@session/util-js/env';
 import type { WalletSheetSettingDetails } from '@session/wallet/components/WalletUserSheet';
-import { NEXT_PUBLIC_TESTNET } from './env';
+import { arbitrum, arbitrumSepolia } from 'viem/chains';
+import { NEXT_PUBLIC_DEVNET, NEXT_PUBLIC_DEVNET_MODE, NEXT_PUBLIC_TESTNET } from './env';
 import type { LocaleKey } from './locale-util';
+
+export const DEVNET_CHAIN = NEXT_PUBLIC_DEVNET_MODE === 'local' ? localDevnet : sessionDevnet;
+
+export const STAKING_CHAIN = NEXT_PUBLIC_DEVNET
+  ? DEVNET_CHAIN
+  : NEXT_PUBLIC_TESTNET
+    ? arbitrumSepolia
+    : arbitrum;
 
 export const BASE_URL = `https://${getEnvironmentTaggedDomain('stake')}.getsession.org`;
 

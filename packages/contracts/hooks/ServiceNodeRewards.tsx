@@ -1,10 +1,8 @@
 'use client';
 
 import type { BLSPublicKey, Ed25519PublicKey, EthereumAddress } from '@session/util-crypto/keys';
-import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useMemo } from 'react';
 import type { Address } from 'viem';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
 import type { ReadContractData } from 'wagmi/query';
 import type { ServiceNodeRewardsAbi } from '../abis';
 import {
@@ -20,6 +18,7 @@ import {
 } from './useContractReadQuery';
 import { type ContractWriteQueryProps, useContractWriteQuery } from './useContractWriteQuery';
 import { useEstimateContractFee } from './useEstimateContractFee';
+import { useStakingChainId } from './useStakingChainId';
 
 export type ClaimRewardsQuery = ContractWriteQueryProps & {
   /** Claim rewards */
@@ -105,12 +104,12 @@ export type TotalNodesQuery = ContractReadQueryProps & {
 };
 
 export function useTotalNodesQuery(): TotalNodesQuery {
-  const { chainId } = useWallet();
+  const stakingChainId = useStakingChainId();
 
   const { data: totalNodes, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
     functionName: 'totalNodes',
-    chainIdOverride: chainId === arbitrumSepolia.id ? arbitrumSepolia.id : arbitrum.id,
+    chainIdOverride: stakingChainId,
   });
 
   return {

@@ -4,6 +4,8 @@ const withNextIntl = createNextIntlPlugin('./lib/locale-server.ts');
 
 const isTestnet = process.env.NEXT_PUBLIC_TESTNET === 'true';
 if (isTestnet) console.log('Building staking portal in TESTNET mode!');
+if (process.env.NEXT_PUBLIC_DEVNET === 'true') console.log('Building staking portal in DEVNET mode!');
+if (process.env.NEXT_PUBLIC_DEVNET === 'local') console.log('Building staking portal in LOCAL DEVNET mode!');
 
 const debugEnv = process.env.APP_DEBUG;
 if (debugEnv) console.log('Running staking portal in DEBUG mode! Debug assertions are active!');

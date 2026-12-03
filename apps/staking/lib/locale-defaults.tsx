@@ -15,6 +15,7 @@ import {
   SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
   SESSION_NODE_MIN_STAKE_SOLO_OPERATOR,
   SOCIALS,
+  STAKING_CHAIN,
   TICKER,
   URL,
 } from './constants';
@@ -130,7 +131,7 @@ export const defaultTranslationVariables = {
   mainnetName: NETWORK.MAINNET,
   testnetName: NETWORK.TESTNET,
   mainNetworkChain: arbitrum.name,
-  testNetworkChain: arbitrumSepolia.name,
+  testNetworkChain: (STAKING_CHAIN.testnet ? STAKING_CHAIN : arbitrumSepolia).name,
   minimumFaucetGasAmount: FAUCET.MIN_ETH_BALANCE,
   faucetDrip: FAUCET.DRIP,
   sessionNetwork: SESSION_NETWORK,

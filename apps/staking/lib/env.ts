@@ -22,7 +22,14 @@ if (!NEXT_PUBLIC_PRICE_TOKEN) {
   throw new Error('NEXT_PUBLIC_PRICE_TOKEN is required');
 }
 
-export const NEXT_PUBLIC_TESTNET = process.env.NEXT_PUBLIC_TESTNET === 'true';
+/** `true` for the Session devnet (chain 1337), `local` for a local devnet (anvil, chain 31337). */
+export const NEXT_PUBLIC_DEVNET_MODE = process.env.NEXT_PUBLIC_DEVNET;
+export const NEXT_PUBLIC_DEVNET =
+  NEXT_PUBLIC_DEVNET_MODE === 'true' || NEXT_PUBLIC_DEVNET_MODE === 'local';
+export const NEXT_PUBLIC_RPC_URL_DEVNET = process.env.NEXT_PUBLIC_RPC_URL_DEVNET;
+
+/** The devnet runs with the testnet's settings, on its own L2. */
+export const NEXT_PUBLIC_TESTNET = process.env.NEXT_PUBLIC_TESTNET === 'true' || NEXT_PUBLIC_DEVNET;
 
 export const isProduction = isProductionEnv();
 
