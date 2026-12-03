@@ -993,14 +993,18 @@
                 "UnableToReachNetwork": "unable to reach the {sessionNetwork}"
               }
             }
-          }
+          },
+          "seshReturn": "After it leaves, this node can register again in {symbol} for {window}, with the same operator rewards address. After that it can only stake {newSymbol}."
         }
       },
       "joiningNetworkNotification": "Node joining in ~{relativeTime}",
       "joiningNetworkDescription": "The node will join the network once its registration has been confirmed by the network. ({confirmations}/{requiredConfirmations} confirmations)",
       "exitRequestor": "Exit Requestor",
       "exitRequestorTooltip": "You requested the exit of this node",
-      "exitRequestorTooltipOther": "This contributor requested the exit of this node"
+      "exitRequestorTooltipOther": "This contributor requested the exit of this node",
+      "leftSesh": {
+        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}). <link>Register again</link>"
+      }
     }
   },
   "statusBar": {

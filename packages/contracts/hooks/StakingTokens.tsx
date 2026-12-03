@@ -219,7 +219,10 @@ export function useContributionContractTokens(
  * not passed and only with `beneficiary` as the operator's beneficiary. No entry has a zero
  * beneficiary; a staked node's `expiry` is the uint64 maximum.
  */
-export function useGrandfathered(nodePubKey: Ed25519PublicKey) {
+export function useGrandfathered(
+  nodePubKey: Ed25519PublicKey,
+  { enabled }: { enabled?: boolean } = {}
+) {
   const stakingChainId = useStakingChainId();
   const args = useMemo(() => [encodeED25519PubKey(nodePubKey).pubKey] as const, [nodePubKey]);
 
@@ -228,6 +231,7 @@ export function useGrandfathered(nodePubKey: Ed25519PublicKey) {
     functionName: 'grandfathered',
     args,
     chainIdOverride: stakingChainId,
+    enabled,
   });
 
   return useMemo(() => {
@@ -239,6 +243,18 @@ export function useGrandfathered(nodePubKey: Ed25519PublicKey) {
       refetch,
     };
   }, [data, status, refetch]);
+}
+
+/** How long a SESH node that left may come back in SESH, in seconds (21 days on mainnet). */
+export function useGrandfatherWindow({ enabled }: { enabled?: boolean } = {}) {
+  const stakingChainId = useStakingChainId();
+  const { data } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'grandfatherWindow',
+    chainIdOverride: stakingChainId,
+    enabled,
+  });
+  return data;
 }
 
 /** The connected wallet's balance of a staking token, raw and formatted in that token. */

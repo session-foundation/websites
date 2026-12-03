@@ -16,6 +16,9 @@ export type StakingToken = {
   requirement: bigint;
 };
 
+/** A grandfathering entry's `expiry` while its node is staked (uint64's maximum): a marker, not a time. */
+export const GRANDFATHERED_STAKED = 2n ** 64n - 1n;
+
 /** Whether a grandfathering entry still lets the node stake SESH at `nowSeconds`. */
 export function isGrandfatheredAt(
   entry: { beneficiary?: Address; expiry?: bigint },

@@ -183,6 +183,8 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Sesh_Return_Deadline = 'special:sesh-return-deadline',
+  Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
   Get_New_Token_Note = 'special:get-new-token-note',
   Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
   My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',

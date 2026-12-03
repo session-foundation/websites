@@ -58,6 +58,7 @@ export type OrderableComponents =
   | 'status'
   | 'contributors'
   | 'notification'
+  | 'grandfathering'
   | 'snKey'
   | 'version'
   | 'unlockTimer'
@@ -93,6 +94,7 @@ export const getOrderingForMode = (mode: VIEW_MODE): Array<OrderableComponents> 
         'uptimeTimer',
         'contributors',
         'notification',
+        'grandfathering',
         'actionButton',
       ];
     default:
@@ -100,6 +102,7 @@ export const getOrderingForMode = (mode: VIEW_MODE): Array<OrderableComponents> 
         'status',
         'contributors',
         'notification',
+        'grandfathering',
         'expandButton',
         'unlockTimer',
         'updateSmall',

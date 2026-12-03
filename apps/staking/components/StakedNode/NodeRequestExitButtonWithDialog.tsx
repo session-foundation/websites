@@ -10,7 +10,13 @@ import { SESSION_NODE_TIME, SOCIALS } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
 import { formatEnglishTimeDistance, formatLocalizedTimeFromSeconds } from '@/lib/locale-client';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import {
+  STAKING_LANE,
+  useGrandfatherWindow,
+  useStakingToken,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import type { Stake } from '@session/staking-api-js/schema';
 import { Social } from '@session/ui/components/SocialLinkList';
 import { Loading } from '@session/ui/components/loading';
@@ -151,6 +157,7 @@ function RequestNodeExitDialog({ node, onSubmit }: { node: Stake; onSubmit: () =
       />
       <br />
       <p>{dictInfoNotice.rich('requestExit2')}</p>
+      <SeshReturnNotice node={node} />
       <AlertDialogFooter className="mt-4 flex w-full flex-col font-medium sm:flex-row">
         <Button
           variant="destructive-ghost"
@@ -255,5 +262,27 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
         ) : null}
       </AlertDialogFooter>
     </>
+  );
+}
+
+/** For a SESH node after the upgrade: it may come back in SESH only within the grandfathering window. */
+function SeshReturnNotice({ node }: { node: Stake }) {
+  const dictionary = useTranslations('nodeCard.staked.requestExit.dialog');
+  const { token } = useStakingToken(node.staking_token);
+  const { newToken } = useStakingTokens();
+  const isSesh = !!newToken && token?.lane === STAKING_LANE.SESH;
+  const windowSeconds = useGrandfatherWindow({ enabled: isSesh });
+  if (!isSesh || !token || windowSeconds === undefined) return null;
+  return (
+    <p
+      className="mt-3 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+      data-testid={SpecialDataTestId.Request_Exit_Sesh_Return}
+    >
+      {dictionary('seshReturn', {
+        symbol: token.symbol,
+        newSymbol: newToken.symbol,
+        window: formatLocalizedTimeFromSeconds(Number(windowSeconds)),
+      })}
+    </p>
   );
 }

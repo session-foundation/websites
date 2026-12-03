@@ -15,6 +15,7 @@ import {
 } from '@/components/StakedNode/NodeRequestExitButtonWithDialog';
 import { NodeNotification } from '@/components/StakedNode/Notification/NodeNotification';
 import { NodeVersionUpdateAvailableNotification } from '@/components/StakedNode/Notification/NodeVersionUpdateAvailableNotification';
+import { SeshReturnDeadline } from '@/components/StakedNode/SeshReturnDeadline';
 import {
   type ComponentData,
   StakeCard,
@@ -472,6 +473,13 @@ const StakedNodeCard = forwardRef<
 
   const componentData: Array<ComponentData> = [
     { id: 'notification', component: notificationComp },
+    {
+      id: 'grandfathering',
+      component:
+        state === STAKE_STATE.EXITED || state === STAKE_STATE.DEREGISTERED ? (
+          <SeshReturnDeadline key="grandfathering" stake={stake} />
+        ) : null,
+    },
     { id: 'contributors', component: contributorsComp },
     { id: 'snKey', component: snKeyComp },
     { id: 'unlockTimer', component: unlockTimerComp },
