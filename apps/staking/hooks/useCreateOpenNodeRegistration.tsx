@@ -1,5 +1,6 @@
 'use client';
 
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
@@ -49,6 +50,7 @@ export default function useCreateOpenNodeRegistration({
 
   const dict = useTranslations('actionModules.registration.submitMulti');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const {
     createOpenNode,
@@ -81,13 +83,14 @@ export default function useCreateOpenNodeRegistration({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'create',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError,
         writeError: writeError,
         transactionError: transactionError,
       }),
-    [simulateError, writeError, transactionError, dict, dictGeneral]
+    [simulateError, writeError, transactionError, dict, dictGeneral, tokenSymbol]
   );
 
   const createNodeContractStatus = useMemo(

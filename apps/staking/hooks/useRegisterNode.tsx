@@ -1,4 +1,5 @@
 'use client';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
@@ -48,6 +49,7 @@ export default function useRegisterNode({
 
   const dict = useTranslations('actionModules.registration.submitSolo');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const {
     approve,
@@ -96,26 +98,35 @@ export default function useRegisterNode({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'approve',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: approveSimulateError,
         writeError: approveWriteError,
         transactionError: approveTransactionError,
       }),
-    [approveSimulateError, approveWriteError, approveTransactionError, dict, dictGeneral]
+    [
+      approveSimulateError,
+      approveWriteError,
+      approveTransactionError,
+      dict,
+      dictGeneral,
+      tokenSymbol,
+    ]
   );
 
   const addBLSErrorMessage = useMemo(
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'arbitrum',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: addBLSSimulateError,
         writeError: addBLSWriteError,
         transactionError: addBLSTransactionError,
       }),
-    [addBLSSimulateError, addBLSWriteError, addBLSTransactionError, dict, dictGeneral]
+    [addBLSSimulateError, addBLSWriteError, addBLSTransactionError, dict, dictGeneral, tokenSymbol]
   );
 
   const allowanceReadStatus = useMemo(

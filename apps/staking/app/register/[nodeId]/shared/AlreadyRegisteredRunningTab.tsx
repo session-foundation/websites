@@ -59,6 +59,7 @@ export function AlreadyRegisteredRunningTab() {
         <StakedContractCard
           toggleId={joiningFromConfirmation.pubkeyEd25519}
           contract={getStakedContractCardContractFromConfirmation(joiningFromConfirmation)}
+          tokenAddress={joiningFromConfirmation.stakingToken}
         />
       ) : stake ? (
         <StakedNodeCard

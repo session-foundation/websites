@@ -22,6 +22,9 @@ if (!NEXT_PUBLIC_PRICE_TOKEN) {
   throw new Error('NEXT_PUBLIC_PRICE_TOKEN is required');
 }
 
+/** The token the landing headline names until the chain answers; unset, it is SESH. */
+export const NEXT_PUBLIC_HOME_TOKEN_SYMBOL = process.env.NEXT_PUBLIC_HOME_TOKEN_SYMBOL || undefined;
+
 /** `true` for the Session devnet (chain 1337), `local` for a local devnet (anvil, chain 31337). */
 export const NEXT_PUBLIC_DEVNET_MODE = process.env.NEXT_PUBLIC_DEVNET;
 export const NEXT_PUBLIC_DEVNET =

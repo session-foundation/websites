@@ -4,11 +4,8 @@ import { WizardSectionDescription } from '@/components/Wizard';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { useContributeFundsFeeEstimate } from '@session/contracts/hooks/ServiceNodeContribution';
-import {
-  formatSENTBigInt,
-  useAllowanceQuery,
-  useProxyApprovalFeeEstimate,
-} from '@session/contracts/hooks/Token';
+import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
+import { useAllowanceQuery, useProxyApprovalFeeEstimate } from '@session/contracts/hooks/Token';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
@@ -112,7 +109,7 @@ export function ContributeFundsFeeActionModuleRow({
           tooltip: formulaProxyApproval,
           hasExemption: !needsApproval,
           exemptionReason: dictShared('proxyApprovalNotNeededTooltip', {
-            amount: formatSENTBigInt(allowance, 0),
+            amount: formatTokenBigInt(allowance, token, 0),
           }),
         },
         {

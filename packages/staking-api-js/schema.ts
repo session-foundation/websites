@@ -447,6 +447,8 @@ export const stakeSchema = z.object({
   service_node_version: z.array(z.number()).nullable(),
   /** Total stake amount required for the node at registration time */
   staking_requirement: z.coerce.bigint(),
+  /** The token the node is staked in. Absent from backends before the upgrade: those nodes stake SESH. */
+  staking_token: ethereumAddressSchema.nullish(),
   // state_height: z.number(),
   // storage_lmq_port: z.number().nullable(),
   // storage_port: z.number().nullable(),

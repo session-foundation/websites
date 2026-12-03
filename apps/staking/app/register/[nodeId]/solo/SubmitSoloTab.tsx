@@ -289,12 +289,13 @@ export function SubmitSoloTab() {
       </ActionModuleRow>
       <ActionModuleRow
         label={dictShared('stakeAmount')}
-        tooltip={dictShared('stakeAmountDescription')}
+        tooltip={dictShared('stakeAmountDescription', { tokenSymbol: stakingToken.symbol })}
       >
         <span className="inline-flex items-center gap-1.5">
           {balanceValue !== undefined && balanceValue < requirement ? (
             <AlertTooltip
               tooltipContent={dictShared('notEnoughTokensAlert', {
+                tokenSymbol: stakingToken.symbol,
                 walletAmount: balance,
                 tokenAmount: formatAmount(requirement),
               })}

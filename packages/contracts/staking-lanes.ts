@@ -44,10 +44,10 @@ export function stakingLanesFor({
   return sesh && isGrandfathered ? [sesh, newToken] : [newToken];
 }
 
-/** An amount of a staking token, with its symbol: `25,000 SESH`, `16,000 FOLD`. */
+/** An amount of a token, with its symbol: `25,000 SESH`, `16,000 FOLD`, `0.77 USDC`. */
 export const formatTokenBigInt = (
   value: bigint | null | undefined,
-  token: StakingToken,
+  token: Pick<StakingToken, 'symbol' | 'decimals'>,
   decimals?: number
 ) => `${value ? formatBigIntTokenValue(value, token.decimals, decimals) : 0} ${token.symbol}`;
 

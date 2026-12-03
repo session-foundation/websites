@@ -38,6 +38,7 @@ import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { usePref } from 'usepref';
+import type { Address } from 'viem';
 
 type StakesListProps = {
   stakesData: ReturnType<typeof useStakes>;
@@ -116,6 +117,7 @@ export function StakedNodesFromData({
       key: string;
       toggleId: string;
       contract?: ContributionContract | ContributionContractNotReady | null;
+      tokenAddress?: Address;
       stake?: Stake | null;
       showAlreadyRunningWarning?: boolean;
     }> = [];
@@ -126,6 +128,7 @@ export function StakedNodesFromData({
         key: node.pubkeyEd25519,
         toggleId: `${scopeId}.${node.pubkeyEd25519}`,
         contract: getStakedContractCardContractFromConfirmation(node),
+        tokenAddress: node.stakingToken,
       });
     }
 

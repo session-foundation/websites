@@ -19,6 +19,7 @@ import {
   NodeCardDataTestId,
   StakedNodeDataTestId,
 } from '@/testing/data-test-ids';
+import { useContractStakingToken, useStakingToken } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type {
   ContributionContract,
@@ -31,6 +32,7 @@ import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import type { VariantProps } from 'class-variance-authority';
 import { useTranslations } from 'next-intl';
 import { type HTMLAttributes, forwardRef, useMemo } from 'react';
+import type { Address } from 'viem';
 
 function getContractStatusColor(
   state: STAKE_CONTRACT_STATE
@@ -53,6 +55,8 @@ const StakedContractCard = forwardRef<
     toggleId: string;
     contract: ContributionContract | ContributionContractNotReady;
     targetWalletAddress?: EthereumAddress;
+    /** For a contract the backend doesn't have yet (a confirming registration): its saved token */
+    tokenAddress?: Address;
     hideButton?: boolean;
     isDetailedView?: boolean;
     showAlreadyRunningWarning?: boolean;
@@ -64,6 +68,7 @@ const StakedContractCard = forwardRef<
       hideButton,
       isDetailedView = false,
       targetWalletAddress,
+      tokenAddress,
       showAlreadyRunningWarning,
       ...props
     },
@@ -83,6 +88,11 @@ const StakedContractCard = forwardRef<
     const address = targetWalletAddress ?? connectedAddress;
 
     const { fee, operator_address: operatorAddress, contributors } = contract;
+    const { token: contractToken } = useContractStakingToken(
+      tokenAddress ? null : contract.address
+    );
+    const { token: savedToken } = useStakingToken(tokenAddress);
+    const token = tokenAddress ? savedToken : contractToken;
 
     const { formattedStakedBalance, beneficiaryAddress, isOperator } = useMemo(() => {
       const contributor = address
@@ -98,11 +108,15 @@ const StakedContractCard = forwardRef<
           : null;
 
       return {
-        formattedStakedBalance: getTotalStakedAmountForAddressFormatted(contributors, address),
+        formattedStakedBalance: getTotalStakedAmountForAddressFormatted(
+          contributors,
+          address,
+          token
+        ),
         beneficiaryAddress,
         isOperator: areEthereumAddressesEqual(operatorAddress, address),
       };
-    }, [contributors, operatorAddress, address]);
+    }, [contributors, operatorAddress, address, token]);
 
     const state = parseStakeContractState(contract);
 
@@ -124,6 +138,7 @@ const StakedContractCard = forwardRef<
         userAddress={address}
         data-testid={StakedNodeDataTestId.Contributor_List}
         showEmptySlots
+        token={token}
       />
     );
 

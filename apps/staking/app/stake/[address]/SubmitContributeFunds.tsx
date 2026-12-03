@@ -1,4 +1,5 @@
 import { recoverableErrors } from '@/app/register/[nodeId]/shared/ErrorTab';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import useContributeStakeToOpenNode, {
   type UseContributeStakeToOpenNodeParams,
@@ -22,6 +23,7 @@ export function SubmitContributeFunds({
 }) {
   const dict = useTranslations('actionModules.registration.submitMulti');
   const dictShared = useTranslations('actionModules.shared');
+  const tokenValues = { tokenSymbol: useGatedToken().symbol };
 
   const {
     contributeStake,
@@ -110,18 +112,18 @@ export function SubmitContributeFunds({
         steps={[
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('approve.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('approve.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('approve.success'),
+              [PROGRESS_STATUS.IDLE]: dict('approve.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('approve.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('approve.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: approveErrorMessage,
             },
             status: Math.min(allowanceReadStatus, approveWriteStatus),
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('contribute.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('contribute.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success'),
+              [PROGRESS_STATUS.IDLE]: dict('contribute.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('contribute.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: contributeFundsErrorMessage,
             },
             status: Math.min(

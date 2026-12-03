@@ -16,17 +16,21 @@ import {
   StakeAmountField,
   getStakeAmountFormFieldSchema,
 } from '@/components/Form/StakeAmountField';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { useBannedRewardsAddresses } from '@/hooks/useBannedRewardsAddresses';
 import type { UseContributeStakeToOpenNodeParams } from '@/hooks/useContributeStakeToOpenNode';
-import { PREFERENCE, SESSION_NODE_MIN_STAKE_MULTI_OPERATOR } from '@/lib/constants';
+import { PREFERENCE } from '@/lib/constants';
 import { useDecimalDelimiter } from '@/lib/locale-client';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
 import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SENT_DECIMALS, SENT_SYMBOL } from '@session/contracts';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import {
+  formatTokenBigInt,
+  minimumOperatorStake,
+  useStakingTokenBalance,
+} from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { EditButton } from '@session/ui/components/EditButton';
 import { PubKey } from '@session/ui/components/PubKey';
@@ -36,7 +40,6 @@ import { isEthereumAddress } from '@session/util-crypto/keys';
 import { bigIntMin, bigIntToString, stringToBigInt } from '@session/util-crypto/maths';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { safeTrySync } from '@session/util-js/try';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import { useEffect, useMemo, useState } from 'react';
@@ -56,6 +59,21 @@ export const getStakeFormSchema = ({ stakeAmount, rewardsAddress }: GetStakeForm
   });
 
 export type StakeFormSchema = z.infer<ReturnType<typeof getStakeFormSchema>>;
+
+/** The contract's token and the wallet's balance of it. */
+function useContractStakeUnit() {
+  const token = useGatedToken();
+  const { value: balanceValue } = useStakingTokenBalance(token);
+
+  return {
+    token,
+    decimals: token.decimals,
+    symbol: token.symbol,
+    fullStake: token.requirement,
+    minOperatorStake: minimumOperatorStake(token),
+    balanceValue,
+  };
+}
 
 export function NewStake({
   contract,
@@ -89,9 +107,11 @@ export function NewStake({
     [activeAddress, contract.operator_address]
   );
 
-  const { value: balanceValue } = useWalletTokenBalance();
+  const { token, decimals, symbol, fullStake, minOperatorStake, balanceValue } =
+    useContractStakeUnit();
+  const formatNoRounding = (amount: bigint) => formatTokenBigInt(amount, token, decimals);
 
-  const { minStake, maxStake } = getContributionRangeForWallet(contract, activeAddress);
+  const { minStake, maxStake } = getContributionRangeForWallet(contract, activeAddress, fullStake);
 
   const allowNewStake = minStake > 0n || maxStake > 0n;
 
@@ -102,16 +122,15 @@ export function NewStake({
       minStake,
       maxStake,
       underMinMessage: dictionaryStakeAmount('underMin', {
-        min: formatSENTBigIntNoRounding(
-          isOperator ? SESSION_NODE_MIN_STAKE_MULTI_OPERATOR : minStake
-        ),
+        min: formatNoRounding(isOperator ? minOperatorStake : minStake),
       }),
       underMinOperatorMessage: dictionaryStakeAmount('underMinOperator', {
-        min: formatSENTBigIntNoRounding(SESSION_NODE_MIN_STAKE_MULTI_OPERATOR),
+        min: formatNoRounding(minOperatorStake),
       }),
       overMaxMessage: dictionaryStakeAmount('overMax', {
-        max: formatSENTBigIntNoRounding(maxStake),
+        max: formatNoRounding(maxStake),
       }),
+      decimals,
     },
     rewardsAddress: {
       required: !!vestingContract,
@@ -124,11 +143,11 @@ export function NewStake({
       rewardsAddress: vestingContract ? (connectedAddress ?? '') : '',
       stakeAmount: bigIntToString(
         balanceValue ? bigIntMin(maxStake, balanceValue) : maxStake,
-        SENT_DECIMALS,
+        decimals,
         decimalDelimiter
       ),
     };
-  }, [vestingContract, connectedAddress, balanceValue, maxStake, decimalDelimiter]);
+  }, [vestingContract, connectedAddress, balanceValue, maxStake, decimals, decimalDelimiter]);
 
   const form = useForm<StakeFormSchema>({
     resolver: zodResolver(formSchema),
@@ -180,9 +199,7 @@ export function NewStake({
       return;
     }
 
-    const [errBigInt, stakeAmount] = safeTrySync(() =>
-      stringToBigInt(data.stakeAmount, SENT_DECIMALS)
-    );
+    const [errBigInt, stakeAmount] = safeTrySync(() => stringToBigInt(data.stakeAmount, decimals));
 
     if (errBigInt) {
       form.setError('root', {
@@ -206,11 +223,11 @@ export function NewStake({
   const watchedStakeAmount = form.watch('stakeAmount');
 
   const watchedStakeAmountBigInt = useMemo(() => {
-    const [err, amount] = safeTrySync(() => stringToBigInt(watchedStakeAmount, SENT_DECIMALS));
+    const [err, amount] = safeTrySync(() => stringToBigInt(watchedStakeAmount, decimals));
     if (err) return 0n;
 
     return amount;
-  }, [watchedStakeAmount]);
+  }, [watchedStakeAmount, decimals]);
 
   const watchedRewardsAddress = form.watch('rewardsAddress');
 
@@ -261,10 +278,10 @@ export function NewStake({
           </ActionModuleRow>
           <ActionModuleRow
             label={dictionaryShared('stakeAmount')}
-            tooltip={dictionaryShared('stakeAmountDescription')}
+            tooltip={dictionaryShared('stakeAmountDescription', { tokenSymbol: token.symbol })}
           >
             <span className="font-semibold">
-              {watchedStakeAmount} {SENT_SYMBOL}
+              {watchedStakeAmount} {symbol}
             </span>
             <EditButton
               onClick={handleEdit}
@@ -291,6 +308,7 @@ export function NewStake({
                   maxStake={maxStake}
                   watchedStakeAmount={watchedStakeAmount}
                   field={field}
+                  token={token}
                   dataTestId={InputDataTestId.Stake_New_Stake_Stake_Amount}
                   dataTestIds={{
                     buttonMin: ButtonDataTestId.Stake_New_Stake_Stake_Amount_Min,
@@ -339,6 +357,7 @@ export function NewStake({
       </Form>
       {stakingParams && !acceptedNotice ? (
         <StakeNotice
+          token={token}
           onContinue={() => setAcceptedNotice(true)}
           onCancel={() => {
             setIsSubmitting(false);

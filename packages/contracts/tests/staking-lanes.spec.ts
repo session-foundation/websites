@@ -4,11 +4,12 @@ import {
   isGrandfatheredAt,
   minimumOperatorStake,
   stakingLanesFor,
+  stakingTokenFor,
 } from '../staking-lanes';
 
 const sesh: StakingToken = {
   lane: STAKING_LANE.SESH,
-  address: '0x0000000000000000000000000000000000000001',
+  address: '0x00000000000000000000000000000000000000aa',
   symbol: 'SESH',
   decimals: 9,
   requirement: 25_000n * 10n ** 9n,
@@ -56,5 +57,17 @@ describe('minimumOperatorStake', () => {
   test('is a quarter of the requirement, rounded up', () => {
     expect(minimumOperatorStake(sesh)).toBe(6_250n * 10n ** 9n);
     expect(minimumOperatorStake({ ...fold, requirement: 10n })).toBe(3n);
+  });
+});
+
+describe('stakingTokenFor', () => {
+  test('finds the token by address, whatever its case', () => {
+    expect(stakingTokenFor({ sesh, newToken: fold }, fold.address)).toBe(fold);
+    expect(stakingTokenFor({ sesh, newToken: fold }, '0x00000000000000000000000000000000000000AA')).toBe(sesh);
+  });
+
+  test('no address is SESH, and an unknown one is undefined', () => {
+    expect(stakingTokenFor({ sesh, newToken: fold }, null)).toBe(sesh);
+    expect(stakingTokenFor({ sesh }, fold.address)).toBeUndefined();
   });
 });

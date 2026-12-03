@@ -10,10 +10,10 @@ import { arbitrum, arbitrumSepolia } from 'viem/chains';
 import {
   FAUCET,
   NETWORK,
+  SESH_FULL_STAKE_AMOUNT,
+  SESH_MIN_STAKE_MULTI_OPERATOR,
+  SESH_MIN_STAKE_SOLO_OPERATOR,
   SESSION_NETWORK,
-  SESSION_NODE_FULL_STAKE_AMOUNT,
-  SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
-  SESSION_NODE_MIN_STAKE_SOLO_OPERATOR,
   SOCIALS,
   STAKING_CHAIN,
   TICKER,
@@ -137,9 +137,9 @@ export const defaultTranslationVariables = {
   sessionNetwork: SESSION_NETWORK,
   oxenProgram: 'Oxen Service Node Bonus program',
   notFoundContentType: 'page',
-  fullStateAmount: `${formatBigIntTokenValue(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
-  minStakeSolo: `${formatBigIntTokenValue(SESSION_NODE_MIN_STAKE_SOLO_OPERATOR, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
-  minStakeMulti: `${formatBigIntTokenValue(SESSION_NODE_MIN_STAKE_MULTI_OPERATOR, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
+  fullStateAmount: `${formatBigIntTokenValue(SESH_FULL_STAKE_AMOUNT, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
+  minStakeSolo: `${formatBigIntTokenValue(SESH_MIN_STAKE_SOLO_OPERATOR, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
+  minStakeMulti: `${formatBigIntTokenValue(SESH_MIN_STAKE_MULTI_OPERATOR, SENT_DECIMALS, 0)} ${SENT_SYMBOL}`,
 } satisfies RichTranslationValues;
 
 export const defaultTranslationValues: RichTranslationValues = {

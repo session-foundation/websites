@@ -1,12 +1,13 @@
 import { useRegistrationWizard } from '@/app/register/[nodeId]/Registration';
 import { getNonFinalizedLatestDeployedContributorContract } from '@/app/register/[nodeId]/multi/SubmitMultiTab';
 import { StakedContractCard } from '@/components/StakedNode/StakedContractCard';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WizardSectionDescription, WizardSectionTitle } from '@/components/Wizard';
 import { BACKEND } from '@/lib/constants';
+import { useDecimalDelimiter } from '@/lib/locale-client';
 import { getContributionContractBySnKey } from '@/lib/queries/getContributionContractBySnKey';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { TOKEN } from '@session/contracts';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type {
   ContributionContractContributor,
@@ -16,13 +17,15 @@ import { Loading } from '@session/ui/components/loading';
 import { PartyPopperIcon } from '@session/ui/icons/PartyPopperIcon';
 import { Button } from '@session/ui/ui/button';
 import type { EthereumAddress } from '@session/util-crypto/keys';
-import { numberToBigInt } from '@session/util-crypto/maths';
+import { stringToBigInt } from '@session/util-crypto/maths';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
 export function SuccessMultiTab() {
   const { contract, props, formMulti, address } = useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const decimalDelimiter = useDecimalDelimiter();
 
   const dict = useTranslations('actionModules.registration.successMulti');
   const dictShared = useTranslations('actionModules.registration.shared');
@@ -73,7 +76,7 @@ export function SuccessMultiTab() {
       contractDetails.contributors = [
         {
           address,
-          amount: numberToBigInt(Number.parseInt(amount) * 10 ** TOKEN.DECIMALS),
+          amount: stringToBigInt(amount, stakingToken.decimals, decimalDelimiter),
           beneficiary_address: beneficiary as EthereumAddress,
           reserved: 0n,
         },
@@ -81,7 +84,7 @@ export function SuccessMultiTab() {
     }
 
     return contractDetails;
-  }, [contract, data, address, beneficiary, amount]);
+  }, [contract, data, address, beneficiary, amount, stakingToken, decimalDelimiter]);
 
   return (
     <div className="flex w-full flex-col items-center gap-6">

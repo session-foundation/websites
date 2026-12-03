@@ -1,7 +1,10 @@
 import { AddressLink } from '@/components/AddressLink';
 import { ExitRequestorIndicator, NodeOperatorIndicator } from '@/components/StakedNodeCard';
+import { TokenAmount } from '@/components/StakingTokenGate';
 import { StakedNodeDataTestId } from '@/testing/data-test-ids';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import type { StakingToken } from '@session/contracts/hooks/StakingTokens';
+
+type TokenUnit = Pick<StakingToken, 'symbol' | 'decimals'>;
 import {
   type ContributionContractContributor,
   type StakeContributor,
@@ -132,6 +135,8 @@ type ContributorIconProps = {
   isUser?: boolean;
   isOperator?: boolean;
   isRequestingExit?: boolean;
+  /** The token the amounts are in; they show as loading while it is not known */
+  token?: TokenUnit;
 };
 
 const humanIconClassName = (
@@ -158,6 +163,7 @@ function ContributorTooltipCard({
   isUser,
   isOperator,
   isRequestingExit,
+  token,
 }: ContributorIconProps & Required<Pick<ContributorIconProps, 'contributor'>>) {
   const dictionary = useTranslations('general');
   const dictionaryStakedNode = useTranslations('nodeCard.staked');
@@ -177,11 +183,13 @@ function ContributorTooltipCard({
         </div>
         <span className="flex flex-row gap-2">
           {isOperator ? <NodeOperatorIndicator /> : null}
-          {`${formatSENTBigInt(contributor.amount)} ${dictionary('staked')}`}
+          <TokenAmount value={contributor.amount} token={token} /> {dictionary('staked')}
         </span>
-        {isContributionContractContributor(contributor) && contributor.reserved
-          ? `${formatSENTBigInt(contributor.reserved)} ${dictionary('reserved')}`
-          : ''}
+        {isContributionContractContributor(contributor) && contributor.reserved ? (
+          <span>
+            <TokenAmount value={contributor.reserved} token={token} /> {dictionary('reserved')}
+          </span>
+        ) : null}
         {isRequestingExit ? (
           <span className="flex flex-row gap-2">
             <ExitRequestorIndicator isConnectedWallet={isUser} />
@@ -214,6 +222,7 @@ const ContributorIconWithTooltip = ({
   isUser,
   isOperator,
   isRequestingExit,
+  token,
 }: ContributorIconProps) => {
   const dictionary = useTranslations('general');
   return (
@@ -225,6 +234,7 @@ const ContributorIconWithTooltip = ({
             isUser={isUser}
             isOperator={isOperator}
             isRequestingExit={isRequestingExit}
+            token={token}
           />
         ) : (
           dictionary('emptySlot')
@@ -249,6 +259,8 @@ type StakedNodeContributorListProps = HTMLAttributes<HTMLDivElement> & {
   exitRequestAddress?: EthereumAddress;
   showEmptySlots?: boolean;
   forceExpand?: boolean;
+  /** The token the amounts are in; they show as loading while it is not known */
+  token?: TokenUnit;
 };
 
 const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorListProps>(
@@ -261,6 +273,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
       userAddress,
       showEmptySlots,
       forceExpand,
+      token,
       ...props
     },
     ref
@@ -297,6 +310,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
               exitRequestAddress
             )}
             isUser
+            token={token}
           />
         ) : null}
         <div
@@ -317,6 +331,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
               isUser={areEthereumAddressesEqual(contributor.address, userAddress)}
               isOperator={areEthereumAddressesEqual(contributor.address, operatorAddress)}
               isRequestingExit={areEthereumAddressesEqual(contributor.address, exitRequestAddress)}
+              token={token}
             />
           ))}
           {showEmptySlots

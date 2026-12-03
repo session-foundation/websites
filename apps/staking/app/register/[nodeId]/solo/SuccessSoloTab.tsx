@@ -62,6 +62,7 @@ export function SuccessSoloTab() {
         service_node_pubkey: props.ed25519PubKey,
         stake_amount: stakingToken.requirement,
         staking_requirement: stakingToken.requirement,
+        staking_token: stakingToken.address,
         events: [],
         total_contributed: stakingToken.requirement,
         active: false,

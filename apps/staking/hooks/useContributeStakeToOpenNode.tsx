@@ -1,5 +1,6 @@
 'use client';
 
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
@@ -33,6 +34,7 @@ export default function useContributeStakeToOpenNode({
 
   const dict = useTranslations('actionModules.registration.submitMulti');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const { token } = useContractStakingToken(contractAddress);
 
@@ -79,19 +81,28 @@ export default function useContributeStakeToOpenNode({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'approve',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: approveSimulateError,
         writeError: approveWriteError,
         transactionError: approveTransactionError,
       }),
-    [approveSimulateError, approveWriteError, approveTransactionError, dict, dictGeneral]
+    [
+      approveSimulateError,
+      approveWriteError,
+      approveTransactionError,
+      dict,
+      dictGeneral,
+      tokenSymbol,
+    ]
   );
 
   const contributeFundsErrorMessage = useMemo(
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'contribute',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: contributeFundsSimulateError,
@@ -104,6 +115,7 @@ export default function useContributeStakeToOpenNode({
       contributeFundsTransactionError,
       dict,
       dictGeneral,
+      tokenSymbol,
     ]
   );
 

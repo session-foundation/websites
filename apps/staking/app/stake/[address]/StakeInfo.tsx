@@ -2,21 +2,20 @@ import { ActionModuleRow } from '@/components/ActionModule';
 import { AddressLink } from '@/components/AddressLink';
 import { NodeContributorList } from '@/components/NodeCard';
 import { ReservedStakesTable } from '@/components/ReservedStakesTable';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import { getContributionRangeFromContributorsIgnoreAddress, getTotalStaked } from '@/lib/maths';
 import { useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { TOKEN } from '@session/contracts';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { EditButton } from '@session/ui/components/EditButton';
 import { PubKey } from '@session/ui/components/PubKey';
 import { Tooltip } from '@session/ui/ui/tooltip';
 import type { EthereumAddress } from '@session/util-crypto/keys';
-import { bigIntMax } from '@session/util-crypto/maths';
+import { bigIntMax, formatBigIntTokenValue } from '@session/util-crypto/maths';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { PubkeyWithEns } from '@session/wallet/components/PubkeyWithEns';
 import { useTranslations } from 'next-intl';
@@ -69,14 +68,16 @@ export function getReservedContributorNonContributed(
   );
 }
 
+/** @param fullStake - The contract's staking requirement, in its token. */
 export const getContributionRangeForWallet = (
   contract: ContributionContract,
-  address?: EthereumAddress
+  address: EthereumAddress | undefined,
+  fullStake: bigint
 ) => {
   const reservedContributor = getReservedContributor(contract, address);
 
   const { minStake: minStakeCalculated, maxStake } =
-    getContributionRangeFromContributorsIgnoreAddress(contract.contributors, address);
+    getContributionRangeFromContributorsIgnoreAddress(contract.contributors, address, fullStake);
 
   const minStake = bigIntMax(reservedContributor?.reserved, minStakeCalculated);
 
@@ -105,6 +106,8 @@ export type StakeInfoProps = {
 export const StakeInfo = forwardRef<HTMLDivElement, StakeInfoProps>(
   ({ contract, totalStaked, editableFields, isSubmitting, children, ...props }, ref) => {
     const { activeAddress } = useUser();
+    const token = useGatedToken();
+    const decimals = token.decimals;
 
     const dictionaryRegistrationShared = useTranslations('actionModules.registration.shared');
     const dictShared = useTranslations('actionModules.shared');
@@ -143,14 +146,15 @@ export const StakeInfo = forwardRef<HTMLDivElement, StakeInfoProps>(
             userAddress={activeAddress}
             forceExpand
             showEmptySlots
+            token={token}
           />
         </ActionModuleRow>
         {contributor ? (
           <ActionModuleRow
             label={dictShared('yourStake')}
-            tooltip={dictShared('yourStakeDescription')}
+            tooltip={dictShared('yourStakeDescription', { tokenSymbol: token.symbol })}
           >
-            {formatSENTBigInt(contributor.amount)}
+            {formatTokenBigInt(contributor.amount, token)}
             <EditButton
               aria-label={dictShared('buttonEditField.aria', { field: dictShared('yourStake') })}
               data-testid={ButtonDataTestId.Stake_Edit_Stake_Amount}
@@ -166,9 +170,9 @@ export const StakeInfo = forwardRef<HTMLDivElement, StakeInfoProps>(
         ) : null}
         <ActionModuleRow
           label={dictShared('totalStaked')}
-          tooltip={dictShared('totalStakedDescription')}
+          tooltip={dictShared('totalStakedDescription', { tokenSymbol: token.symbol })}
         >
-          {`${formatSENTBigInt(totalStaked ?? getTotalStaked(contract.contributors), TOKEN.DECIMALS, true)} / ${formatSENTBigInt(SESSION_NODE_FULL_STAKE_AMOUNT)}`}
+          {`${formatBigIntTokenValue(totalStaked ?? getTotalStaked(contract.contributors), decimals, decimals)} / ${formatTokenBigInt(token.requirement, token)}`}
         </ActionModuleRow>
         <ActionModuleRow
           label={sessionNodeDictionary('publicKeyShort')}
@@ -302,7 +306,11 @@ export const StakeInfo = forwardRef<HTMLDivElement, StakeInfoProps>(
         >
           {/* reservedContributors length 1 means only the operator, so we treat it as no reserved slots*/}
           {hasReservedContributors ? (
-            <ReservedStakesTable reservedStakes={reservedContributors} className="my-2 w-full" />
+            <ReservedStakesTable
+              token={token}
+              reservedStakes={reservedContributors}
+              className="my-2 w-full"
+            />
           ) : (
             <span className="font-semibold">{dictGeneral('none')}</span>
           )}

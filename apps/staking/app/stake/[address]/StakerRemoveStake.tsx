@@ -1,11 +1,12 @@
 import { SubmitRemoveFunds } from '@/app/stake/[address]/SubmitRemoveFunds';
 import { SubmitRemoveFundsVesting } from '@/app/stake/[address]/SubmitRemoveFundsVesting';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
 import useRelativeTime from '@/hooks/useRelativeTime';
 import {
   BLOCK_TIME_MS,
-  SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT,
+  SESSION_NODE,
   SESSION_NODE_TIME,
   SESSION_NODE_TIME_STATIC,
   STAKING_CHAIN,
@@ -111,7 +112,9 @@ export function StakerRemoveStake({
     return amount;
   }, [contributor]);
 
-  const isSmallContributor = contributorStakeAmount < SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT;
+  const token = useGatedToken();
+  const smallContributorAmount = token.requirement / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
+  const isSmallContributor = contributorStakeAmount < smallContributorAmount;
 
   const handleRemoveStake = () => {
     setIsSubmitting(true);

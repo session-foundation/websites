@@ -286,13 +286,14 @@ export function SubmitMultiTab() {
       ) : null}
       <ActionModuleRow
         label={dictShared('stakeAmount')}
-        tooltip={dictShared('stakeAmountDescription')}
+        tooltip={dictShared('stakeAmountDescription', { tokenSymbol: stakingToken.symbol })}
       >
         <span className="inline-flex items-center gap-1.5">
           {balanceValue !== undefined &&
           balanceValue < stringToBigInt(watchedStakeAmount, amounts.decimals) ? (
             <AlertTooltip
               tooltipContent={dictShared('notEnoughTokensAlert', {
+                tokenSymbol: stakingToken.symbol,
                 walletAmount: balance,
                 tokenAmount: formatAmount(stringToBigInt(watchedStakeAmount, amounts.decimals)),
               })}

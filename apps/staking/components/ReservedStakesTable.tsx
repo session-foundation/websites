@@ -3,13 +3,10 @@
 import { ActionModuleTooltip } from '@/components/ActionModule';
 import { NodeOperatorIndicator } from '@/components/StakedNodeCard';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import { useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { TOKEN } from '@session/contracts';
 import { type StakingToken, formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
 import { EditButton } from '@session/ui/components/EditButton';
 import { PubKey } from '@session/ui/components/PubKey';
 import { RemoveButton } from '@session/ui/components/RemoveButton';
@@ -48,14 +45,12 @@ export function ReservedStakesTable({
   isEditable?: boolean;
   removeRowOnClick?: (i: number) => void;
   reservedStakes: Array<ReservedContributorStruct>;
-  /** The staked token: SESH by default */
-  token?: StakingToken;
+  token: StakingToken;
 }) {
   const dict = useTranslations('actionModules.registration.reserveSlotsInput');
-  const decimals = token?.decimals ?? TOKEN.DECIMALS;
-  const fullStake = token?.requirement ?? SESSION_NODE_FULL_STAKE_AMOUNT;
-  const formatNoRounding = (amount: bigint) =>
-    token ? formatTokenBigInt(amount, token, token.decimals) : formatSENTBigIntNoRounding(amount);
+  const decimals = token.decimals;
+  const fullStake = token.requirement;
+  const formatNoRounding = (amount: bigint) => formatTokenBigInt(amount, token, token.decimals);
   const dictGeneral = useTranslations('general');
   const { activeAddress } = useUser();
 

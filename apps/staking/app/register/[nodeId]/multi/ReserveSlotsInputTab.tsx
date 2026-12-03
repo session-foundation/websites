@@ -37,8 +37,8 @@ import { isAddress } from 'viem';
 import { z } from 'zod';
 
 export const getContributionRangeFromReservedContributorStructs = (
-  contributors: Array<ReservedContributorStruct> = [],
-  fullStake?: bigint
+  contributors: Array<ReservedContributorStruct>,
+  fullStake: bigint
 ) => {
   return getContributionRangeFromContributors(
     contributors
@@ -65,7 +65,7 @@ export const isValidReservedSlot = (slot: object | null): slot is ReservedContri
 
 export const isValidReservedSlots = (
   slots: Array<object | null>,
-  fullStake?: bigint
+  fullStake: bigint
 ): slots is Array<ReservedContributorStruct> => {
   if (!Array.isArray(slots)) return false;
 

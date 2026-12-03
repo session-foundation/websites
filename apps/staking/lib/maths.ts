@@ -7,18 +7,16 @@ import {
 import type { EthereumAddress } from '@session/util-crypto/keys';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 
-const SESSION_NODE_FULL_STAKE_AMOUNT = 25_000_000000000n;
-
 /** amount in seconds for time-based notifications (2 minutes) */
 const SESSION_NODE_SOON_TIME = 120_000;
 
 /**
  * A contract's total stake so far, and the range the next contribution may take.
- * @param fullStake - The contract's staking requirement: SESH's by default.
+ * @param fullStake - The contract's staking requirement, in its token.
  */
 export const parseContributorDetails = (
-  contributors: Array<ReservedContributorStruct> = [],
-  fullStake: bigint = SESSION_NODE_FULL_STAKE_AMOUNT
+  contributors: Array<ReservedContributorStruct>,
+  fullStake: bigint
 ) => {
   let totalStaked = 0n;
 
@@ -89,8 +87,8 @@ function calcMinimumContribution(
 }
 
 export const getContributionRangeFromContributors = (
-  contributors: Array<StakeContributor | ContributionContractContributor> = [],
-  fullStake?: bigint
+  contributors: Array<StakeContributor | ContributionContractContributor>,
+  fullStake: bigint
 ) =>
   parseContributorDetails(
     contributors.map((contributor) => {
@@ -105,13 +103,15 @@ export const getContributionRangeFromContributors = (
   );
 
 export const getContributionRangeFromContributorsIgnoreAddress = (
-  contributors: Array<StakeContributor | ContributionContractContributor> = [],
-  address?: EthereumAddress
+  contributors: Array<StakeContributor | ContributionContractContributor>,
+  address: EthereumAddress | undefined,
+  fullStake: bigint
 ) =>
   getContributionRangeFromContributors(
     contributors.filter(
       ({ address: contributorAddress }) => !areEthereumAddressesEqual(contributorAddress, address)
-    )
+    ),
+    fullStake
   );
 
 export const getTotalStaked = (

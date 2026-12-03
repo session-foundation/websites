@@ -1,6 +1,10 @@
 'use client';
 
-import { type StakingToken, useStakingTokens } from '@session/contracts/hooks/StakingTokens';
+import {
+  type StakingToken,
+  formatTokenBigInt,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import { LoadingText } from '@session/ui/components/loading-text';
 import { cn } from '@session/ui/lib/utils';
 import { useTranslations } from 'next-intl';
@@ -57,4 +61,17 @@ export function useGatedToken(): StakingToken {
   const token = useContext(StakingTokenContext);
   if (!token) throw new Error('useGatedToken is called outside a StakingTokenGate');
   return token;
+}
+
+/** An amount in `token`, or a loading placeholder while the token is not known. */
+export function TokenAmount({
+  value,
+  token,
+  decimals,
+}: {
+  value: bigint | null | undefined;
+  token: Pick<StakingToken, 'symbol' | 'decimals'> | undefined;
+  decimals?: number;
+}) {
+  return token ? formatTokenBigInt(value, token, decimals) : <LoadingText />;
 }

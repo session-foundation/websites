@@ -1,24 +1,19 @@
 import { useVestingUnstakedBalance } from '@/app/vested-stakes/modules/VestingUnstakedBalanceModule';
 import { ActionModuleTooltip } from '@/components/ActionModule';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { type DecimalDelimiter, useDecimalDelimiter } from '@/lib/locale-client';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import type { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
-import { SENT_DECIMALS } from '@session/contracts';
 import {
-  STAKING_LANE,
   type StakingToken,
   formatTokenBigInt,
-  useTokenBalance,
+  useStakingTokenBalance,
 } from '@session/contracts/hooks/StakingTokens';
-import { formatSENTBigInt, formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
 import { Button } from '@session/ui/ui/button';
 import { FormControl, FormItem, FormMessage } from '@session/ui/ui/form';
 import { Input } from '@session/ui/ui/input';
 import { Slider, SliderLineCircle } from '@session/ui/ui/slider';
 import { AlertTooltip } from '@session/ui/ui/tooltip';
 import { bigIntToNumber, bigIntToString, stringToBigInt } from '@session/util-crypto/maths';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { forwardRef } from 'react';
@@ -32,8 +27,8 @@ export type GetStakeAmountFormFieldSchemaArgs = {
   underMinMessage: string;
   underMinOperatorMessage: string;
   overMaxMessage: string;
-  /** The staked token's decimals, SESH's by default */
-  decimals?: number;
+  /** The staked token's decimals */
+  decimals: number;
 };
 
 export const getStakeAmountFormFieldSchema = ({
@@ -44,7 +39,7 @@ export const getStakeAmountFormFieldSchema = ({
   underMinMessage,
   underMinOperatorMessage,
   overMaxMessage,
-  decimals = SENT_DECIMALS,
+  decimals,
 }: GetStakeAmountFormFieldSchemaArgs) => {
   return z
     .string()
@@ -79,8 +74,7 @@ export type StakeAmountFieldProps = {
   watchedStakeAmount: string;
   stakeAmountDescription?: string;
   ignoreBalance?: boolean;
-  /** The staked token: SESH by default */
-  token?: StakingToken;
+  token: StakingToken;
 };
 
 const stakeAmountLeadingZerosRegex = /^0+(?=\d)/;
@@ -111,30 +105,20 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
 
     const { value, onChange } = field;
     const decimalDelimiter = useDecimalDelimiter();
-    const { balance: balanceWallet, value: balanceWalletValue } = useWalletTokenBalance();
     const { formattedAmount: balanceVesting, amount: balanceVestingValue } =
       useVestingUnstakedBalance();
     const activeVestingContract = useActiveVestingContract();
 
-    const isNewToken = token?.lane === STAKING_LANE.NEW_TOKEN;
-    const { balance: newTokenBalance } = useTokenBalance(isNewToken ? token?.address : undefined);
-    const decimals = token?.decimals ?? SENT_DECIMALS;
-    const fullStake = token?.requirement ?? SESSION_NODE_FULL_STAKE_AMOUNT;
+    const { value: tokenBalanceValue, formatted: tokenBalance } = useStakingTokenBalance(token);
+    const decimals = token.decimals;
+    const fullStake = token.requirement;
     const formatAmount = (amount: bigint | null | undefined, maxDecimals?: number) =>
-      token ? formatTokenBigInt(amount, token, maxDecimals) : formatSENTBigInt(amount, maxDecimals);
+      formatTokenBigInt(amount, token, maxDecimals);
     const formatAmountNoRounding = (amount: bigint | null | undefined) =>
-      token ? formatTokenBigInt(amount, token, token.decimals) : formatSENTBigIntNoRounding(amount);
+      formatTokenBigInt(amount, token, token.decimals);
 
-    const balanceValue = activeVestingContract
-      ? balanceVestingValue
-      : isNewToken
-        ? newTokenBalance
-        : balanceWalletValue;
-    const balance = activeVestingContract
-      ? balanceVesting
-      : isNewToken
-        ? formatAmount(newTokenBalance)
-        : balanceWallet;
+    const balanceValue = activeVestingContract ? balanceVestingValue : tokenBalanceValue;
+    const balance = activeVestingContract ? balanceVesting : tokenBalance;
 
     const fullStakeString = bigIntToString(fullStake, decimals, decimalDelimiter);
     const thousandsSeparator = decimalDelimiter === '.' ? ',' : '.';
@@ -178,7 +162,10 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
               <span className="inline-flex items-center gap-2 text-nowrap align-middle">
                 {actionModuleSharedDictionary('stakeAmount')}
                 <ActionModuleTooltip>
-                  {stakeAmountDescription ?? actionModuleSharedDictionary('stakeAmountDescription')}
+                  {stakeAmountDescription ??
+                    actionModuleSharedDictionary('stakeAmountDescription', {
+                      tokenSymbol: token.symbol,
+                    })}
                 </ActionModuleTooltip>
                 {!ignoreBalance &&
                 watchedStakeAmount &&
@@ -186,6 +173,7 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                 balanceValue < stringToBigInt(watchedStakeAmount, decimals) ? (
                   <AlertTooltip
                     tooltipContent={dictionary('error.InsufficientBalance', {
+                      tokenSymbol: token.symbol,
                       walletAmount: balance,
                       tokenAmount: formatAmount(stringToBigInt(watchedStakeAmount, decimals)),
                     })}
