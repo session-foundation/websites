@@ -18,6 +18,7 @@ import { useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import {
   stakingTokenFor,
+  useContractsFromBeforeUpgrade,
   useContributionContractTokens,
   useStakingTokens,
 } from '@session/contracts/hooks/StakingTokens';
@@ -25,7 +26,7 @@ import { ModuleGridInfoContent } from '@session/ui/components/ModuleGrid';
 import { Social } from '@session/ui/components/SocialLinkList';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import { usePreferences } from 'usepref';
 import type { Address } from 'viem';
 
@@ -57,6 +58,21 @@ export default function OpenNodes() {
     [hiddenContractsWithStakes, openContractBlsKeys]
   );
 
+  const fromBeforeUpgrade = useContractsFromBeforeUpgrade(
+    useMemo(
+      () =>
+        [...contracts, ...hiddenContractsWithStakes, ...awaitingOperatorContracts].map(
+          ({ address }) => address as Address
+        ),
+      [contracts, hiddenContractsWithStakes, awaitingOperatorContracts]
+    )
+  );
+  // A contract from before the upgrade can never register its node: it is not open any more.
+  const isOpen = useCallback(
+    ({ address }: { address: string }) => !fromBeforeUpgrade.has(address.toLowerCase()),
+    [fromBeforeUpgrade]
+  );
+
   const stakingTokens = useStakingTokens();
   const contractTokens = useContributionContractTokens(
     useMemo(() => contracts.map(({ address }) => address as Address), [contracts])
@@ -66,6 +82,7 @@ export default function OpenNodes() {
   const contractsToShow = useMemo(
     () =>
       contracts.filter((contract) => {
+        if (!isOpen(contract)) return false;
         if (
           getContributedContributor(contract, activeAddress) ||
           getReservedContributorNonContributed(contract, activeAddress)
@@ -80,7 +97,7 @@ export default function OpenNodes() {
         );
         return minStake > 0n || maxStake > 0n;
       }),
-    [contracts, activeAddress, contractTokens, stakingTokens]
+    [contracts, isOpen, activeAddress, contractTokens, stakingTokens]
   );
 
   return isStakingDisabled ? (
@@ -99,11 +116,11 @@ export default function OpenNodes() {
     (showAwaitingOperator && awaitingOperatorContracts.length) ? (
     <>
       {showAwaitingOperator
-        ? awaitingOperatorContracts.map((contract) => (
-            <OpenNodeCard key={contract.address} contract={contract} />
-          ))
+        ? awaitingOperatorContracts
+            .filter(isOpen)
+            .map((contract) => <OpenNodeCard key={contract.address} contract={contract} />)
         : null}
-      {hiddenContractsToShow.map((contract) => (
+      {hiddenContractsToShow.filter(isOpen).map((contract) => (
         <OpenNodeCard key={contract.address} contract={contract} showAlreadyRunningWarning />
       ))}
       {contractsToShow.map((contract) => (

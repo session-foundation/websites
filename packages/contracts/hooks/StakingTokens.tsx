@@ -245,6 +245,33 @@ export function useGrandfathered(
   }, [data, status, refetch]);
 }
 
+/**
+ * Which of `contracts` were deployed before the upgrade: their code has no `TOKEN()`. After the
+ * upgrade such a contract can never register its node. Empty until the rewards contract has a new
+ * token.
+ */
+export function useContractsFromBeforeUpgrade(contracts: Array<Address>) {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const { newToken } = useStakingTokens();
+
+  const results = useQueries({
+    queries: contracts.map((address) => ({
+      ...contributionContractTokenQuery(config, stakingChainId, address),
+      enabled: !!newToken,
+    })),
+  });
+
+  // The cards make the same read, so its answer is cached before the upgrade too, when every
+  // contract lacks `TOKEN()` and none is closed.
+  const fromBefore = newToken
+    ? contracts.filter((_, i) => results[i]?.data === null).map((address) => address.toLowerCase())
+    : [];
+  const key = fromBefore.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new set only when its members change
+  return useMemo(() => new Set(fromBefore), [key]);
+}
+
 /** How long a SESH node that left may come back in SESH, in seconds (21 days on mainnet). */
 export function useGrandfatherWindow({ enabled }: { enabled?: boolean } = {}) {
   const stakingChainId = useStakingChainId();

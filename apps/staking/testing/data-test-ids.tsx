@@ -147,6 +147,7 @@ export enum ButtonDataTestId {
   Stake_Notice_Cancel = 'button:stake-notice-cancel',
   Unstake_Operator_Notice_Continue = 'button:unstake-operator-notice-continue',
   My_Stakes_Settings = 'button:stake-manage-stake-settings',
+  Closed_By_Upgrade_Action = 'button:closed-by-upgrade-action',
   My_Stakes_Token_Filter_All = 'button:my-stakes-token-filter-all',
   My_Stakes_Token_Filter_Sesh = 'button:my-stakes-token-filter-sesh',
   My_Stakes_Token_Filter_New = 'button:my-stakes-token-filter-new',
@@ -183,6 +184,7 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Closed_By_Upgrade_Banner = 'special:closed-by-upgrade-banner',
   Sesh_Return_Deadline = 'special:sesh-return-deadline',
   Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
   Get_New_Token_Note = 'special:get-new-token-note',

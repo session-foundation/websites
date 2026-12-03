@@ -19,6 +19,7 @@ import { type useStakes, useUser } from '@/providers/user-provider';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import {
+  useContractsFromBeforeUpgrade,
   useContributionContractTokens,
   useStakingToken,
   useStakingTokens,
@@ -226,8 +227,25 @@ export function StakedNodesFromData({
     contractTokens,
   ]);
 
+  const myContractAddresses = useMemo(
+    () =>
+      allContracts
+        .filter(({ status }) => status !== CONTRIBUTION_CONTRACT_STATUS.Finalized)
+        .map(({ address }) => address as Address),
+    [allContracts]
+  );
+  const closedByUpgrade = useContractsFromBeforeUpgrade(myContractAddresses).size;
+
   return (
     <NodeListModuleContent>
+      {closedByUpgrade ? (
+        <div
+          className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+          data-testid={SpecialDataTestId.Closed_By_Upgrade_Banner}
+        >
+          {dictionary('closedByUpgrade', { count: closedByUpgrade })}
+        </div>
+      ) : null}
       {isError ? (
         <ErrorMessage
           refetch={refetch}

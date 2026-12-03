@@ -285,6 +285,7 @@
       "error": "An error occurred while fetching your stakes. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",
       "filterAll": "All",
+      "closedByUpgrade": "{count, plural, one {# of your contracts was} other {# of your contracts were}} closed by the upgrade and can no longer register a node: see below to get the stakes back.",
       "filterLabel": "Show the stakes in",
       "noNodesForToken": "You have no {symbol} stakes."
     },
@@ -1005,6 +1006,13 @@
       "leftSesh": {
         "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}). <link>Register again</link>"
       }
+    },
+    "closedByUpgrade": {
+      "title": "Closed by the upgrade",
+      "contributor": "This contract can no longer register its node. Withdraw your stake.",
+      "operator": "This contract can no longer register its node. Refund every contributor.",
+      "withdraw": "Withdraw",
+      "refund": "Refund everyone"
     }
   },
   "statusBar": {

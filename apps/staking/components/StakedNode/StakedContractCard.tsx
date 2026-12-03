@@ -1,4 +1,8 @@
 import { NodeContributorList, ToggleCardExpansionButton } from '@/components/NodeCard';
+import {
+  ClosedByUpgradeAction,
+  useIsClosedByUpgrade,
+} from '@/components/StakedNode/ClosedByUpgrade';
 import { ContractSummary } from '@/components/StakedNode/ContractSummary';
 import { StakeCardSnKey } from '@/components/StakedNode/Info/StakeCardSnKey';
 import { StakeCardText } from '@/components/StakedNode/Info/StakeCardText';
@@ -75,6 +79,7 @@ const StakedContractCard = forwardRef<
     ref
   ) => {
     const generalDictionary = useTranslations('general');
+    const closedDictionary = useTranslations('nodeCard.closedByUpgrade');
     const generalNodeDictionary = useTranslations('sessionNodes.general');
     const stakingNodeDictionary = useTranslations('sessionNodes.staking');
     const notFoundString = generalDictionary('notFound');
@@ -201,14 +206,18 @@ const StakedContractCard = forwardRef<
       />
     );
 
-    const buttonComp = !hideButton ? (
+    const closedByUpgrade = useIsClosedByUpgrade(contract);
+
+    const buttonComp = hideButton ? null : closedByUpgrade ? (
+      <ClosedByUpgradeAction key="actionButton" contract={contract} isOperator={isOperator} />
+    ) : (
       <StakedContractCardButton
         key="actionButton"
         contract={contract}
         state={state}
         forceExpanded={showAlreadyRunningWarning}
       />
-    ) : null;
+    );
 
     const expandButtonComp = (
       <ToggleCardExpansionButton key="expansionButton" htmlFor={props.toggleId} />
@@ -232,8 +241,8 @@ const StakedContractCard = forwardRef<
         ref={ref}
         {...props}
         data-testid={NodeCardDataTestId.Staked_Node}
-        title={parseStakeContractState(contract)}
-        statusIndicatorColor={getContractStatusColor(state)}
+        title={closedByUpgrade ? closedDictionary('title') : parseStakeContractState(contract)}
+        statusIndicatorColor={closedByUpgrade ? 'grey' : getContractStatusColor(state)}
         token={token?.address}
         operatorAddress={contract.operator_address}
       >
