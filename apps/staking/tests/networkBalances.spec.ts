@@ -1,4 +1,4 @@
-import { balancesByToken, claimPayout } from '../lib/network-balances';
+import { balancesByToken, claimCap, claimPayout, nextClaimCycleStart } from '../lib/network-balances';
 import type { BlsRewardsResponse } from '@session/staking-api-js/schema';
 
 const SESH = '0x42C2E650D8DBc8B04756417be2445EaD4185EDE5';
@@ -64,5 +64,30 @@ describe('claimPayout', () => {
   it('pays nothing once the limit is used up, and is unknown until every bound is', () => {
     expect(claimPayout({ owed: 10n, limit: 100n, claimedThisCycle: 120n, freeFunds: 50n })).toBe(0n);
     expect(claimPayout({ owed: 10n, limit: 100n, claimedThisCycle: 0n })).toBeUndefined();
+  });
+});
+
+describe('claimCap', () => {
+  it('names what holds the claim back, if anything', () => {
+    expect(claimCap({ owed: 10n, limit: 100n, claimedThisCycle: 0n, freeFunds: 50n })).toBeNull();
+    expect(claimCap({ owed: 10n, limit: 100n, claimedThisCycle: 95n, freeFunds: 50n })).toBe('limit');
+    expect(claimCap({ owed: 10n, limit: 100n, claimedThisCycle: 0n, freeFunds: 3n })).toBe('funds');
+  });
+
+  it('names the cap on what a partial claim left, from the figures after it', () => {
+    // Owed 100 with 60 in the contract: 60 was paid, 40 is left and the contract is empty.
+    expect(claimCap({ owed: 40n, limit: 1000n, claimedThisCycle: 60n, freeFunds: 0n })).toBe('funds');
+    // Owed 100 with 30 left of the limit: 30 was paid, 70 is left and the limit is used up.
+    expect(claimCap({ owed: 70n, limit: 100n, claimedThisCycle: 100n, freeFunds: 500n })).toBe('limit');
+  });
+
+  it('names none while a bound is unknown', () => {
+    expect(claimCap({ owed: 10n, limit: 100n, claimedThisCycle: 0n })).toBeNull();
+  });
+});
+
+describe('nextClaimCycleStart', () => {
+  it('is the start of the cycle after now', () => {
+    expect(nextClaimCycleStart(43_200n, 43_200 * 3 + 5)).toBe(43_200 * 4 * 1000);
   });
 });

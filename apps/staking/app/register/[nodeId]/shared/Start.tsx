@@ -7,11 +7,12 @@ import {
 } from '@/app/register/[nodeId]/types';
 import { ActionModuleTooltip } from '@/components/ActionModule';
 import { StakingTokenError } from '@/components/StakingTokenGate';
+import useRelativeTime from '@/hooks/useRelativeTime';
 import { PREFERENCE, prefDetails } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
 import { formatDate } from '@/lib/locale-client';
-import { ButtonDataTestId, RadioDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, RadioDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   STAKING_LANE,
@@ -31,6 +32,8 @@ import { cn } from '@session/ui/lib/utils';
 import { Button } from '@session/ui/ui/button';
 import { RadioGroup, RadioGroupItem } from '@session/ui/ui/radio-group';
 import { Tooltip } from '@session/ui/ui/tooltip';
+import { formatBigIntTokenValue } from '@session/util-crypto/maths';
+import { useMemo } from 'react';
 import { z } from 'zod';
 
 export const RegistrationStartFormSchema = z.object({
@@ -134,21 +137,21 @@ export function StartTab() {
                         : RadioDataTestId.Registration_Start_Radio_Token_New
                     }
                   />
-                  <label htmlFor={`registration-token-${token.lane}`}>{token.symbol}</label>
+                  <label htmlFor={`registration-token-${token.lane}`}>
+                    {dict('start.chooseToken.option', {
+                      symbol: token.symbol,
+                      requirement: formatBigIntTokenValue(token.requirement, token.decimals, 0),
+                    })}
+                  </label>
                 </div>
               ))}
             </RadioGroup>
-            <span className="text-session-text-secondary text-sm">
-              {dict('start.chooseToken.grandfathered', {
-                symbol: sesh.symbol,
-                newSymbol: newToken.symbol,
-                deadline: formatDate(new Date(Number(grandfathered.expiry) * 1000), {
-                  dateStyle: 'long',
-                  timeStyle: 'short',
-                }),
-                beneficiary: grandfathered.beneficiary,
-              })}
-            </span>
+            <GrandfatheringDeadline
+              expiry={grandfathered.expiry}
+              beneficiary={grandfathered.beneficiary}
+              symbol={sesh.symbol}
+              newSymbol={newToken.symbol}
+            />
           </div>
         ) : newToken ? (
           <span className="text-session-text-secondary text-sm">
@@ -221,5 +224,32 @@ export function StartTab() {
         />
       </form>
     </Form>
+  );
+}
+
+/** How long the node may still stake SESH, and what a SESH contract filling too late does. */
+function GrandfatheringDeadline({
+  expiry,
+  beneficiary,
+  symbol,
+  newSymbol,
+}: { expiry: bigint; beneficiary: string; symbol: string; newSymbol: string }) {
+  const { dict } = useRegistrationWizard();
+  const deadline = useMemo(() => new Date(Number(expiry) * 1000), [expiry]);
+  const remaining = useRelativeTime(deadline);
+  return (
+    <div
+      className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+      data-testid={SpecialDataTestId.Registration_Grandfathering_Deadline}
+    >
+      {dict.rich('start.chooseToken.grandfathered', {
+        symbol,
+        newSymbol,
+        remaining: remaining ?? '',
+        deadline: formatDate(deadline, { dateStyle: 'long', timeStyle: 'short' }),
+        beneficiary,
+        b: (chunks) => <b>{chunks}</b>,
+      })}
+    </div>
   );
 }

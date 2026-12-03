@@ -34,6 +34,9 @@ export const NEXT_PUBLIC_RPC_URL_DEVNET = process.env.NEXT_PUBLIC_RPC_URL_DEVNET
 /** The devnet runs with the testnet's settings, on its own L2. */
 export const NEXT_PUBLIC_TESTNET = process.env.NEXT_PUBLIC_TESTNET === 'true' || NEXT_PUBLIC_DEVNET;
 
+/** Where to swap SESH for the new token: an outside service, not run by the Session Technology Foundation. */
+export const NEXT_PUBLIC_NEW_TOKEN_SWAP_URL = process.env.NEXT_PUBLIC_NEW_TOKEN_SWAP_URL;
+
 export const isProduction = isProductionEnv();
 
 DEBUG_ASSERT(() => !isProductionEnv(), "APP_DEBUG can't be used with NEXT_PUBLIC_ENV prod!");

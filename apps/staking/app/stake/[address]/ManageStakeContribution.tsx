@@ -230,6 +230,7 @@ export function ManageStakeContribution({
                 ref={stakeAmountRef}
                 minStake={minStake}
                 maxStake={maxStake}
+                alreadyStaked={contributorStakeAmount}
                 watchedStakeAmount={form.watch('stakeAmount')}
                 field={field}
                 token={token}

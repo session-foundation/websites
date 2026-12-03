@@ -56,3 +56,28 @@ export const claimPayout = ({
   const allowed = limit > claimedThisCycle ? limit - claimedThisCycle : 0n;
   return bigIntMin(owed, bigIntMin(allowed, freeFunds));
 };
+
+/**
+ * What holds a claim below what is owed: the token's claim limit, which resets with the next claim
+ * cycle, or the contract's funds. Null when nothing does, or while a bound isn't known.
+ */
+export const claimCap = ({
+  owed,
+  limit,
+  claimedThisCycle,
+  freeFunds,
+}: {
+  owed: bigint;
+  limit?: bigint;
+  claimedThisCycle?: bigint;
+  freeFunds?: bigint;
+}): 'limit' | 'funds' | null => {
+  if (limit === undefined || claimedThisCycle === undefined || freeFunds === undefined) return null;
+  const allowed = limit > claimedThisCycle ? limit - claimedThisCycle : 0n;
+  if (owed <= allowed && owed <= freeFunds) return null;
+  return allowed <= freeFunds ? 'limit' : 'funds';
+};
+
+/** When the claim cycle after `nowSeconds` starts, in milliseconds. */
+export const nextClaimCycleStart = (cycleSeconds: bigint, nowSeconds: number) =>
+  Number((BigInt(nowSeconds) / cycleSeconds + 1n) * cycleSeconds) * 1000;

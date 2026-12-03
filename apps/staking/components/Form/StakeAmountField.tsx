@@ -1,9 +1,11 @@
 import { useVestingUnstakedBalance } from '@/app/vested-stakes/modules/VestingUnstakedBalanceModule';
 import { ActionModuleTooltip } from '@/components/ActionModule';
+import { GetNewTokenNote } from '@/components/GetNewTokenNote';
 import { type DecimalDelimiter, useDecimalDelimiter } from '@/lib/locale-client';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import type { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
 import {
+  STAKING_LANE,
   type StakingToken,
   formatTokenBigInt,
   useStakingTokenBalance,
@@ -74,6 +76,8 @@ export type StakeAmountFieldProps = {
   watchedStakeAmount: string;
   stakeAmountDescription?: string;
   ignoreBalance?: boolean;
+  /** The part of the amount the wallet has staked already, when the field edits an existing stake. */
+  alreadyStaked?: bigint;
   token: StakingToken;
 };
 
@@ -93,6 +97,7 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
       watchedStakeAmount,
       stakeAmountDescription,
       ignoreBalance,
+      alreadyStaked = 0n,
       token,
       ...props
     },
@@ -118,6 +123,14 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
       formatTokenBigInt(amount, token, token.decimals);
 
     const balanceValue = activeVestingContract ? balanceVestingValue : tokenBalanceValue;
+    // The wallet only pays what an amount adds to its stake.
+    const toPay = (amount: bigint) => (amount > alreadyStaked ? amount - alreadyStaked : 0n);
+    const typedToPay = watchedStakeAmount
+      ? toPay(stringToBigInt(watchedStakeAmount, decimals))
+      : 0n;
+    const knownBalance = ignoreBalance ? undefined : balanceValue;
+    const isOverBalance = knownBalance !== undefined && knownBalance < typedToPay;
+    const isMinimumOverBalance = knownBalance !== undefined && knownBalance < toPay(minStake);
     const balance = activeVestingContract ? balanceVesting : tokenBalance;
 
     const fullStakeString = bigIntToString(fullStake, decimals, decimalDelimiter);
@@ -167,15 +180,12 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                       tokenSymbol: token.symbol,
                     })}
                 </ActionModuleTooltip>
-                {!ignoreBalance &&
-                watchedStakeAmount &&
-                balanceValue !== undefined &&
-                balanceValue < stringToBigInt(watchedStakeAmount, decimals) ? (
+                {isOverBalance ? (
                   <AlertTooltip
                     tooltipContent={dictionary('error.InsufficientBalance', {
                       tokenSymbol: token.symbol,
                       walletAmount: balance,
-                      tokenAmount: formatAmount(stringToBigInt(watchedStakeAmount, decimals)),
+                      tokenAmount: formatAmount(typedToPay),
                     })}
                   />
                 ) : null}
@@ -319,6 +329,10 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
           </div>
         </FormControl>
         <FormMessage />
+        {/* The amount starts at the balance, so a wallet under the minimum never types more than it has. */}
+        {token.lane === STAKING_LANE.NEW_TOKEN && (isOverBalance || isMinimumOverBalance) ? (
+          <GetNewTokenNote symbol={token.symbol} />
+        ) : null}
       </FormItem>
     );
   }

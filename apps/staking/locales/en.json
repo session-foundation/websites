@@ -345,10 +345,14 @@
           "highGas": "The price of gas is higher than usual."
         },
         "successToast": "Claimed {tokenAmount} on Arbitrum",
-        "partialClaim": "This claim pays <amount></amount> now: the claim limit or the contract's funds cap it. Claim the rest later.",
-        "leftToClaim": "<amount></amount> is still to claim, once the claim limit resets or the contract has the funds.",
-        "upgradePending": "Claims are paused until the rewards contract is upgraded for the hard fork. Your rewards are kept and can be claimed after it.",
-        "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes."
+        "upgradePending": "Claiming is paused for the network upgrade. Your rewards keep accruing and nothing is lost: claim them once the upgrade is done.",
+        "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes.",
+        "partialClaim": "<amount></amount> now. The rest can be claimed later.",
+        "leftToClaim": "<amount></amount> is still to claim.",
+        "partialClaimLimit": "<amount></amount> now. The rest can be claimed after {time} ({relative}), when the {hours}-hour claim limit resets.",
+        "partialClaimFunds": "<amount></amount> now. The rest can be claimed once the rewards contract holds the funds.",
+        "leftToClaimLimit": "<amount></amount> is still to claim, after {time} ({relative}), when the {hours}-hour claim limit resets.",
+        "leftToClaimFunds": "<amount></amount> is still to claim, once the rewards contract holds the funds."
       },
       "error": "An error occurred while fetching the signature for your unclaimed rewards. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",
@@ -597,9 +601,10 @@
         },
         "chooseToken": {
           "title": "Which token do you want to stake?",
-          "grandfathered": "This node can stake {symbol} until {deadline}, with {beneficiary} as the rewards address. Otherwise it stakes {newSymbol}.",
+          "grandfathered": "This node can stake {symbol} for <b>{remaining}</b> more (until {deadline}), with {beneficiary} as the rewards address. A {symbol} contract that fills after that refunds every contributor and registers nothing. Otherwise the node stakes {newSymbol}.",
           "newTokenOnly": "New nodes stake {symbol}.",
-          "noLane": "Vesting contracts stake {symbol}, which this node can no longer stake."
+          "noLane": "Vesting contracts stake {symbol}, which this node can no longer stake.",
+          "option": "{symbol} ({requirement})"
         },
         "chooseMode": {
           "title": "Choose your setup mode:",
@@ -825,6 +830,10 @@
         "submittingToArbitrum": "Submitting request to Arbitrum...",
         "success": "Successfully staked {amount} {tokenSymbol}."
       }
+    },
+    "getNewToken": {
+      "withLink": "Need {symbol}? You can swap SESH for {symbol} at <link>this swap</link>. It is optional, and not run by the Session Technology Foundation.",
+      "withoutLink": "Need {symbol}? You can swap SESH for {symbol} on an outside swap. It is optional, and not run by the Session Technology Foundation."
     }
   },
   "nodeCard": {

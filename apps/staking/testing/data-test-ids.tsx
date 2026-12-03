@@ -183,6 +183,8 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Get_New_Token_Note = 'special:get-new-token-note',
+  Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
   My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',
   Mainnet_Link = 'special:mainnet-link',
 }

@@ -173,7 +173,11 @@ export function useRecipientBalances({ address, token }: { address?: Address; to
  */
 export function useFreeRewardFunds({ token, enabled }: { token?: Address; enabled?: boolean }) {
   const stakingChainId = useStakingChainId();
-  const { data: held, status: heldStatus } = useContractReadQuery({
+  const {
+    data: held,
+    status: heldStatus,
+    refetch: refetchHeld,
+  } = useContractReadQuery({
     contract: 'Token',
     functionName: 'balanceOf',
     args: [addresses.ServiceNodeRewards[stakingChainId]],
@@ -181,7 +185,11 @@ export function useFreeRewardFunds({ token, enabled }: { token?: Address; enable
     addressOverride: token ?? null,
     enabled: enabled && !!token,
   });
-  const { data: staked, status: stakedStatus } = useContractReadQuery({
+  const {
+    data: staked,
+    status: stakedStatus,
+    refetch: refetchStaked,
+  } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
     functionName: 'totalStaked',
     args: token ? [token] : undefined,
@@ -191,7 +199,8 @@ export function useFreeRewardFunds({ token, enabled }: { token?: Address; enable
 
   const free =
     held !== undefined && staked !== undefined ? (held > staked ? held - staked : 0n) : undefined;
-  return { free, status: mergeContractReadStatuses(heldStatus, stakedStatus) };
+  const refetch = () => Promise.allSettled([refetchHeld(), refetchStaked()]);
+  return { free, status: mergeContractReadStatuses(heldStatus, stakedStatus), refetch };
 }
 
 export type TotalNodesQuery = ContractReadQueryProps & {
