@@ -148,6 +148,8 @@ export enum ButtonDataTestId {
   Unstake_Operator_Notice_Continue = 'button:unstake-operator-notice-continue',
   My_Stakes_Settings = 'button:stake-manage-stake-settings',
   Closed_By_Upgrade_Action = 'button:closed-by-upgrade-action',
+  Price_Token_Sesh = 'button:price-token-sesh',
+  Price_Token_New = 'button:price-token-new',
   My_Stakes_Token_Filter_All = 'button:my-stakes-token-filter-all',
   My_Stakes_Token_Filter_Sesh = 'button:my-stakes-token-filter-sesh',
   My_Stakes_Token_Filter_New = 'button:my-stakes-token-filter-new',

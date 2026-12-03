@@ -381,6 +381,7 @@
     },
     "price": {
       "title": "{tokenSymbol} Price",
+      "tokenLabel": "Show the price of",
       "description": "Price data powered by CoinGecko<br></br>Last updated at {date_time}"
     },
     "points": {

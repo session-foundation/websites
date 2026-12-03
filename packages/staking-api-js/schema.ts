@@ -338,7 +338,10 @@ export type DailyRewardInfo = z.infer<typeof dailyRewardInfo>;
 
 export const dailyRewardsResponseSchema = z.object({
   network: networkInfoSchema,
+  /** SESH's snapshots */
   rewards: z.array(dailyRewardInfo),
+  /** Every token's snapshots, by token address. Absent from backends before the upgrade. */
+  rewards_by_token: z.record(z.string(), z.array(dailyRewardInfo)).optional(),
 });
 
 export type DailyRewardsResponse = z.infer<typeof dailyRewardsResponseSchema>;

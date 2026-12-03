@@ -1,7 +1,9 @@
-import { BACKEND, PREFERENCE } from '@/lib/constants';
+import type { TokenAmount } from '@/components/TokenAmounts';
+import { BACKEND, PREFERENCE, STAKING_CHAIN } from '@/lib/constants';
+import { dailyRewardOver24h, dailyRewardsByToken } from '@/lib/daily-rewards';
 import { getDailyRewards } from '@/lib/queries/getDailyRewards';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
-import type { DailyRewardInfo } from '@session/staking-api-js/schema';
+import { addresses } from '@session/contracts';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
@@ -27,35 +29,22 @@ export const useDailyRewards = (params?: { addressOverride?: Address }) => {
     }
   );
 
+  const seshAddress = addresses.Token[STAKING_CHAIN.id];
+
   const parsedData = useMemo(() => {
-    let dailyRewardAmount = 0n;
-    let dailyRewardFrom = 0;
-    let dailyRewardTo = 0;
-    let dataInRange: Array<DailyRewardInfo> = [];
-
-    if (data && data.rewards.length > 1) {
-      const cutoffTimestampSeconds = Math.trunc(Date.now() / 1000) - 24 * 60 * 60;
-      dataInRange = data.rewards.filter(({ timestamp }) => timestamp >= cutoffTimestampSeconds);
-
-      const dailyRewardStart = dataInRange[0];
-      const dailyRewardEnd = dataInRange[dataInRange.length - 1];
-
-      if (!dailyRewardStart || !dailyRewardEnd) {
-        return;
-      }
-
-      dailyRewardFrom = dailyRewardStart.timestamp;
-      dailyRewardTo = dailyRewardEnd.timestamp;
-      dailyRewardAmount = dailyRewardEnd.lifetime_rewards - dailyRewardStart.lifetime_rewards;
-    }
+    const now = Math.trunc(Date.now() / 1000);
+    const sesh = dailyRewardOver24h(data?.rewards ?? [], now);
+    const byToken: Array<TokenAmount> = data ? dailyRewardsByToken(data, seshAddress, now) : [];
 
     return {
-      dailyRewardAmount,
-      dailyRewardFrom,
-      dailyRewardTo,
-      dataInRange,
+      dailyRewardAmount: sesh.amount,
+      dailyRewardFrom: sesh.from,
+      dailyRewardTo: sesh.to,
+      dataInRange: sesh.inRange,
+      /** Every token's 24-hour rewards, SESH first; the fields above are SESH's */
+      dailyRewardsByToken: byToken,
     };
-  }, [data]);
+  }, [data, seshAddress]);
 
   return {
     ...parsedData,

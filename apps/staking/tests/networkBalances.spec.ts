@@ -1,3 +1,4 @@
+import { dailyRewardOver24h, dailyRewardsByToken } from '../lib/daily-rewards';
 import { balancesByToken, claimCap, claimPayout, nextClaimCycleStart } from '../lib/network-balances';
 import type { BlsRewardsResponse } from '@session/staking-api-js/schema';
 
@@ -89,5 +90,36 @@ describe('claimCap', () => {
 describe('nextClaimCycleStart', () => {
   it('is the start of the cycle after now', () => {
     expect(nextClaimCycleStart(43_200n, 43_200 * 3 + 5)).toBe(43_200 * 4 * 1000);
+  });
+});
+
+describe('dailyRewardOver24h', () => {
+  const now = 1_000_000;
+  const row = (hoursAgo: number, lifetime: bigint) => ({ block: 1, lifetime_rewards: lifetime, timestamp: now - hoursAgo * 3600 });
+
+  it('is the growth across the last 24 hours of snapshots', () => {
+    expect(dailyRewardOver24h([row(30, 1n), row(20, 10n), row(1, 25n)], now)).toMatchObject({ amount: 15n });
+  });
+
+  it('is nothing with fewer than two snapshots', () => {
+    expect(dailyRewardOver24h([row(1, 25n)], now).amount).toBe(0n);
+  });
+});
+
+describe('dailyRewardsByToken', () => {
+  const now = 1_000_000;
+  const row = (hoursAgo: number, lifetime: bigint) => ({ block: 1, lifetime_rewards: lifetime, timestamp: now - hoursAgo * 3600 });
+
+  it('lists every token, SESH first', () => {
+    const data = { rewards: [row(20, 10n), row(1, 25n)], rewards_by_token: { [USDC]: [row(20, 1n), row(1, 4n)], [SESH.toLowerCase()]: [row(20, 10n), row(1, 25n)] } };
+    expect(dailyRewardsByToken(data, SESH, now)).toEqual([
+      { token: SESH, amount: 15n },
+      { token: USDC, amount: 3n },
+    ]);
+  });
+
+  it('keeps SESH, at zero, for a wallet without SESH rewards', () => {
+    expect(dailyRewardsByToken({ rewards: [], rewards_by_token: {} }, SESH, now)).toEqual([{ token: SESH, amount: 0n }]);
+    expect(dailyRewardsByToken({ rewards: [] }, SESH, now)).toEqual([{ token: SESH, amount: 0n }]);
   });
 });

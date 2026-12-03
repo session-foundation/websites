@@ -18,6 +18,8 @@ export const NEXT_PUBLIC_RPC_URL_ETH = process.env.NEXT_PUBLIC_RPC_URL_ETH;
 export const NEXT_PUBLIC_RPC_BATCH_ETH = process.env.NEXT_PUBLIC_RPC_BATCH_ETH === 'true';
 
 export const NEXT_PUBLIC_PRICE_TOKEN = process.env.NEXT_PUBLIC_PRICE_TOKEN!;
+/** The new token's price id, as for NEXT_PUBLIC_PRICE_TOKEN: its price is offered once set. */
+export const NEXT_PUBLIC_PRICE_TOKEN_NEW = process.env.NEXT_PUBLIC_PRICE_TOKEN_NEW;
 if (!NEXT_PUBLIC_PRICE_TOKEN) {
   throw new Error('NEXT_PUBLIC_PRICE_TOKEN is required');
 }
