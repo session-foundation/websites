@@ -28,7 +28,8 @@ export function WizardTitle({
       variant="h2"
       className={cn(
         'relative mb-8 w-full font-medium text-lg text-session-text md:text-xl',
-        showBack && 'flex items-center gap-4 text-start'
+        // A size container, so the back button can drop its label in a narrow card.
+        showBack && 'flex items-center gap-4 text-start [container-type:inline-size]'
       )}
     >
       {showBack ? (
@@ -42,7 +43,9 @@ export function WizardTitle({
           className="h-7 shrink-0 gap-1 px-1"
         >
           <ArrowDownIcon className="h-3 w-3 rotate-90 fill-session-text" />
-          <span className="hidden text-sm sm:inline-block">{backButton.text}</span>
+          <span className="hidden text-sm sm:inline-block [@container(max-width:320px)]:hidden">
+            {backButton.text}
+          </span>
         </Button>
       ) : null}
       {showBack ? <span>{title}</span> : title}

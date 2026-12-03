@@ -769,6 +769,12 @@
         "deployCost": "Deploy Cost:",
         "proxyApprovalCost": "Proxy Approval Cost:",
         "contributeFundsCost": "Contribute Funds Cost:",
+        "reuseCost": "Set Up and Contribute Cost:",
+        "contract": "Contract",
+        "contractDescription": "The contract contributors stake to. Reusing one of your idle contracts saves deploying a new one.",
+        "contractReused": "Reusing yours, {address} (no deployment fee)",
+        "contractNew": "A new one",
+        "blockedByOtherOperator": "This node has an open contract from another operator ({operator}) holding contributions. Before you can register the node here, that operator's wallet has to remove its stake and registration from the contract, which returns every contributor's stake. <link>Open the contract</link>",
         "continueButton": {
           "label": "Continue",
           "aria": "Continue to the next stage of the registration process"
@@ -799,6 +805,13 @@
           "pending": "Contributing {tokenSymbol} to Multicontributor contract",
           "success": "Contributed {tokenSymbol} to Multicontributor contract",
           "errorTemplate": "Failed to contribute {tokenSymbol} to Multicontributor contract, {reason}",
+          "errors": {}
+        },
+        "reuse": {
+          "idle": "Setting up your contract and contributing {tokenSymbol}",
+          "pending": "Setting up your contract and contributing {tokenSymbol}",
+          "success": "Set up your contract and contributed {tokenSymbol}. <link>View on Arbiscan</link>.",
+          "errorTemplate": "Failed to set up your contract and contribute, {reason}",
           "errors": {}
         }
       },

@@ -96,6 +96,7 @@ import {
   useState,
 } from 'react';
 import { usePreferences } from 'usepref';
+import type { Address } from 'viem';
 import { z } from 'zod';
 
 type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
@@ -114,6 +115,9 @@ type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
   props: RegistrationProps;
   setBackButtonClickCallback: Dispatch<SetStateAction<null | (() => void)>>;
   setContract: (contract: ContributionContract | null) => void;
+  /** The operator's contract a multi-contributor registration took over, once it is submitted */
+  reusedContract: Address | null;
+  setReusedContract: (address: Address | null) => void;
   setIsError: Dispatch<SetStateAction<boolean>>;
   setIsSubmitting: Dispatch<SetStateAction<boolean>>;
   setIsSuccess: Dispatch<SetStateAction<boolean>>;
@@ -159,6 +163,7 @@ function RegistrationProvider({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [tabHistory, setTabHistory] = useState<Array<REG_TAB>>([]);
+  const [reusedContract, setReusedContract] = useState<Address | null>(null);
   const [contract, setContract] = useState<ContributionContract | null>(
     stakes.visibleContracts.find(
       ({ pubkey_bls, service_node_pubkey }) =>
@@ -347,10 +352,10 @@ function RegistrationProvider({
       };
     }, []);
 
+  // An idle contract of the operator's for this node is not a registration: confirming one sets it up
+  // again with the terms entered (see useContractReuse).
   const alreadyRegisteredMulti =
-    contract !== null &&
-    (contract.status === CONTRIBUTION_CONTRACT_STATUS.WaitForOperatorContrib ||
-      contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib);
+    contract !== null && contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib;
 
   const [_tab, setTab] = useState<REG_TAB>(
     contractNodes.blsSet.has(blsKey) || contractNodes.ed25519Set.has(ed25519PubKey)
@@ -491,6 +496,8 @@ function RegistrationProvider({
         },
         setBackButtonClickCallback,
         setContract,
+        reusedContract,
+        setReusedContract,
         setIsError,
         setIsSubmitting,
         setIsSuccess,

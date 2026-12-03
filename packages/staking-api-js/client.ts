@@ -7,6 +7,7 @@ import type {
   ContractNodesResponse,
   ContributionContractByKeyResponse,
   ContributionContractResponse,
+  ContributionContractsForWalletResponse,
   DailyRewardsResponse,
   ExitLiquidationListResponse,
   HardForkInfoResponse,
@@ -114,11 +115,12 @@ export class SessionStakingClient {
     return await this.request<NetworkInfoResponse>(options);
   }
 
-  public async getContributionContracts(): Promise<
-    StakingBackendResponse<ContributionContractResponse>
-  > {
+  /** @param address Only this contract, from a backend that takes the filter: others send them all */
+  public async getContributionContracts({
+    address,
+  }: { address?: string } = {}): Promise<StakingBackendResponse<ContributionContractResponse>> {
     const options: RequestOptions = {
-      endpoint: '/contract/contribution',
+      endpoint: address ? `/contract/contribution?address=${address}` : '/contract/contribution',
       method: 'GET',
     };
     return await this.request<ContributionContractResponse>(options);
@@ -134,6 +136,18 @@ export class SessionStakingClient {
       method: 'GET',
     };
     return await this.request<ContributionContractByKeyResponse>(options);
+  }
+
+  public async getContributionContractsForWallet({
+    address,
+  }: {
+    address: string;
+  }): Promise<StakingBackendResponse<ContributionContractsForWalletResponse>> {
+    const options: RequestOptions = {
+      endpoint: `/contract/contribution/${address}`,
+      method: 'GET',
+    };
+    return await this.request<ContributionContractsForWalletResponse>(options);
   }
 
   /**

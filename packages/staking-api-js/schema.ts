@@ -200,6 +200,17 @@ export type ContributionContractByKeyResponse = z.infer<
   typeof contributionContractByKeyResponseSchema
 >;
 
+/** The contracts a wallet operates or contributes to. */
+export const contributionContractsForWalletResponseSchema = z.object({
+  network: networkInfoSchema,
+  contracts: z.array(contributionContractNotReadySchema),
+  t: z.number(),
+});
+
+export type ContributionContractsForWalletResponse = z.infer<
+  typeof contributionContractsForWalletResponseSchema
+>;
+
 //////////////////////////////////////////////////////////////
 //                                                          //
 //                    Vesting Contracts                     //
