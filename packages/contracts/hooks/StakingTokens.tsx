@@ -16,7 +16,10 @@ import {
   stakingTokenFor,
 } from '../staking-lanes';
 import { encodeED25519PubKey } from '../util';
-import { useContributionContractToken } from './ServiceNodeContribution';
+import {
+  contributionContractTokenQuery,
+  useContributionContractToken,
+} from './ServiceNodeContribution';
 import { useContractReadQuery } from './useContractReadQuery';
 import { useStakingChainId } from './useStakingChainId';
 
@@ -181,6 +184,34 @@ export function useContractStakingToken(contractAddress?: Address | null) {
     isLoading: !isSettled || isLoading,
     isError: isContractError || isError,
   };
+}
+
+/**
+ * The address of the token each of `contracts` takes, by the contract's lower-cased address: SESH's for
+ * a contract from before the upgrade. A contract is absent until its read has answered.
+ */
+export function useContributionContractTokens(
+  contracts: Array<Address>,
+  { enabled = true }: { enabled?: boolean } = {}
+) {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const seshAddress = addresses.Token[stakingChainId];
+
+  const results = useQueries({
+    queries: contracts.map((address) => ({
+      ...contributionContractTokenQuery(config, stakingChainId, address),
+      enabled,
+    })),
+  });
+
+  const entries = contracts.flatMap((address, i) => {
+    const token = results[i]?.data;
+    return token === undefined ? [] : [[address.toLowerCase(), token ?? seshAddress] as const];
+  });
+  const key = entries.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map only when its entries change
+  return useMemo(() => new Map<string, Address>(entries), [key]);
 }
 
 /**

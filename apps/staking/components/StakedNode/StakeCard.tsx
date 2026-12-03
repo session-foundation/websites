@@ -1,4 +1,5 @@
 import { NodeCard, NodeCardTitle } from '@/components/NodeCard';
+import { TokenLabel } from '@/components/TokenLabel';
 import { StakedNodeDataTestId } from '@/testing/data-test-ids';
 import {
   StatusIndicator,
@@ -12,6 +13,8 @@ type StakeCardProps = HTMLAttributes<HTMLDivElement> & {
   'data-testid': string;
   title: string;
   statusIndicatorColor: StatusIndicatorVariants['status'];
+  /** The token the node or contract stakes, labelled after the status */
+  token?: Address;
   operatorAddress?: Address;
   isDetailedView?: boolean;
 };
@@ -23,6 +26,7 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
       toggleId,
       statusIndicatorColor,
       title,
+      token,
       operatorAddress,
       isDetailedView,
       children,
@@ -42,6 +46,7 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
         <NodeCardTitle className="mx-1" data-testid={StakedNodeDataTestId.Title}>
           {title}
         </NodeCardTitle>
+        {token ? <TokenLabel token={token} className="me-1" /> : null}
         {children}
       </NodeCard>
     );

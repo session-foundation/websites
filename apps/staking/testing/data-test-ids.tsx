@@ -147,6 +147,9 @@ export enum ButtonDataTestId {
   Stake_Notice_Cancel = 'button:stake-notice-cancel',
   Unstake_Operator_Notice_Continue = 'button:unstake-operator-notice-continue',
   My_Stakes_Settings = 'button:stake-manage-stake-settings',
+  My_Stakes_Token_Filter_All = 'button:my-stakes-token-filter-all',
+  My_Stakes_Token_Filter_Sesh = 'button:my-stakes-token-filter-sesh',
+  My_Stakes_Token_Filter_New = 'button:my-stakes-token-filter-new',
 }
 
 export enum InputDataTestId {
@@ -180,6 +183,7 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',
   Mainnet_Link = 'special:mainnet-link',
 }
 

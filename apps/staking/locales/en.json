@@ -283,7 +283,10 @@
       "stakeNowButtonText": "Stake Now",
       "stakeNowButtonAria": "Navigate to the staking page to stake to an available node.",
       "error": "An error occurred while fetching your stakes. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
-      "errorButton": "Retry"
+      "errorButton": "Retry",
+      "filterAll": "All",
+      "filterLabel": "Show the stakes in",
+      "noNodesForToken": "You have no {symbol} stakes."
     },
     "toast": {
       "error": "Failed to fetch {module}.",

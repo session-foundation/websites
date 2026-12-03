@@ -234,6 +234,7 @@ const StakedContractCard = forwardRef<
         data-testid={NodeCardDataTestId.Staked_Node}
         title={parseStakeContractState(contract)}
         statusIndicatorColor={getContractStatusColor(state)}
+        token={token?.address}
         operatorAddress={contract.operator_address}
       >
         {children}

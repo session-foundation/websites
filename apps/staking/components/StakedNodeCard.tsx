@@ -496,6 +496,7 @@ const StakedNodeCard = forwardRef<
       data-testid={NodeCardDataTestId.Staked_Node}
       title={state}
       statusIndicatorColor={getNodeStatus(state)}
+      token={token?.address}
       isDetailedView={isDetailedView}
       className={cn(props.className, isDetailedView ? 'gap-x-2' : '')}
     >

@@ -16,14 +16,18 @@ import { getContributionRangeFromContributors } from '@/lib/maths';
 import { useAllowTestingErrorToThrow } from '@/lib/testing';
 import { useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { useContractStakingToken } from '@session/contracts/hooks/StakingTokens';
-import type { ContributionContract } from '@session/staking-api-js/schema';
+import {
+  stakingTokenFor,
+  useContributionContractTokens,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import { ModuleGridInfoContent } from '@session/ui/components/ModuleGrid';
 import { Social } from '@session/ui/components/SocialLinkList';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { type ReactNode, useMemo } from 'react';
 import { usePreferences } from 'usepref';
+import type { Address } from 'viem';
 
 export default function OpenNodes() {
   useAllowTestingErrorToThrow();
@@ -33,6 +37,7 @@ export default function OpenNodes() {
   useDisplayStatusBar({ network, isFetching, refetch });
   const {
     stakes: { hiddenContractsWithStakes, awaitingOperatorContracts },
+    activeAddress,
   } = useUser();
 
   const { enabled: isStakingDisabled } = useRemoteFeatureFlagQuery(
@@ -52,8 +57,31 @@ export default function OpenNodes() {
     [hiddenContractsWithStakes, openContractBlsKeys]
   );
 
-  // Whether a contract is full depends on its token: OpenNodeCardWithRoom checks each one.
-  const contractsToShow = contracts;
+  const stakingTokens = useStakingTokens();
+  const contractTokens = useContributionContractTokens(
+    useMemo(() => contracts.map(({ address }) => address as Address), [contracts])
+  );
+  // A full contract is listed only for a wallet with a stake or a slot in it. Whether it is full
+  // depends on its token's requirement, so a contract stays listed until its token is known.
+  const contractsToShow = useMemo(
+    () =>
+      contracts.filter((contract) => {
+        if (
+          getContributedContributor(contract, activeAddress) ||
+          getReservedContributorNonContributed(contract, activeAddress)
+        )
+          return true;
+        const tokenAddress = contractTokens.get(contract.address.toLowerCase());
+        const token = tokenAddress ? stakingTokenFor(stakingTokens, tokenAddress) : undefined;
+        if (!token) return true;
+        const { minStake, maxStake } = getContributionRangeFromContributors(
+          contract.contributors,
+          token.requirement
+        );
+        return minStake > 0n || maxStake > 0n;
+      }),
+    [contracts, activeAddress, contractTokens, stakingTokens]
+  );
 
   return isStakingDisabled ? (
     <StakingDisabled />
@@ -79,30 +107,12 @@ export default function OpenNodes() {
         <OpenNodeCard key={contract.address} contract={contract} showAlreadyRunningWarning />
       ))}
       {contractsToShow.map((contract) => (
-        <OpenNodeCardWithRoom key={contract.address} contract={contract} />
+        <OpenNodeCard key={contract.address} contract={contract} />
       ))}
     </>
   ) : (
     <NoNodes />
   );
-}
-
-/** The contract's card, unless it has no room left and the wallet has no stake or slot in it. */
-function OpenNodeCardWithRoom({ contract }: { contract: ContributionContract }) {
-  const { activeAddress } = useUser();
-  const { token } = useContractStakingToken(contract.address);
-  if (
-    token &&
-    !getContributedContributor(contract, activeAddress) &&
-    !getReservedContributorNonContributed(contract, activeAddress)
-  ) {
-    const { minStake, maxStake } = getContributionRangeFromContributors(
-      contract.contributors,
-      token.requirement
-    );
-    if (minStake === 0n && maxStake === 0n) return null;
-  }
-  return <OpenNodeCard contract={contract} />;
 }
 
 function NoNodes() {

@@ -2,6 +2,7 @@
 import { ErrorBox } from '@/components/Error/ErrorBox';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { NodeListModuleContent, NodesListSkeleton } from '@/components/NodesListModule';
+import { SegmentedToggle } from '@/components/SegmentedToggle';
 import { VIEW_MODE } from '@/components/StakedNode/StakeCard';
 import {
   StakedContractCard,
@@ -16,7 +17,12 @@ import { internalLink } from '@/lib/locale-defaults';
 import { useAllowTestingErrorToThrow } from '@/lib/testing';
 import { type useStakes, useUser } from '@/providers/user-provider';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import {
+  useContributionContractTokens,
+  useStakingToken,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type {
   ContributionContract,
@@ -45,12 +51,18 @@ type StakesListProps = {
   address: EthereumAddress;
   scopeId: string;
   hideButtons?: boolean;
+  /** Only the nodes and contracts staking this token: all of them when absent */
+  tokenFilter?: Address | null;
 };
+
+const sameAddress = (a?: string | null, b?: string | null) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 export function StakedNodesForCurrentActorAddress({
   scopeId = 'none',
   hideButtons = false,
-}: { scopeId: string; hideButtons: boolean }) {
+  tokenFilter,
+}: { scopeId: string; hideButtons: boolean; tokenFilter?: Address | null }) {
   const { stakes, activeAddress } = useUser();
   return activeAddress ? (
     <StakedNodesFromData
@@ -58,6 +70,7 @@ export function StakedNodesForCurrentActorAddress({
       address={activeAddress}
       scopeId={scopeId}
       hideButtons={hideButtons}
+      tokenFilter={tokenFilter}
     />
   ) : (
     <NoWallet />
@@ -86,6 +99,7 @@ export function StakedNodesFromData({
   address,
   scopeId,
   hideButtons,
+  tokenFilter,
 }: StakesListProps) {
   useAllowTestingErrorToThrow();
   const dictionary = useTranslations('modules.stakedNodes');
@@ -111,7 +125,22 @@ export function StakedNodesFromData({
   const viewMode = mode === 'detailed' ? VIEW_MODE.DETAILED : VIEW_MODE.SIMPLE;
 
   const isDetailedView = viewMode === VIEW_MODE.DETAILED;
+  const { token: seshToken } = useStakingToken(null);
+  const allContracts = useMemo(
+    () => [...hiddenContractsWithStakes, ...joiningContracts, ...visibleContracts],
+    [hiddenContractsWithStakes, joiningContracts, visibleContracts]
+  );
+  const contractAddresses = useMemo(
+    () => allContracts.map(({ address }) => address as Address),
+    [allContracts]
+  );
+  const contractTokens = useContributionContractTokens(contractAddresses, {
+    enabled: !!tokenFilter,
+  });
   const rows = useMemo(() => {
+    const contractToken = ({ address }: { address: string }) =>
+      contractTokens.get(address.toLowerCase());
+
     const items: Array<{
       variant: 'contract' | 'stake';
       key: string;
@@ -120,10 +149,13 @@ export function StakedNodesFromData({
       tokenAddress?: Address;
       stake?: Stake | null;
       showAlreadyRunningWarning?: boolean;
+      /** The token the row stakes, for the filter; undefined while it isn't known */
+      filterToken: string | undefined;
     }> = [];
 
     for (const node of notFoundJoiningNodes) {
       items.push({
+        filterToken: node.stakingToken,
         variant: 'contract',
         key: node.pubkeyEd25519,
         toggleId: `${scopeId}.${node.pubkeyEd25519}`,
@@ -134,6 +166,7 @@ export function StakedNodesFromData({
 
     for (const node of hiddenContractsWithStakes) {
       items.push({
+        filterToken: contractToken(node),
         variant: 'contract',
         key: node.address,
         toggleId: `${scopeId}.${node.address}`,
@@ -144,6 +177,7 @@ export function StakedNodesFromData({
 
     for (const node of joiningContracts) {
       items.push({
+        filterToken: contractToken(node),
         variant: 'contract',
         key: node.address,
         toggleId: `${scopeId}.${node.address}`,
@@ -156,6 +190,7 @@ export function StakedNodesFromData({
         continue;
       }
       items.push({
+        filterToken: contractToken(node),
         variant: 'contract',
         key: node.address,
         toggleId: `${scopeId}.${node.address}`,
@@ -165,6 +200,7 @@ export function StakedNodesFromData({
 
     for (const node of stakes) {
       items.push({
+        filterToken: node.staking_token ?? seshToken?.address,
         variant: 'stake',
         key: node.contract_id.toString(),
         toggleId: `${scopeId}.${node.contract_id.toString()}`,
@@ -172,7 +208,12 @@ export function StakedNodesFromData({
       });
     }
 
-    return items;
+    // A row whose token isn't known yet is kept: the filter only drops what it knows to be another token.
+    return items
+      .filter(
+        ({ filterToken }) => !tokenFilter || !filterToken || sameAddress(filterToken, tokenFilter)
+      )
+      .map(({ filterToken: _filterToken, ...row }) => row);
   }, [
     notFoundJoiningNodes,
     hiddenContractsWithStakes,
@@ -180,6 +221,9 @@ export function StakedNodesFromData({
     visibleContracts,
     stakes,
     scopeId,
+    tokenFilter,
+    seshToken,
+    contractTokens,
   ]);
 
   return (
@@ -223,6 +267,8 @@ export function StakedNodesFromData({
 
           return null;
         })
+      ) : tokenFilter && !rows.length ? (
+        <NoNodesForToken token={tokenFilter} />
       ) : (
         <NoNodes />
       )}
@@ -239,6 +285,7 @@ export default function StakedNodesModule() {
   const [stateMode, setStateMode] = useState(mode);
 
   const dictionary = useTranslations('modules.stakedNodes');
+  const [tokenFilter, setTokenFilter] = useState<Address | null>(null);
 
   const handleChange = () => {
     const newMode = stateMode === 'simple' ? 'detailed' : 'simple';
@@ -251,6 +298,7 @@ export default function StakedNodesModule() {
       <ModuleGridHeader>
         <ModuleGridTitle>{dictionary('title')}</ModuleGridTitle>
         <div className="me-4 flex flex-row items-center gap-2 align-middle">
+          <StakingTokenFilter value={tokenFilter} onChange={setTokenFilter} />
           {inSettings ? (
             <>
               <div className="flex flex-row gap-2">
@@ -271,7 +319,11 @@ export default function StakedNodesModule() {
         </div>
       </ModuleGridHeader>
       <ErrorBoundary errorComponent={ErrorBox}>
-        <StakedNodesForCurrentActorAddress scopeId={'main'} hideButtons={false} />
+        <StakedNodesForCurrentActorAddress
+          scopeId={'main'}
+          hideButtons={false}
+          tokenFilter={tokenFilter}
+        />
       </ErrorBoundary>
     </>
   );
@@ -307,5 +359,53 @@ function NoNodes() {
         </Button>
       </Link>
     </ModuleGridInfoContent>
+  );
+}
+
+/** The wallet has no stake in the token the list is filtered on: it may well have some in the other. */
+function NoNodesForToken({ token }: { token: Address }) {
+  const dictionary = useTranslations('modules.stakedNodes');
+  const { sesh, newToken } = useStakingTokens();
+  const symbol = [sesh, newToken].find((t) => sameAddress(t?.address, token))?.symbol;
+  return (
+    <ModuleGridInfoContent>
+      <p data-testid={SpecialDataTestId.My_Stakes_No_Stakes_For_Token}>
+        {dictionary('noNodesForToken', { symbol: symbol ?? '' })}
+      </p>
+    </ModuleGridInfoContent>
+  );
+}
+
+/** All, SESH or the new token: shown once the rewards contract has a new token. */
+function StakingTokenFilter({
+  value,
+  onChange,
+}: { value: Address | null; onChange: (token: Address | null) => void }) {
+  const dictionary = useTranslations('modules.stakedNodes');
+  const { sesh, newToken } = useStakingTokens();
+  if (!sesh || !newToken) return null;
+  return (
+    <SegmentedToggle
+      label={dictionary('filterLabel')}
+      value={value}
+      onChange={onChange}
+      options={[
+        {
+          value: null,
+          label: dictionary('filterAll'),
+          testId: ButtonDataTestId.My_Stakes_Token_Filter_All,
+        },
+        {
+          value: sesh.address,
+          label: sesh.symbol,
+          testId: ButtonDataTestId.My_Stakes_Token_Filter_Sesh,
+        },
+        {
+          value: newToken.address,
+          label: newToken.symbol,
+          testId: ButtonDataTestId.My_Stakes_Token_Filter_New,
+        },
+      ]}
+    />
   );
 }

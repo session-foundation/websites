@@ -1,5 +1,6 @@
 'use client';
 
+import { TokenLabel } from '@/components/TokenLabel';
 import type { TokenBalances } from '@/lib/network-balances';
 import {
   formatTokenBigInt,
@@ -7,19 +8,42 @@ import {
   useTokenInfos,
 } from '@session/contracts/hooks/StakingTokens';
 import { cn } from '@session/ui/lib/utils';
+import { formatBigIntTokenValue } from '@session/util-crypto/maths';
 import type { Address } from 'viem';
 
 export type TokenAmount = { token: Address; amount: bigint };
 
-/** An amount of any token, once its symbol and decimals are known. */
+/** An amount of any token, with its symbol as a coloured label, once its decimals are known. */
 export function TokenAmountText({ token, amount, decimals }: TokenAmount & { decimals?: number }) {
   const info = useTokenInfo(token);
-  return <span data-token={token}>{info ? formatTokenBigInt(amount, info, decimals) : '…'}</span>;
+  return (
+    <span className="inline-flex items-baseline gap-1.5" data-token={token}>
+      {info ? formatBigIntTokenValue(amount, info.decimals, decimals) : '…'}
+      <TokenLabel token={token} />
+    </span>
+  );
+}
+
+/** An amount of any token followed by its symbol as plain text, as the My Stakes figures show them. */
+function TokenAmountPlain({ token, amount, decimals }: TokenAmount & { decimals?: number }) {
+  const info = useTokenInfo(token);
+  const text = info ? formatTokenBigInt(amount, info, decimals) : '…';
+  // One line, shrunk to the card's width (`cqi`) when long: a glyph is about 0.6em wide and the card's
+  // padding leaves about 85% of it.
+  return (
+    <span
+      data-token={token}
+      className="whitespace-nowrap"
+      style={{ fontSize: `min(1em, ${(85 / (0.6 * text.length)).toFixed(1)}cqi)` }}
+    >
+      {text}
+    </span>
+  );
 }
 
 /**
- * Amounts of several tokens, one per line. Zero amounts are left out, unless every amount is zero:
- * then the first token shows its zero.
+ * Amounts of several tokens, one per row, in plain text. Zero amounts are left out, unless every amount is zero:
+ * then the first token shows its zero. Several rows take a smaller size than a card's single figure.
  */
 export function TokenAmountList({
   amounts,
@@ -33,9 +57,12 @@ export function TokenAmountList({
   const nonZero = amounts.filter(({ amount }) => amount > 0n);
   const shown = nonZero.length ? nonZero : amounts.slice(0, 1);
   return (
-    <span className={cn('flex flex-col', className)}>
+    <span
+      className={cn('flex flex-col gap-0.5', className)}
+      style={shown.length > 1 ? { fontSize: '0.72em' } : undefined}
+    >
       {shown.map(({ token, amount }) => (
-        <TokenAmountText key={token} token={token} amount={amount} decimals={decimals} />
+        <TokenAmountPlain key={token} token={token} amount={amount} decimals={decimals} />
       ))}
     </span>
   );
