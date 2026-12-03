@@ -19,10 +19,11 @@ export enum STAKE_EVENT_STATE {
   EXITED = 3,
 }
 
-const STATE_EVENTS = new Set([
+const STATE_EVENTS = new Set<string>([
   ARBITRUM_EVENT.NewSeededServiceNode,
   ARBITRUM_EVENT.NewSeededServiceNode,
   ARBITRUM_EVENT.NewServiceNodeV2,
+  ARBITRUM_EVENT.NewServiceNodeV3,
   ARBITRUM_EVENT.ServiceNodeExitRequest,
   ARBITRUM_EVENT.ServiceNodeExit,
   ARBITRUM_EVENT.ServiceNodeLiquidated,
@@ -37,6 +38,7 @@ export function parseStakeEventState(stake: Stake) {
   switch (latestEvent.name) {
     case ARBITRUM_EVENT.NewSeededServiceNode:
     case ARBITRUM_EVENT.NewServiceNodeV2:
+    case ARBITRUM_EVENT.NewServiceNodeV3:
       return STAKE_EVENT_STATE.ACTIVE;
     case ARBITRUM_EVENT.ServiceNodeExitRequest:
       return STAKE_EVENT_STATE.EXIT_REQUESTED;

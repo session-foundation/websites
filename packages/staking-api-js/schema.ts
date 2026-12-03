@@ -95,13 +95,20 @@ export const arbitrumEventSchema = z.object({
    *  argument, if the event is not emitted from a singleton contract it will be the contract's address, otherwise it
    *  will be something indexable or important. TODO (chore): document main_arg for each contract and event name */
   main_arg: z.string().nullable(),
-  /** Event name */
-  name: z.nativeEnum(ARBITRUM_EVENT),
+  /** Event name. One this client doesn't know stays as text: rejecting it would fail the whole response. */
+  name: z.nativeEnum(ARBITRUM_EVENT).or(z.string()),
   /** Hash of the transaction this event was emitted in */
   tx: z.string(),
 });
 
 export type ArbitrumEvent = z.infer<typeof arbitrumEventSchema>;
+
+const KNOWN_EVENT_NAMES = new Set<string>(Object.values(ARBITRUM_EVENT));
+
+/** The names among `events` that this client doesn't know, each once. */
+export const unknownEventNames = (events: Array<Pick<ArbitrumEvent, 'name'>>) => [
+  ...new Set(events.map(({ name }) => name).filter((name) => !KNOWN_EVENT_NAMES.has(name))),
+];
 
 //////////////////////////////////////////////////////////////
 //                                                          //

@@ -1,3 +1,4 @@
+import { reportUnknownEvents } from '@/lib/queries/reportUnknownEvents';
 import type { SessionStakingClient } from '@session/staking-api-js/client';
 import { contributionContractResponseSchema } from '@session/staking-api-js/schema';
 
@@ -9,6 +10,7 @@ import { contributionContractResponseSchema } from '@session/staking-api-js/sche
 export const getContributionContracts = async (client: SessionStakingClient) => {
   const res = await client.getContributionContracts();
   res.data = contributionContractResponseSchema.parse(res.data);
+  reportUnknownEvents(res.data.contracts.flatMap(({ events }) => events));
   return res;
 };
 getContributionContracts.fnName = 'getContributionContracts';

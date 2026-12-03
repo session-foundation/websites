@@ -61,6 +61,11 @@ export enum ARBITRUM_EVENT {
   UpdateReservedContributors = 'UpdateReservedContributors',
   /** The contract has been reset. Emitted by the ServiceNodeContribution contract */
   Reset = 'Reset',
+  /**
+   * The contract filled after its grandfathering deadline: every contributor was refunded and no node
+   * was registered. Followed by {@link Reset}. Emitted by the ServiceNodeContribution contract
+   */
+  RefundedNotGrandfathered = 'RefundedNotGrandfathered',
   //////////////////////////////////////////////////////////////
   //                ServiceNodeRewards Events                 //
   //////////////////////////////////////////////////////////////
@@ -68,6 +73,8 @@ export enum ARBITRUM_EVENT {
   NewSeededServiceNode = 'NewSeededServiceNode',
   /** A new service node has been created. Emitted by the ServiceNodeRewards contract */
   NewServiceNodeV2 = 'NewServiceNodeV2',
+  /** A new service node has been created, staked in SESH or FOLD. Emitted by the ServiceNodeRewards contract */
+  NewServiceNodeV3 = 'NewServiceNodeV3',
   /** A service node exit request has been made. Emitted by the ServiceNodeRewards contract */
   ServiceNodeExitRequest = 'ServiceNodeExitRequest',
   /** A service node has exited. Emitted by the ServiceNodeRewards contract */
