@@ -51,6 +51,7 @@ export function StartTab() {
     setStartData,
     mode,
     availableLanes,
+    awaitedNewToken,
     stakingToken,
     setLane,
     isLoadingStakingTokens,
@@ -164,7 +165,7 @@ export function StartTab() {
             })}
           </span>
         ) : noLane ? (
-          <NoStakingLane />
+          <NoStakingLane awaitedNewToken={awaitedNewToken} />
         ) : null}
         <div className="flex flex-col gap-4">
           {!soloDisabled ? (

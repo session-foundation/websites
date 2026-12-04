@@ -44,6 +44,7 @@ import { StakingTokenGate } from '@/components/StakingTokenGate';
 import { WizardContent } from '@/components/Wizard';
 import { useBannedRewardsAddresses } from '@/hooks/useBannedRewardsAddresses';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
+import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
 import useQueryParams, { type UseQueryParamsReturn } from '@/hooks/useQueryParams';
 import {
   PREFERENCE,
@@ -131,6 +132,8 @@ type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
   setAcceptedNotice: Dispatch<SetStateAction<boolean>>;
   /** The tokens this node may stake: the new token, and SESH while it is grandfathered */
   availableLanes: Array<StakingToken>;
+  /** The new token the node will stake once the network takes it, while it does not yet */
+  awaitedNewToken: StakingToken | undefined;
   /** The token the registration stakes */
   stakingToken: StakingToken | undefined;
   setLane: (lane: STAKING_LANE) => void;
@@ -195,10 +198,14 @@ function RegistrationProvider({
   const stakingTokens = useStakingTokens();
   const grandfathered = useGrandfathered(ed25519PubKey);
   const isGrandfathered = isGrandfatheredAt(grandfathered, Math.trunc(Date.now() / 1000));
+  const { networkTakesNewToken, status: networkStatus } = useNetworkTakesNewToken();
   const isLoadingStakingTokens =
-    stakingTokens.isLoading || (!!stakingTokens.newToken && grandfathered.status !== 'success');
+    stakingTokens.isLoading ||
+    (!!stakingTokens.newToken &&
+      (grandfathered.status !== 'success' || networkStatus !== 'success'));
   const isStakingTokensError =
-    stakingTokens.isError || (!!stakingTokens.newToken && grandfathered.status === 'error');
+    stakingTokens.isError ||
+    (!!stakingTokens.newToken && (grandfathered.status === 'error' || networkStatus === 'error'));
   // No lane until every read has answered: SESH alone would otherwise be offered while the new
   // token or the node's grandfathering is still unknown.
   const availableLanes = useMemo(
@@ -210,9 +217,12 @@ function RegistrationProvider({
             newToken: stakingTokens.newToken,
             isGrandfathered,
             isVesting: isVestingMode,
+            networkTakesNewToken: !!networkTakesNewToken,
           }),
-    [stakingTokens, isGrandfathered, isVestingMode, isLoadingStakingTokens]
+    [stakingTokens, isGrandfathered, isVestingMode, isLoadingStakingTokens, networkTakesNewToken]
   );
+  const awaitedNewToken =
+    !isVestingMode && networkTakesNewToken === false ? stakingTokens.newToken : undefined;
   const [lane, setLane] = useState<STAKING_LANE | null>(null);
   const stakingToken = availableLanes.find((token) => token.lane === lane) ?? availableLanes[0];
   const grandfatheredEntry =
@@ -513,6 +523,7 @@ function RegistrationProvider({
         acceptedNotice,
         setAcceptedNotice,
         availableLanes,
+        awaitedNewToken,
         stakingToken,
         setLane,
         isLoadingStakingTokens,
@@ -691,10 +702,12 @@ export function RegistrationWizard() {
     acceptedNotice,
     stakingToken,
     availableLanes,
+    awaitedNewToken,
     isLoadingStakingTokens,
     isStakingTokensError,
   } = useRegistrationWizard();
-  // Only a vesting contract can be left with no token: it holds SESH, which this node may not stake.
+  // No token for a vesting contract, which holds SESH, when this node may not stake it; nor for any node
+  // that is not grandfathered while the network does not take the new token yet.
   const noLane =
     !TOKENLESS_TABS.includes(tab) &&
     !isLoadingStakingTokens &&
@@ -770,7 +783,7 @@ export function RegistrationWizard() {
       {TOKENLESS_TABS.includes(tab) ? (
         getTab(tab)
       ) : noLane ? (
-        <NoStakingLane />
+        <NoStakingLane awaitedNewToken={awaitedNewToken} />
       ) : (
         <StakingTokenGate token={stakingToken} isError={isStakingTokensError}>
           {getTab(tab)}

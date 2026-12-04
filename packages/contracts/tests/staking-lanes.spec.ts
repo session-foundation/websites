@@ -24,23 +24,26 @@ const fold: StakingToken = {
 const beneficiary = '0x0000000000000000000000000000000000000003';
 
 describe('stakingLanesFor', () => {
+  const lanes = (node: { newToken?: typeof fold; isGrandfathered: boolean; isVesting?: boolean; networkTakesNewToken?: boolean }) =>
+    stakingLanesFor({ sesh, isVesting: false, networkTakesNewToken: true, ...node });
+
   test('before the upgrade, every node stakes SESH', () => {
-    expect(stakingLanesFor({ sesh, isGrandfathered: false, isVesting: false })).toEqual([sesh]);
+    expect(lanes({ isGrandfathered: false, networkTakesNewToken: false })).toEqual([sesh]);
   });
 
   test('after it, a grandfathered node chooses, and any other stakes the new token', () => {
-    expect(stakingLanesFor({ sesh, newToken: fold, isGrandfathered: true, isVesting: false })).toEqual([
-      sesh,
-      fold,
-    ]);
-    expect(stakingLanesFor({ sesh, newToken: fold, isGrandfathered: false, isVesting: false })).toEqual([
-      fold,
-    ]);
+    expect(lanes({ newToken: fold, isGrandfathered: true })).toEqual([sesh, fold]);
+    expect(lanes({ newToken: fold, isGrandfathered: false })).toEqual([fold]);
   });
 
   test('a vesting contract stakes SESH, so only for a grandfathered node', () => {
-    expect(stakingLanesFor({ sesh, newToken: fold, isGrandfathered: true, isVesting: true })).toEqual([sesh]);
-    expect(stakingLanesFor({ sesh, newToken: fold, isGrandfathered: false, isVesting: true })).toEqual([]);
+    expect(lanes({ newToken: fold, isGrandfathered: true, isVesting: true })).toEqual([sesh]);
+    expect(lanes({ newToken: fold, isGrandfathered: false, isVesting: true })).toEqual([]);
+  });
+
+  test('until the network takes the new token, only a grandfathered node can stake, in SESH', () => {
+    expect(lanes({ newToken: fold, isGrandfathered: true, networkTakesNewToken: false })).toEqual([sesh]);
+    expect(lanes({ newToken: fold, isGrandfathered: false, networkTakesNewToken: false })).toEqual([]);
   });
 });
 

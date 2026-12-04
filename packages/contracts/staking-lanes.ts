@@ -28,23 +28,27 @@ export function isGrandfatheredAt(
 }
 
 /**
- * The tokens a node may stake: the new token once the rewards contract has one, and SESH before that
- * or while the node is grandfathered. A vesting contract holds SESH only.
+ * The tokens a node may stake: the new token once the rewards contract has one and the network takes
+ * it, and SESH before the contract has one or while the node is grandfathered. A vesting contract holds
+ * SESH only.
  */
 export function stakingLanesFor({
   sesh,
   newToken,
   isGrandfathered,
   isVesting,
+  networkTakesNewToken,
 }: {
   sesh?: StakingToken;
   newToken?: StakingToken;
   isGrandfathered: boolean;
   isVesting: boolean;
+  /** The network ignores a stake in the new token made before its hard fork, for good. */
+  networkTakesNewToken: boolean;
 }): Array<StakingToken> {
   if (!newToken) return sesh ? [sesh] : [];
-  if (isVesting) return sesh && isGrandfathered ? [sesh] : [];
-  return sesh && isGrandfathered ? [sesh, newToken] : [newToken];
+  const seshLane = sesh && isGrandfathered ? [sesh] : [];
+  return isVesting || !networkTakesNewToken ? seshLane : [...seshLane, newToken];
 }
 
 /** An amount of a token, with its symbol: `25,000 SESH`, `16,000 FOLD`, `0.77 USDC`. */
