@@ -14,13 +14,17 @@ import {
 } from '@/components/InfoNodeCard';
 import { STAKE_CONTRACT_STATE, parseStakeContractState } from '@/components/StakedNode/state';
 import { NodeOperatorIndicator } from '@/components/StakedNodeCard';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import { getTotalStaked } from '@/lib/maths';
 import { useUser } from '@/providers/user-provider';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { ButtonDataTestId, NodeCardDataTestId } from '@/testing/data-test-ids';
+import {
+  type StakingToken,
+  formatTokenBigInt,
+  useContractStakingToken,
+} from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
+import { LoadingText } from '@session/ui/components/loading-text';
 import { ContactIcon } from '@session/ui/icons/ContactIcon';
 import { SessionTokenIcon } from '@session/ui/icons/SessionTokenIcon';
 import { cn } from '@session/ui/lib/utils';
@@ -34,16 +38,17 @@ export const StakedToIndicator = forwardRef<
   HTMLDivElement,
   HTMLAttributes<HTMLDivElement> & {
     tokenAmount: bigint;
+    token: StakingToken;
     hideTextOnMobile?: boolean;
   }
->(({ className, hideTextOnMobile, tokenAmount, ...props }, ref) => {
+>(({ className, hideTextOnMobile, tokenAmount, token, ...props }, ref) => {
   const dictionary = useTranslations('nodeCard.open');
 
   return (
     <>
       <Tooltip
         tooltipContent={dictionary('stakedToTooltip', {
-          tokenAmount: formatSENTBigInt(tokenAmount),
+          tokenAmount: formatTokenBigInt(tokenAmount, token),
         })}
       >
         <div
@@ -89,8 +94,14 @@ const OpenNodeCard = forwardRef<
     };
   }, [contract, activeAddress]);
 
-  const { minStake, maxStake } = getContributionRangeForWallet(contract, activeAddress);
+  const { token } = useContractStakingToken(contract.address);
   const totalStaked = getTotalStaked(contract.contributors);
+  const known = token
+    ? { token, ...getContributionRangeForWallet(contract, activeAddress, token.requirement) }
+    : undefined;
+  // Until the contract's token is known its amounts can't be scaled, so they show as loading.
+  const amount = (value: (k: NonNullable<typeof known>) => bigint, decimals?: number) =>
+    known ? formatTokenBigInt(value(known), known.token, decimals) : <LoadingText />;
 
   const connectedWalletNonContributedReservedStakeAmount =
     (!contributor && reservedContributor?.reserved) || 0;
@@ -103,6 +114,7 @@ const OpenNodeCard = forwardRef<
     <InfoNodeCard
       ref={ref}
       className={className}
+      data-testid={NodeCardDataTestId.Open_Node_Card}
       pubKey={contract.service_node_pubkey}
       statusIndicatorColour={
         state === STAKE_CONTRACT_STATE.AWAITING_OPERATOR_CONTRIBUTION || showAlreadyRunningWarning
@@ -136,10 +148,13 @@ const OpenNodeCard = forwardRef<
               iconClassName="h-10 w-10"
               tooltipContent={dictionary('youOperatorNotStaked')}
             />
-          ) : connectedWalletNonContributedReservedStakeAmount ? (
+          ) : connectedWalletNonContributedReservedStakeAmount && token ? (
             <Tooltip
               tooltipContent={dictionary('youReservedNotContributed', {
-                tokenAmount: formatSENTBigInt(connectedWalletNonContributedReservedStakeAmount),
+                tokenAmount: formatTokenBigInt(
+                  connectedWalletNonContributedReservedStakeAmount,
+                  token
+                ),
               })}
             >
               <ContactIcon className="h-10 w-10 stroke-session-green" />
@@ -156,8 +171,15 @@ const OpenNodeCard = forwardRef<
       ) : null}
       {contributor ? (
         <NodeItem className="-ms-0.5 mb-0.5 flex flex-row items-center align-middle">
-          <StakedToIndicator className="me-1.5" hideTextOnMobile tokenAmount={contributor.amount} />
-          <NodeItemValue>{formatSENTBigInt(contributor.amount, 1)}</NodeItemValue>
+          {token ? (
+            <StakedToIndicator
+              className="me-1.5"
+              hideTextOnMobile
+              tokenAmount={contributor.amount}
+              token={token}
+            />
+          ) : null}
+          <NodeItemValue>{amount(() => contributor.amount, 1)}</NodeItemValue>
         </NodeItem>
       ) : null}
       {!contributor ? (
@@ -169,10 +191,7 @@ const OpenNodeCard = forwardRef<
             {titleFormat('format', { title: dictionary('minContribution') })}
           </NodeItemLabel>
           <NodeItemValue>
-            {formatSENTBigInt(
-              reservedContributor?.reserved ? reservedContributor.reserved : minStake,
-              2
-            )}
+            {amount((k) => reservedContributor?.reserved || k.minStake, 2)}
           </NodeItemValue>
         </NodeItem>
       ) : null}
@@ -182,14 +201,12 @@ const OpenNodeCard = forwardRef<
           <NodeItemLabel>
             {titleFormat('format', { title: dictionary('remainingStake') })}
           </NodeItemLabel>
-          <NodeItemValue>
-            {formatSENTBigInt(SESSION_NODE_FULL_STAKE_AMOUNT - totalStaked, 2)}
-          </NodeItemValue>
+          <NodeItemValue>{amount((k) => k.token.requirement - totalStaked, 2)}</NodeItemValue>
         </NodeItem>
       ) : (
         <NodeItem className="hidden md:block">
           <NodeItemLabel>{titleFormat('format', { title: dictionary('max') })}</NodeItemLabel>
-          <NodeItemValue>{formatSENTBigInt(maxStake, 2)}</NodeItemValue>
+          <NodeItemValue>{amount((k) => k.maxStake, 2)}</NodeItemValue>
         </NodeItem>
       )}
       <NodeItemSeparator />

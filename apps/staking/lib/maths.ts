@@ -7,12 +7,17 @@ import {
 import type { EthereumAddress } from '@session/util-crypto/keys';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 
-const SESSION_NODE_FULL_STAKE_AMOUNT = 25_000_000000000n;
-
 /** amount in seconds for time-based notifications (2 minutes) */
 const SESSION_NODE_SOON_TIME = 120_000;
 
-export const parseContributorDetails = (contributors: Array<ReservedContributorStruct> = []) => {
+/**
+ * A contract's total stake so far, and the range the next contribution may take.
+ * @param fullStake - The contract's staking requirement, in its token.
+ */
+export const parseContributorDetails = (
+  contributors: Array<ReservedContributorStruct>,
+  fullStake: bigint
+) => {
   let totalStaked = 0n;
 
   for (const contributor of contributors) {
@@ -20,13 +25,13 @@ export const parseContributorDetails = (contributors: Array<ReservedContributorS
     totalStaked += amount;
   }
 
-  if (totalStaked > SESSION_NODE_FULL_STAKE_AMOUNT) {
+  if (totalStaked > fullStake) {
     throw new Error(
       `Total staked amount must be less than or equal to the full stake amount: ${totalStaked}`
     );
   }
 
-  const remainingStake = SESSION_NODE_FULL_STAKE_AMOUNT - totalStaked;
+  const remainingStake = fullStake - totalStaked;
 
   const min = calcMinimumContribution(
     remainingStake,
@@ -82,7 +87,8 @@ function calcMinimumContribution(
 }
 
 export const getContributionRangeFromContributors = (
-  contributors: Array<StakeContributor | ContributionContractContributor> = []
+  contributors: Array<StakeContributor | ContributionContractContributor>,
+  fullStake: bigint
 ) =>
   parseContributorDetails(
     contributors.map((contributor) => {
@@ -92,17 +98,20 @@ export const getContributionRangeFromContributors = (
           (isContributionContractContributor(contributor) ? contributor.reserved : 0n),
         addr: contributor.address,
       };
-    })
+    }),
+    fullStake
   );
 
 export const getContributionRangeFromContributorsIgnoreAddress = (
-  contributors: Array<StakeContributor | ContributionContractContributor> = [],
-  address?: EthereumAddress
+  contributors: Array<StakeContributor | ContributionContractContributor>,
+  address: EthereumAddress | undefined,
+  fullStake: bigint
 ) =>
   getContributionRangeFromContributors(
     contributors.filter(
       ({ address: contributorAddress }) => !areEthereumAddressesEqual(contributorAddress, address)
-    )
+    ),
+    fullStake
   );
 
 export const getTotalStaked = (

@@ -1,7 +1,13 @@
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import type { QueryObserverResult, RefetchOptions } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { Abi, ContractFunctionArgs, ContractFunctionName, ReadContractErrorType } from 'viem';
+import type {
+  Abi,
+  Address,
+  ContractFunctionArgs,
+  ContractFunctionName,
+  ReadContractErrorType,
+} from 'viem';
 import { useReadContract } from 'wagmi';
 import type { ReadContractData } from 'wagmi/query';
 import { type ContractAbis, Contracts } from '../abis';
@@ -43,11 +49,14 @@ export function useContractReadQuery<
   chainIdOverride,
   args,
   gcTime,
+  addressOverride,
 }: {
   contract: T;
   args?: Args;
   functionName: FName;
   chainIdOverride?: ChainId;
+  /** Reads another deployment of the contract's ABI, such as a token other than SESH */
+  addressOverride?: Address | null;
 } & ContractReadQueryFetchOptions): UseContractRead<Data> {
   const { config, chainId: walletChainId } = useWallet();
   const chainId = chainIdOverride ?? walletChainId;
@@ -55,8 +64,8 @@ export function useContractReadQuery<
   const abi = useMemo(() => Contracts[contract] as Abi, [contract]);
 
   const address = useMemo(
-    () => (isValidChainId(chainId) ? addresses[contract][chainId] : undefined),
-    [contract, chainId]
+    () => addressOverride ?? (isValidChainId(chainId) ? addresses[contract][chainId] : undefined),
+    [addressOverride, contract, chainId]
   );
 
   const { data, status, refetch, error } = useReadContract({

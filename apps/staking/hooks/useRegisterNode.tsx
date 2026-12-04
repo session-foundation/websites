@@ -1,6 +1,5 @@
 'use client';
-
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
@@ -14,6 +13,7 @@ import { useProxyApproval } from '@session/contracts/hooks/Token';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import type { Address } from 'viem';
 
 export type NodeRegistrationBasicParams = {
   blsPubKey: string;
@@ -22,7 +22,10 @@ export type NodeRegistrationBasicParams = {
   userSignature: string;
 };
 
-export type UseRegisterNodeParams = Omit<UseAddBlsPubKeyParams, 'fee'>;
+export type UseRegisterNodeParams = Omit<UseAddBlsPubKeyParams, 'fee'> & {
+  /** The token to approve and stake */
+  tokenAddress: Address;
+};
 
 /**
  * Hook to register a node.
@@ -38,12 +41,15 @@ export default function useRegisterNode({
   nodePubKey,
   userSignature,
   contributors,
+  lane,
+  tokenAddress,
 }: UseRegisterNodeParams) {
   const [enabled, setEnabled] = useState<boolean>(false);
   const { chainId } = useWallet();
 
   const dict = useTranslations('actionModules.registration.submitSolo');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const {
     approve,
@@ -56,8 +62,9 @@ export default function useRegisterNode({
     transactionError: approveTransactionError,
   } = useProxyApproval({
     contractAddress: isValidChainId(chainId) ? addresses.ServiceNodeRewards[chainId] : null,
-    tokenAmount: contributors[0].stakedAmount ?? SESSION_NODE_FULL_STAKE_AMOUNT,
+    tokenAmount: contributors[0].stakedAmount,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress,
   });
 
   const {
@@ -72,6 +79,7 @@ export default function useRegisterNode({
     nodePubKey,
     userSignature,
     contributors,
+    lane,
   });
 
   const registerAndStake = () => {
@@ -90,26 +98,35 @@ export default function useRegisterNode({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'approve',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: approveSimulateError,
         writeError: approveWriteError,
         transactionError: approveTransactionError,
       }),
-    [approveSimulateError, approveWriteError, approveTransactionError, dict, dictGeneral]
+    [
+      approveSimulateError,
+      approveWriteError,
+      approveTransactionError,
+      dict,
+      dictGeneral,
+      tokenSymbol,
+    ]
   );
 
   const addBLSErrorMessage = useMemo(
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'arbitrum',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: addBLSSimulateError,
         writeError: addBLSWriteError,
         transactionError: addBLSTransactionError,
       }),
-    [addBLSSimulateError, addBLSWriteError, addBLSTransactionError, dict, dictGeneral]
+    [addBLSSimulateError, addBLSWriteError, addBLSTransactionError, dict, dictGeneral, tokenSymbol]
   );
 
   const allowanceReadStatus = useMemo(

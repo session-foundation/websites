@@ -2,6 +2,9 @@ import { ServiceNodeContributionAbi } from '@session/contracts/abis';
 import { http, createPublicClient } from 'viem';
 import { arbitrumSepolia } from 'viem/chains';
 import { parseContributorDetails } from '../lib/maths';
+
+/** 25,000 SESH: these cases are SESH contracts */
+const FULL_STAKE = 25_000_000000000n;
 import { jsonBigIntReplacer } from '@session/util-js/bigint';
 import type { EthereumAddress } from '@session/util-crypto/keys';
 
@@ -73,7 +76,7 @@ async function getMinContributionFromContract(contributors: Array<Contributor>) 
 }
 
 async function contributionTest(contributors: Array<Contributor>) {
-  const { minStake } = parseContributorDetails(contributors);
+  const { minStake } = parseContributorDetails(contributors, FULL_STAKE);
 
   let error: Error | null = null;
   let minFromContract = 0n;
@@ -102,7 +105,7 @@ describe('parseContributorDetails', () => {
   });
   describe('2nd contributor min', () => {
     for (const operator of operators) {
-      const { minStake } = parseContributorDetails([operator]);
+      const { minStake } = parseContributorDetails([operator], FULL_STAKE);
       test.concurrent(`${operator.amount} contribution, and ${minStake}`, async () =>
         contributionTest([operator, createContributor(minStake)])
       );
@@ -110,7 +113,7 @@ describe('parseContributorDetails', () => {
   });
   describe('2nd contributor min * 2', () => {
     for (const operator of operators) {
-      const { minStake } = parseContributorDetails([operator]);
+      const { minStake } = parseContributorDetails([operator], FULL_STAKE);
       const stake = minStake * 2n;
       test.concurrent(`${operator.amount} contribution, and ${stake}`, async () =>
         contributionTest([operator, createContributor(stake)])
@@ -119,14 +122,14 @@ describe('parseContributorDetails', () => {
   });
   describe('All contributors contribute minStake', () => {
     const contributors = [createContributor(5000_000000000n)];
-    const { minStake: firstMinStake } = parseContributorDetails(contributors);
+    const { minStake: firstMinStake } = parseContributorDetails(contributors, FULL_STAKE);
     let lastMinStake = firstMinStake;
     for (let i = 0; i < MAX_CONTRIBUTORS - 1; i++) {
       contributors.push(createContributor(lastMinStake));
       test.concurrent(`All contributors contribute ${lastMinStake}`, async () =>
         contributionTest(contributors)
       );
-      const { minStake } = parseContributorDetails(contributors);
+      const { minStake } = parseContributorDetails(contributors, FULL_STAKE);
       lastMinStake = minStake;
     }
     test('Contributors are at max number of contributors', () => {
@@ -141,7 +144,7 @@ describe('parseContributorDetails', () => {
 
     expect(fullContributorList.length).toEqual(MAX_CONTRIBUTORS);
 
-    const { minStake, maxStake, totalStaked } = parseContributorDetails(fullContributorList);
+    const { minStake, maxStake, totalStaked } = parseContributorDetails(fullContributorList, FULL_STAKE);
 
     test('Min stake is 0 when contract is full', () => {
       expect(minStake).toEqual(0n);
@@ -189,7 +192,7 @@ function createRandomContributorArray() {
   const contributors = [createContributor(operatorAmount)];
 
   for (let i = 0; i < numContributors; i++) {
-    const { minStake, maxStake } = parseContributorDetails(contributors);
+    const { minStake, maxStake } = parseContributorDetails(contributors, FULL_STAKE);
     const amount = getRandomContributorAmount(minStake, maxStake);
     contributors.push(createContributor(amount));
   }
@@ -207,7 +210,7 @@ describe(`parseContributorDetails fuzzing (fuzzAmount: ${fuzzAmount}`, () => {
     let minStake: bigint;
     let totalStaked: bigint;
     try {
-      const res = parseContributorDetails(contributors);
+      const res = parseContributorDetails(contributors, FULL_STAKE);
       minStake = res.minStake;
       totalStaked = res.totalStaked;
     } catch (e) {

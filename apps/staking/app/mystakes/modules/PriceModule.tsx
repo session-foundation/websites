@@ -5,14 +5,17 @@ import { useTranslations } from 'next-intl';
 
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from '@session/ui/lib/recharts';
 
+import { SegmentedToggle } from '@/components/SegmentedToggle';
 import { BACKEND, PREFERENCE } from '@/lib/constants';
-import { NEXT_PUBLIC_PRICE_TOKEN } from '@/lib/env';
+import { NEXT_PUBLIC_PRICE_TOKEN, NEXT_PUBLIC_PRICE_TOKEN_NEW } from '@/lib/env';
 import { formatDate, formatUSD } from '@/lib/locale-client';
+import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { useStakingTokens } from '@session/contracts/hooks/StakingTokens';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@session/ui/components/ui/chart';
 import { toast } from '@session/ui/lib/toast';
 import { CardContent } from '@session/ui/ui/card';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { usePreferences } from 'usepref';
 import { z } from 'zod';
 
@@ -25,13 +28,13 @@ const pricesSchema = z.object({
   ),
 });
 
-const useHistoricalPriceQuery = () => {
+const useHistoricalPriceQuery = (priceToken: string) => {
   const { getItem } = usePreferences();
   const autoRefresh = !getItem(PREFERENCE.DISABLE_BACKEND_AUTO_REFRESH);
   return useQuery({
-    queryKey: ['prices'],
+    queryKey: ['prices', priceToken],
     queryFn: async () => {
-      const res = await fetch(`/api/network/prices/${NEXT_PUBLIC_PRICE_TOKEN}/7d`);
+      const res = await fetch(`/api/network/prices/${priceToken}/7d`);
 
       if (!res.ok) {
         toast.error('Failed to fetch price data.');
@@ -59,9 +62,17 @@ const formatPriceDateShort = (unixSeconds: number) =>
 export default function PriceModule() {
   const dictionary = useTranslations('modules.price');
   const titleFormat = useTranslations('modules.title');
-  const title = dictionary('title');
+  const { sesh, newToken } = useStakingTokens();
+  const [showNewToken, setShowNewToken] = useState(false);
+  const canShowNewToken = !!NEXT_PUBLIC_PRICE_TOKEN_NEW && !!newToken;
+  const isNewToken = canShowNewToken && showNewToken;
+  const title = dictionary('title', isNewToken ? { tokenSymbol: newToken.symbol } : undefined);
 
-  const { data } = useHistoricalPriceQuery();
+  const { data } = useHistoricalPriceQuery(
+    isNewToken && NEXT_PUBLIC_PRICE_TOKEN_NEW
+      ? NEXT_PUBLIC_PRICE_TOKEN_NEW
+      : NEXT_PUBLIC_PRICE_TOKEN
+  );
 
   const price = data?.length ? data[data.length - 1] : undefined;
   const usdFormatted = formatUSD(price?.price ?? 0);
@@ -94,6 +105,18 @@ export default function PriceModule() {
         <ModuleTitle className="p-4">
           {titleFormat('format', { title })} {usdFormatted}
         </ModuleTitle>
+        {canShowNewToken && sesh ? (
+          <SegmentedToggle
+            className="mx-4 w-max"
+            label={dictionary('tokenLabel')}
+            value={isNewToken}
+            onChange={setShowNewToken}
+            options={[
+              { value: false, label: sesh.symbol, testId: ButtonDataTestId.Price_Token_Sesh },
+              { value: true, label: newToken.symbol, testId: ButtonDataTestId.Price_Token_New },
+            ]}
+          />
+        ) : null}
         <ModuleTooltip>{dictionary.rich('description', { date_time: date })}</ModuleTooltip>
         <ChartContainer
           className="hidden md:block"

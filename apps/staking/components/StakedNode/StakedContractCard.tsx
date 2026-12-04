@@ -1,4 +1,8 @@
 import { NodeContributorList, ToggleCardExpansionButton } from '@/components/NodeCard';
+import {
+  ClosedByUpgradeAction,
+  useIsClosedByUpgrade,
+} from '@/components/StakedNode/ClosedByUpgrade';
 import { ContractSummary } from '@/components/StakedNode/ContractSummary';
 import { StakeCardSnKey } from '@/components/StakedNode/Info/StakeCardSnKey';
 import { StakeCardText } from '@/components/StakedNode/Info/StakeCardText';
@@ -11,7 +15,6 @@ import {
 } from '@/components/StakedNode/StakeCard';
 import { STAKE_CONTRACT_STATE, parseStakeContractState } from '@/components/StakedNode/state';
 import { getTotalStakedAmountForAddressFormatted } from '@/components/getTotalStakedAmountForAddressFormatted';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import type { VolatileStorageNodeConfirming } from '@/lib/volatile-storage';
 import { useUser } from '@/providers/user-provider';
@@ -20,6 +23,7 @@ import {
   NodeCardDataTestId,
   StakedNodeDataTestId,
 } from '@/testing/data-test-ids';
+import { useContractStakingToken, useStakingToken } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type {
   ContributionContract,
@@ -32,6 +36,7 @@ import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import type { VariantProps } from 'class-variance-authority';
 import { useTranslations } from 'next-intl';
 import { type HTMLAttributes, forwardRef, useMemo } from 'react';
+import type { Address } from 'viem';
 
 function getContractStatusColor(
   state: STAKE_CONTRACT_STATE
@@ -54,6 +59,8 @@ const StakedContractCard = forwardRef<
     toggleId: string;
     contract: ContributionContract | ContributionContractNotReady;
     targetWalletAddress?: EthereumAddress;
+    /** For a contract the backend doesn't have yet (a confirming registration): its saved token */
+    tokenAddress?: Address;
     hideButton?: boolean;
     isDetailedView?: boolean;
     showAlreadyRunningWarning?: boolean;
@@ -65,12 +72,14 @@ const StakedContractCard = forwardRef<
       hideButton,
       isDetailedView = false,
       targetWalletAddress,
+      tokenAddress,
       showAlreadyRunningWarning,
       ...props
     },
     ref
   ) => {
     const generalDictionary = useTranslations('general');
+    const closedDictionary = useTranslations('nodeCard.closedByUpgrade');
     const generalNodeDictionary = useTranslations('sessionNodes.general');
     const stakingNodeDictionary = useTranslations('sessionNodes.staking');
     const notFoundString = generalDictionary('notFound');
@@ -84,6 +93,11 @@ const StakedContractCard = forwardRef<
     const address = targetWalletAddress ?? connectedAddress;
 
     const { fee, operator_address: operatorAddress, contributors } = contract;
+    const { token: contractToken } = useContractStakingToken(
+      tokenAddress ? null : contract.address
+    );
+    const { token: savedToken } = useStakingToken(tokenAddress);
+    const token = tokenAddress ? savedToken : contractToken;
 
     const { formattedStakedBalance, beneficiaryAddress, isOperator } = useMemo(() => {
       const contributor = address
@@ -99,11 +113,15 @@ const StakedContractCard = forwardRef<
           : null;
 
       return {
-        formattedStakedBalance: getTotalStakedAmountForAddressFormatted(contributors, address),
+        formattedStakedBalance: getTotalStakedAmountForAddressFormatted(
+          contributors,
+          address,
+          token
+        ),
         beneficiaryAddress,
         isOperator: areEthereumAddressesEqual(operatorAddress, address),
       };
-    }, [contributors, operatorAddress, address]);
+    }, [contributors, operatorAddress, address, token]);
 
     const state = parseStakeContractState(contract);
 
@@ -125,6 +143,7 @@ const StakedContractCard = forwardRef<
         userAddress={address}
         data-testid={StakedNodeDataTestId.Contributor_List}
         showEmptySlots
+        token={token}
       />
     );
 
@@ -187,14 +206,18 @@ const StakedContractCard = forwardRef<
       />
     );
 
-    const buttonComp = !hideButton ? (
+    const closedByUpgrade = useIsClosedByUpgrade(contract);
+
+    const buttonComp = hideButton ? null : closedByUpgrade ? (
+      <ClosedByUpgradeAction key="actionButton" contract={contract} isOperator={isOperator} />
+    ) : (
       <StakedContractCardButton
         key="actionButton"
         contract={contract}
         state={state}
         forceExpanded={showAlreadyRunningWarning}
       />
-    ) : null;
+    );
 
     const expandButtonComp = (
       <ToggleCardExpansionButton key="expansionButton" htmlFor={props.toggleId} />
@@ -218,8 +241,9 @@ const StakedContractCard = forwardRef<
         ref={ref}
         {...props}
         data-testid={NodeCardDataTestId.Staked_Node}
-        title={parseStakeContractState(contract)}
-        statusIndicatorColor={getContractStatusColor(state)}
+        title={closedByUpgrade ? closedDictionary('title') : parseStakeContractState(contract)}
+        statusIndicatorColor={closedByUpgrade ? 'grey' : getContractStatusColor(state)}
+        token={token?.address}
         operatorAddress={contract.operator_address}
       >
         {children}
@@ -271,9 +295,9 @@ export const getStakedContractCardContractFromConfirmation = (
     contributors: [
       {
         address: node.operatorAddress,
-        amount: SESSION_NODE_FULL_STAKE_AMOUNT,
+        amount: BigInt(node.stakeAmount),
         beneficiary_address: node.rewardsAddress,
-        reserved: SESSION_NODE_FULL_STAKE_AMOUNT,
+        reserved: BigInt(node.stakeAmount),
       },
     ],
     events: [],

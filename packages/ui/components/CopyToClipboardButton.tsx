@@ -66,7 +66,7 @@ const CopyToClipboardButton = forwardRef<HTMLButtonElement, CopyToClipboardButto
         {isLoading ? (
           <Spinner className="h-5 w-5" />
         ) : isCopied ? (
-          <CheckIcon className='h-5 w-5 stroke-session-green' />
+          <CheckIcon className="!fill-none h-5 w-5 stroke-session-green" />
         ) : (
           <ClipboardIcon className='h-5 w-5 fill-session-white' />
         )}

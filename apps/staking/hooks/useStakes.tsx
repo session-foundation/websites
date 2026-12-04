@@ -1,8 +1,7 @@
 import { STAKE_STATE, parseStakeState } from '@/components/StakedNode/state';
 import { parseStakes } from '@/hooks/parseStakes';
 import type { useContractNodes } from '@/hooks/useContractNodes';
-import { BACKEND, BLOCK_TIME_MS, PREFERENCE, SESSION_NODE } from '@/lib/constants';
-import { NEXT_PUBLIC_TESTNET } from '@/lib/env';
+import { BACKEND, BLOCK_TIME_MS, PREFERENCE, SESSION_NODE, STAKING_CHAIN } from '@/lib/constants';
 import logger from '@/lib/logger';
 import { getStakedNodes } from '@/lib/queries/getStakedNodes';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
@@ -14,7 +13,6 @@ import { safeTrySyncWithFallback } from '@session/util-js/try';
 import { useBlockNumber } from '@session/wallet/hooks/useBlockNumber';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
 
 /**
  * Hook to get the stakes and related data for the connected wallet.
@@ -31,7 +29,7 @@ export function useAddressStakes(
   const autoRefresh = !getItem<boolean>(PREFERENCE.DISABLE_BACKEND_AUTO_REFRESH);
 
   const { data: arbBlock } = useBlockNumber({
-    chainId: NEXT_PUBLIC_TESTNET ? arbitrumSepolia.id : arbitrum.id,
+    chainId: STAKING_CHAIN.id,
     query: {
       gcTime: BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000,
     },

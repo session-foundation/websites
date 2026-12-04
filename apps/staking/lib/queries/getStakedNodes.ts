@@ -1,3 +1,4 @@
+import { reportUnknownEvents } from '@/lib/queries/reportUnknownEvents';
 import type { SessionStakingClient } from '@session/staking-api-js/client';
 import { stakesResponseSchema } from '@session/staking-api-js/schema';
 
@@ -13,6 +14,7 @@ export const getStakedNodes = async (
 ) => {
   const res = await client.getStakesForWalletAddress({ address });
   res.data = stakesResponseSchema.parse(res.data);
+  reportUnknownEvents([...res.data.stakes, ...res.data.contracts].flatMap(({ events }) => events));
   return res;
 };
 

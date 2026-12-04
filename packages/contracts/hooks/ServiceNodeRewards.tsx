@@ -2,17 +2,21 @@
 
 import type { BLSPublicKey, Ed25519PublicKey, EthereumAddress } from '@session/util-crypto/keys';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { Address } from 'viem';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
+import { readContracts } from 'wagmi/actions';
 import type { ReadContractData } from 'wagmi/query';
 import type { ServiceNodeRewardsAbi } from '../abis';
+import { addresses } from '../constants';
 import {
   encodeBlsPubKey,
   encodeBlsSignature,
   encodeED25519PubKey,
   encodeED25519Signature,
+  encodeRewardsBalances,
 } from '../util';
+import { STAKING_LANE, useStakingTokens } from './StakingTokens';
 import {
   type ContractReadQueryProps,
   mergeContractReadStatuses,
@@ -20,6 +24,7 @@ import {
 } from './useContractReadQuery';
 import { type ContractWriteQueryProps, useContractWriteQuery } from './useContractWriteQuery';
 import { useEstimateContractFee } from './useEstimateContractFee';
+import { useStakingChainId } from './useStakingChainId';
 
 export type ClaimRewardsQuery = ContractWriteQueryProps & {
   /** Claim rewards */
@@ -99,18 +104,117 @@ export function useUpdateRewardsBalanceQuery(
   };
 }
 
+export type UpdateRewardsBalancesArgs = {
+  address: Address;
+  /** Each token's lifetime amount, in the order the network signed them */
+  balances: Array<{ token: Address; amount: bigint }>;
+  blsSignature: string;
+  excludedSigners: Array<bigint>;
+};
+
+export type UpdateRewardsBalancesQuery = ContractWriteQueryProps & {
+  updateRewardsBalances: (args?: UpdateRewardsBalancesArgs) => void;
+};
+
+const encodeUpdateRewardsBalancesArgs = (args: UpdateRewardsBalancesArgs) =>
+  [
+    args.address,
+    encodeRewardsBalances(args.balances),
+    encodeBlsSignature(args.blsSignature),
+    args.excludedSigners,
+  ] as const;
+
+/** Submits the network-signed balances of every reward token (from the hard fork). */
+export function useUpdateRewardsBalancesQuery(
+  // NOTE: default args are required to get the gas estimate
+  defaultArgs?: UpdateRewardsBalancesArgs
+): UpdateRewardsBalancesQuery {
+  const defaultEncodedArgs = useMemo(
+    () => (defaultArgs ? encodeUpdateRewardsBalancesArgs(defaultArgs) : null),
+    [defaultArgs]
+  );
+
+  const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'updateRewardsBalances',
+    ...(defaultEncodedArgs ? { args: defaultEncodedArgs } : {}),
+  });
+
+  const updateRewardsBalances = (args?: UpdateRewardsBalancesArgs) => {
+    const _args = args ?? defaultArgs;
+    if (!_args) {
+      throw new Error('updateRewardsBalances called without args');
+    }
+    return simulateAndWriteContract(encodeUpdateRewardsBalancesArgs(_args));
+  };
+
+  return {
+    updateRewardsBalances,
+    ...rest,
+  };
+}
+
+/** What the rewards contract credits `address` in `token` (`rewards`), and how much of it was paid out. */
+export function useRecipientBalances({ address, token }: { address?: Address; token?: Address }) {
+  const { data, ...rest } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'recipientBalances',
+    args: address && token ? [address, token] : undefined,
+    enabled: !!address && !!token,
+  });
+
+  const [rewards, claimed] = data ?? [undefined, undefined];
+  return { rewards, claimed, ...rest };
+}
+
+/**
+ * The `token` the rewards contract can pay out: what it holds less what backs stakes. A claim first
+ * releases the pool's due payout, so it may pay out more than this.
+ */
+export function useFreeRewardFunds({ token, enabled }: { token?: Address; enabled?: boolean }) {
+  const stakingChainId = useStakingChainId();
+  const {
+    data: held,
+    status: heldStatus,
+    refetch: refetchHeld,
+  } = useContractReadQuery({
+    contract: 'Token',
+    functionName: 'balanceOf',
+    args: [addresses.ServiceNodeRewards[stakingChainId]],
+    chainIdOverride: stakingChainId,
+    addressOverride: token ?? null,
+    enabled: enabled && !!token,
+  });
+  const {
+    data: staked,
+    status: stakedStatus,
+    refetch: refetchStaked,
+  } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'totalStaked',
+    args: token ? [token] : undefined,
+    chainIdOverride: stakingChainId,
+    enabled: enabled && !!token,
+  });
+
+  const free =
+    held !== undefined && staked !== undefined ? (held > staked ? held - staked : 0n) : undefined;
+  const refetch = () => Promise.allSettled([refetchHeld(), refetchStaked()]);
+  return { free, status: mergeContractReadStatuses(heldStatus, stakedStatus), refetch };
+}
+
 export type TotalNodesQuery = ContractReadQueryProps & {
   /** The total number of nodes */
   totalNodes: ReadContractData<typeof ServiceNodeRewardsAbi, 'totalNodes', []>;
 };
 
 export function useTotalNodesQuery(): TotalNodesQuery {
-  const { chainId } = useWallet();
+  const stakingChainId = useStakingChainId();
 
   const { data: totalNodes, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
     functionName: 'totalNodes',
-    chainIdOverride: chainId === arbitrumSepolia.id ? arbitrumSepolia.id : arbitrum.id,
+    chainIdOverride: stakingChainId,
   });
 
   return {
@@ -136,7 +240,12 @@ export type UseAddBlsPubKeyParams = {
   fee?: number;
   /** Contributors to the node, requires at least one contributor */
   contributors: Array<RegisterNodeContributor> & { [0]: RegisterNodeContributor };
+  /** The token the node stakes */
+  lane: STAKING_LANE;
 };
+
+const addBLSPublicKeyFunction = (lane?: STAKING_LANE) =>
+  lane === STAKING_LANE.NEW_TOKEN ? 'addBLSPublicKeyNewToken' : 'addBLSPublicKey';
 
 export function encodeAddBlsPubKeyArgs({
   blsPubKey,
@@ -144,7 +253,7 @@ export function encodeAddBlsPubKeyArgs({
   nodePubKey,
   userSignature,
   fee,
-}: Omit<Required<UseAddBlsPubKeyParams>, 'contributors'>) {
+}: Omit<Required<UseAddBlsPubKeyParams>, 'contributors' | 'lane'>) {
   const encodedBlsPubKey = encodeBlsPubKey(blsPubKey);
   const encodedBlsSignature = encodeBlsSignature(blsSignature);
   const { pubKey } = encodeED25519PubKey(nodePubKey);
@@ -171,6 +280,7 @@ export function useAddBLSPubKey({
   userSignature,
   fee = 0,
   contributors,
+  lane,
 }: UseAddBlsPubKeyParams): UseAddBLSPubKeyReturn {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -184,7 +294,7 @@ export function useAddBLSPubKey({
 
   const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
     contract: 'ServiceNodeRewards',
-    functionName: 'addBLSPublicKey',
+    functionName: addBLSPublicKeyFunction(lane),
     args: [encodedBlsPubKey, encodedBlsSignature, encodedNodeParams, contributors],
   });
 
@@ -201,6 +311,7 @@ export function useAddBlsPubKeyFeeEstimate({
   userSignature,
   fee = 0,
   contributors,
+  lane,
 }: UseAddBlsPubKeyParams) {
   const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(() => {
     return encodeAddBlsPubKeyArgs({
@@ -214,7 +325,7 @@ export function useAddBlsPubKeyFeeEstimate({
 
   return useEstimateContractFee({
     contract: 'ServiceNodeRewards',
-    functionName: 'addBLSPublicKey',
+    functionName: addBLSPublicKeyFunction(lane),
     args: [encodedBlsPubKey, encodedBlsSignature, encodedNodeParams, contributors],
   });
 }
@@ -300,19 +411,6 @@ export function useGetRecipients({ address }: { address: Address }) {
   };
 }
 
-export function useClaimThreshold({ enabled }: { enabled?: boolean }) {
-  const { data: claimThreshold, ...rest } = useContractReadQuery({
-    contract: 'ServiceNodeRewards',
-    functionName: 'claimThreshold',
-    enabled,
-  });
-
-  return {
-    claimThreshold,
-    ...rest,
-  };
-}
-
 export function useClaimCycle({ enabled }: { enabled?: boolean }) {
   const { data: claimCycle, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
@@ -326,54 +424,118 @@ export function useClaimCycle({ enabled }: { enabled?: boolean }) {
   };
 }
 
-export function useCurrentClaimTotal({ enabled }: { enabled?: boolean }) {
-  const { data: currentClaimTotal, ...rest } = useContractReadQuery({
+/**
+ * A token's claim limit: the most of it that can be claimed per claim cycle (`limit`), and how much
+ * of it was claimed (`claimed`) in the cycle it last counted (`cycle`).
+ */
+export function useClaimLimits({ token, enabled }: { token?: Address; enabled?: boolean }) {
+  const { data, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
-    functionName: 'currentClaimTotal',
-    enabled,
+    functionName: 'claimLimits',
+    args: token ? [token] : undefined,
+    enabled: enabled && !!token,
   });
 
-  return {
-    currentClaimTotal,
-    ...rest,
-  };
+  const [limit, cycle, claimed] = data ?? [undefined, undefined, undefined];
+  return { limit, cycle, claimed, ...rest };
 }
 
-export function useCurrentClaimCycle({ enabled }: { enabled?: boolean }) {
-  const { data: currentClaimCycle, ...rest } = useContractReadQuery({
-    contract: 'ServiceNodeRewards',
-    functionName: 'currentClaimCycle',
+/** The rewards contract's claim limit getters before the upgrade, where `claimLimits` doesn't exist. */
+const legacyClaimLimitAbi = [
+  {
+    type: 'function',
+    name: 'claimThreshold',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'currentClaimCycle',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'currentClaimTotal',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+  },
+] as const;
+
+/** The claim limit of the rewards contract before the upgrade: it has one, SESH's. */
+function useLegacyClaimLimit({ enabled }: { enabled?: boolean }) {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const contract = {
+    abi: legacyClaimLimitAbi,
+    address: addresses.ServiceNodeRewards[stakingChainId],
+    chainId: stakingChainId,
+  } as const;
+  return useQuery({
+    queryKey: ['legacyClaimLimit', stakingChainId],
+    queryFn: async () => {
+      const [limit, cycle, claimed] = await readContracts(config, {
+        allowFailure: false,
+        contracts: [
+          { ...contract, functionName: 'claimThreshold' },
+          { ...contract, functionName: 'currentClaimCycle' },
+          { ...contract, functionName: 'currentClaimTotal' },
+        ],
+      });
+      return { limit, cycle, claimed };
+    },
     enabled,
   });
-
-  return {
-    currentClaimCycle,
-    ...rest,
-  };
 }
 
-export function useClaimCycleDetails({ enabled }: { enabled?: boolean }) {
-  const claimThresholdHook = useClaimThreshold({ enabled });
+/**
+ * The claim limit of `token` in the current claim cycle: `claimThreshold`, the most
+ * that can be claimed per cycle, and `currentClaimTotal`, how much was claimed in this cycle so far.
+ * Before the upgrade only SESH has a limit.
+ */
+export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; token: Address }) {
+  const { sesh, newToken, isLoading: isLoadingTokens } = useStakingTokens();
+  const isBeforeUpgrade = !isLoadingTokens && !newToken;
+  const isLegacySesh = isBeforeUpgrade && sesh?.address.toLowerCase() === token.toLowerCase();
+
   const claimCycleHook = useClaimCycle({ enabled });
-  const currentClaimTotalHook = useCurrentClaimTotal({ enabled });
+  const limitsHook = useClaimLimits({ token, enabled: enabled && !!newToken });
+  const legacyHook = useLegacyClaimLimit({ enabled: enabled && isLegacySesh });
 
-  const status = mergeContractReadStatuses(
-    mergeContractReadStatuses(claimThresholdHook.status, claimCycleHook.status),
-    currentClaimTotalHook.status
-  );
+  // Before the upgrade only SESH has a limit. The legacy read is one query whatever the token asked
+  // for, so another token must not take its figures.
+  const limits = isLoadingTokens
+    ? { status: 'pending' as const }
+    : !isBeforeUpgrade
+      ? { status: limitsHook.status, figures: limitsHook, refetch: limitsHook.refetch }
+      : isLegacySesh
+        ? { status: legacyHook.status, figures: legacyHook.data, refetch: legacyHook.refetch }
+        : { status: 'success' as const };
+  const status = mergeContractReadStatuses(claimCycleHook.status, limits.status);
 
   const refetch = async () => {
-    return await Promise.allSettled([
-      claimThresholdHook.refetch(),
-      claimCycleHook.refetch(),
-      currentClaimTotalHook.refetch(),
-    ]);
+    return await Promise.allSettled([claimCycleHook.refetch(), limits.refetch?.()]);
   };
 
+  const { claimCycle } = claimCycleHook;
+  const { limit, cycle, claimed } = limits.figures ?? {};
+  // The contract restarts the count when a claim falls in a later cycle than `cycle`.
+  const currentCycle =
+    claimCycle && claimCycle > 0n ? BigInt(Math.trunc(Date.now() / 1000)) / claimCycle : undefined;
+  const currentClaimTotal =
+    claimed === undefined || cycle === undefined
+      ? undefined
+      : currentCycle !== undefined && cycle === currentCycle
+        ? claimed
+        : 0n;
+
   return {
-    claimThreshold: claimThresholdHook.claimThreshold,
-    claimCycle: claimCycleHook.claimCycle,
-    currentClaimTotal: currentClaimTotalHook.currentClaimTotal,
+    claimThreshold: limit,
+    claimCycle,
+    currentClaimTotal,
     refetch,
     status,
     enabled,

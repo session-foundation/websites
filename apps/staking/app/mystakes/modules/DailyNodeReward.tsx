@@ -31,7 +31,7 @@ export default function DailyNodeReward({ size, variant }: ModuleProps) {
       size={size}
       variant={variant}
     >
-      {formatSENTBigInt(dailyNodeReward ?? 0n, DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS)}
+      {formatSENTBigInt(dailyNodeReward ?? 0n, DYNAMIC_MODULE.ROUNDED_DECIMALS)}
     </DynamicModuleCard>
   );
 }

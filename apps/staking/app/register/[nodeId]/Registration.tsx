@@ -6,7 +6,7 @@ import { AutoActivateTab } from '@/app/register/[nodeId]/multi/AutoActivateTab';
 import { OperatorFeeTab } from '@/app/register/[nodeId]/multi/OperatorFeeTab';
 import {
   ReserveSlotsInputTab,
-  isValidReservedSlots,
+  isValidReservedSlot,
 } from '@/app/register/[nodeId]/multi/ReserveSlotsInputTab';
 import { ReserveSlotsTab } from '@/app/register/[nodeId]/multi/ReserveSlotsTab';
 import { RewardsAddressInputMultiTab } from '@/app/register/[nodeId]/multi/RewardsAddressInputMultiTab';
@@ -15,6 +15,7 @@ import { StakeAmountTab } from '@/app/register/[nodeId]/multi/StakeAmountTab';
 import { SubmitMultiTab } from '@/app/register/[nodeId]/multi/SubmitMultiTab';
 import { SuccessMultiTab } from '@/app/register/[nodeId]/multi/SuccessMultiTab';
 import { AlreadyRegisteredRunningTab } from '@/app/register/[nodeId]/shared/AlreadyRegisteredRunningTab';
+import { NoStakingLane } from '@/app/register/[nodeId]/shared/NoStakingLane';
 import { RegistrationNotice } from '@/app/register/[nodeId]/shared/RegistrationNotice';
 import { type RegistrationStartFormSchema, StartTab } from '@/app/register/[nodeId]/shared/Start';
 import { RewardsAddressInputSoloTab } from '@/app/register/[nodeId]/solo/RewardsAddressInputSoloTab';
@@ -39,16 +40,16 @@ import {
   type GetStakeAmountFormFieldSchemaArgs,
   getStakeAmountFormFieldSchema,
 } from '@/components/Form/StakeAmountField';
+import { StakingTokenGate } from '@/components/StakingTokenGate';
 import { WizardContent } from '@/components/Wizard';
 import { useBannedRewardsAddresses } from '@/hooks/useBannedRewardsAddresses';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
+import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
 import useQueryParams, { type UseQueryParamsReturn } from '@/hooks/useQueryParams';
 import {
   PREFERENCE,
   REGISTRATION_LINKS,
   SESSION_NODE,
-  SESSION_NODE_FULL_STAKE_AMOUNT,
-  SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
   allowedVestingRegistrationTabs,
   prefDetails,
 } from '@/lib/constants';
@@ -57,8 +58,17 @@ import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SENT_DECIMALS } from '@session/contracts';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import {
+  STAKING_LANE,
+  type StakingToken,
+  formatTokenBigInt,
+  isGrandfatheredAt,
+  minimumOperatorStake,
+  stakingLanesFor,
+  useGrandfathered,
+  useStakingTokenBalance,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type { ContributionContract, VestingContract } from '@session/staking-api-js/schema';
 import { toast } from '@session/ui/lib/toast';
@@ -73,7 +83,6 @@ import { bigIntMin, bigIntToString, stringToBigInt } from '@session/util-crypto/
 import { areBLSKeysEqual, areEd25519KeysEqual } from '@session/util-crypto/string';
 import { safeTrySync } from '@session/util-js/try';
 import { useMount } from '@session/util-react/hooks/useMount';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useWalletButton } from '@session/wallet/providers/wallet-button-provider';
 import { useTranslations } from 'next-intl';
 import {
@@ -82,10 +91,13 @@ import {
   type SetStateAction,
   createContext,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { usePreferences } from 'usepref';
+import type { Address } from 'viem';
 import { z } from 'zod';
 
 type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
@@ -104,6 +116,9 @@ type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
   props: RegistrationProps;
   setBackButtonClickCallback: Dispatch<SetStateAction<null | (() => void)>>;
   setContract: (contract: ContributionContract | null) => void;
+  /** The operator's contract a multi-contributor registration took over, once it is submitted */
+  reusedContract: Address | null;
+  setReusedContract: (address: Address | null) => void;
   setIsError: Dispatch<SetStateAction<boolean>>;
   setIsSubmitting: Dispatch<SetStateAction<boolean>>;
   setIsSuccess: Dispatch<SetStateAction<boolean>>;
@@ -115,6 +130,20 @@ type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
   vestingContract: VestingContract | null;
   acceptedNotice: boolean;
   setAcceptedNotice: Dispatch<SetStateAction<boolean>>;
+  /** The tokens this node may stake: the new token, and SESH while it is grandfathered */
+  availableLanes: Array<StakingToken>;
+  /** The new token the node will stake once the network takes it, while it does not yet */
+  awaitedNewToken: StakingToken | undefined;
+  /** The token the registration stakes */
+  stakingToken: StakingToken | undefined;
+  setLane: (lane: STAKING_LANE) => void;
+  isLoadingStakingTokens: boolean;
+  /** The staking tokens can't be read: no lane is offered */
+  isStakingTokensError: boolean;
+  /** Whether, until when (seconds) and with which operator beneficiary the node may stake SESH */
+  grandfathered: { beneficiary: EthereumAddress; expiry: bigint } | null;
+  /** For a SESH registration of a grandfathered node: the only beneficiary the contract accepts */
+  grandfatheredBeneficiary: EthereumAddress | undefined;
 };
 
 const RegistrationContext = createContext<RegistrationContext | undefined>(undefined);
@@ -137,6 +166,7 @@ function RegistrationProvider({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [tabHistory, setTabHistory] = useState<Array<REG_TAB>>([]);
+  const [reusedContract, setReusedContract] = useState<Address | null>(null);
   const [contract, setContract] = useState<ContributionContract | null>(
     stakes.visibleContracts.find(
       ({ pubkey_bls, service_node_pubkey }) =>
@@ -152,7 +182,6 @@ function RegistrationProvider({
   );
 
   const { connectedAddress } = useUser();
-  const { value: balanceValue } = useWalletTokenBalance();
   const { getItem } = usePreferences();
   const { getQueryParams, pushQueryParam, clearQueryParams } = useQueryParams();
   const preferredRegistrationMode = getItem<REG_MODE>(PREFERENCE.PREF_REGISTRATION_MODE);
@@ -166,20 +195,72 @@ function RegistrationProvider({
     !!getItem(PREFERENCE.INFO_NOTICE_DONT_SHOW_REGISTER)
   );
 
+  const stakingTokens = useStakingTokens();
+  const grandfathered = useGrandfathered(ed25519PubKey);
+  const isGrandfathered = isGrandfatheredAt(grandfathered, Math.trunc(Date.now() / 1000));
+  const { networkTakesNewToken, status: networkStatus } = useNetworkTakesNewToken();
+  const isLoadingStakingTokens =
+    stakingTokens.isLoading ||
+    (!!stakingTokens.newToken &&
+      (grandfathered.status !== 'success' || networkStatus !== 'success'));
+  const isStakingTokensError =
+    stakingTokens.isError ||
+    (!!stakingTokens.newToken && (grandfathered.status === 'error' || networkStatus === 'error'));
+  // No lane until every read has answered: SESH alone would otherwise be offered while the new
+  // token or the node's grandfathering is still unknown.
+  const availableLanes = useMemo(
+    () =>
+      isLoadingStakingTokens
+        ? []
+        : stakingLanesFor({
+            sesh: stakingTokens.sesh,
+            newToken: stakingTokens.newToken,
+            isGrandfathered,
+            isVesting: isVestingMode,
+            networkTakesNewToken: !!networkTakesNewToken,
+          }),
+    [stakingTokens, isGrandfathered, isVestingMode, isLoadingStakingTokens, networkTakesNewToken]
+  );
+  const awaitedNewToken =
+    !isVestingMode && networkTakesNewToken === false ? stakingTokens.newToken : undefined;
+  const [lane, setLane] = useState<STAKING_LANE | null>(null);
+  const stakingToken = availableLanes.find((token) => token.lane === lane) ?? availableLanes[0];
+  const grandfatheredEntry =
+    stakingTokens.newToken && isGrandfathered
+      ? { beneficiary: grandfathered.beneficiary as EthereumAddress, expiry: grandfathered.expiry }
+      : null;
+  const grandfatheredBeneficiary =
+    grandfatheredEntry && stakingToken?.lane === STAKING_LANE.SESH
+      ? grandfatheredEntry.beneficiary
+      : undefined;
+
+  const tokenAmounts = stakingToken ? tokenAmountsFor(stakingToken) : null;
+  const { value: tokenBalance } = useStakingTokenBalance(stakingToken);
+  const defaultOperatorStake = () =>
+    tokenAmounts
+      ? bigIntToString(
+          tokenBalance
+            ? bigIntMin(tokenAmounts.minOperatorStake, tokenBalance)
+            : tokenAmounts.minOperatorStake,
+          tokenAmounts.decimals,
+          decimalDelimiter
+        )
+      : '';
   const formMultiSchema = getRegistrationMultiFormSchema({
-    stakeAmount: {
+    stakeAmount: tokenAmounts && {
       isOperator: true,
       decimalDelimiter,
-      minStake: SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
-      maxStake: SESSION_NODE_FULL_STAKE_AMOUNT,
+      decimals: tokenAmounts.decimals,
+      minStake: tokenAmounts.minOperatorStake,
+      maxStake: tokenAmounts.fullStake,
       underMinMessage: dictStakeAmount('underMin', {
-        min: formatSENTBigIntNoRounding(SESSION_NODE_MIN_STAKE_MULTI_OPERATOR),
+        min: tokenAmounts.formatNoRounding(tokenAmounts.minOperatorStake),
       }),
       underMinOperatorMessage: dictStakeAmount('underMinOperator', {
-        min: formatSENTBigIntNoRounding(SESSION_NODE_MIN_STAKE_MULTI_OPERATOR),
+        min: tokenAmounts.formatNoRounding(tokenAmounts.minOperatorStake),
       }),
       overMaxMessage: dictStakeAmount('overMax', {
-        max: formatSENTBigIntNoRounding(SESSION_NODE_FULL_STAKE_AMOUNT),
+        max: tokenAmounts.formatNoRounding(tokenAmounts.fullStake),
       }),
     },
     operatorFee: {
@@ -281,10 +362,10 @@ function RegistrationProvider({
       };
     }, []);
 
+  // An idle contract of the operator's for this node is not a registration: confirming one sets it up
+  // again with the terms entered (see useContractReuse).
   const alreadyRegisteredMulti =
-    contract !== null &&
-    (contract.status === CONTRIBUTION_CONTRACT_STATUS.WaitForOperatorContrib ||
-      contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib);
+    contract !== null && contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib;
 
   const [_tab, setTab] = useState<REG_TAB>(
     contractNodes.blsSet.has(blsKey) || contractNodes.ed25519Set.has(ed25519PubKey)
@@ -295,18 +376,47 @@ function RegistrationProvider({
   );
 
   const tab = useMemo(() => {
-    if (isVestingMode && !allowedVestingRegistrationTabs.includes(_tab)) {
-      return REG_TAB.REWARDS_ADDRESS_INPUT_SOLO;
-    }
-    return _tab;
-  }, [_tab, isVestingMode]);
+    if (!isVestingMode) return _tab;
+    // A grandfathered node stakes with the rewards address it had: there is none to ask for.
+    if (grandfatheredBeneficiary && _tab !== REG_TAB.SUCCESS_SOLO) return REG_TAB.SUBMIT_SOLO;
+    return allowedVestingRegistrationTabs.includes(_tab)
+      ? _tab
+      : REG_TAB.REWARDS_ADDRESS_INPUT_SOLO;
+  }, [_tab, isVestingMode, grandfatheredBeneficiary]);
 
   const [nodeType, setNodeType] = useState<NODE_TYPE>(
     alreadyRegisteredMulti ? NODE_TYPE.MULTI : (queryParamNodeType ?? NODE_TYPE.SOLO)
   );
   const [mode, setMode] = useState<REG_MODE>(queryParamMode ?? userPrefMode);
 
+  // A grandfathered node's token and locked rewards address are set on the start tab, which a
+  // registration reopened from its query params skips.
+  const passedStart = useRef(false);
+  const isGrandfatheredChoicePending = !!grandfatheredEntry && !isVestingMode;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the grandfathering becomes known
+  useEffect(() => {
+    if (isGrandfatheredChoicePending && !passedStart.current && !TOKENLESS_TABS.includes(_tab)) {
+      setTabHistory([]);
+      setTab(REG_TAB.START);
+    }
+  }, [isGrandfatheredChoicePending]);
+
+  // A vesting registration never shows the start tab, which sets this for a wallet.
+  useEffect(() => {
+    if (isVestingMode && grandfatheredBeneficiary) {
+      formSolo.setValue('rewardsAddress', grandfatheredBeneficiary, { shouldValidate: true });
+    }
+  }, [isVestingMode, grandfatheredBeneficiary]);
+
   function setStartData(data: z.infer<typeof RegistrationStartFormSchema>) {
+    passedStart.current = true;
+    if (grandfatheredBeneficiary) {
+      formSolo.setValue('rewardsAddress', grandfatheredBeneficiary, { shouldValidate: true });
+      formMulti.setValue('rewardsAddress', grandfatheredBeneficiary, { shouldValidate: true });
+    }
+    if (data.nodeType === NODE_TYPE.MULTI && queryParamFields?.stakeAmount === undefined) {
+      formMulti.setValue('stakeAmount', defaultOperatorStake());
+    }
     setMode(data.mode);
     pushQueryParam(REGISTRATION_QUERY_PARAM.MODE, data.mode);
 
@@ -346,19 +456,16 @@ function RegistrationProvider({
     mode: 'onChange',
   });
 
+  // The form outlives its first render, its schema doesn't: the stake amount's bounds and decimals
+  // follow the token chosen at the start.
+  const formMultiSchemaRef = useRef(formMultiSchema);
+  formMultiSchemaRef.current = formMultiSchema;
   const formMulti = useForm<MultiRegistrationFormSchema>({
-    resolver: zodResolver(formMultiSchema),
+    resolver: (values, context, options) =>
+      zodResolver(formMultiSchemaRef.current)(values, context, options),
     defaultValues: {
       rewardsAddress: queryParamFields?.rewardsAddress ?? connectedAddress,
-      stakeAmount:
-        queryParamFields?.stakeAmount ??
-        bigIntToString(
-          balanceValue
-            ? bigIntMin(SESSION_NODE_MIN_STAKE_MULTI_OPERATOR, balanceValue)
-            : SESSION_NODE_MIN_STAKE_MULTI_OPERATOR,
-          SENT_DECIMALS,
-          decimalDelimiter
-        ),
+      stakeAmount: queryParamFields?.stakeAmount ?? defaultOperatorStake(),
       autoActivate: queryParamFields?.autoActivate ?? true,
       operatorFee: queryParamFields?.operatorFee ?? '',
       reservedContributors: queryParamFields?.reservedContributors ?? [],
@@ -366,6 +473,14 @@ function RegistrationProvider({
     reValidateMode: 'onChange',
     mode: 'onChange',
   });
+
+  // A registration opened past the start tab learns its token after the form is made.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the token becomes known
+  useEffect(() => {
+    if (tokenAmounts && !formMulti.getValues('stakeAmount')) {
+      formMulti.setValue('stakeAmount', defaultOperatorStake());
+    }
+  }, [stakingToken]);
 
   return (
     <RegistrationContext.Provider
@@ -391,6 +506,8 @@ function RegistrationProvider({
         },
         setBackButtonClickCallback,
         setContract,
+        reusedContract,
+        setReusedContract,
         setIsError,
         setIsSubmitting,
         setIsSuccess,
@@ -405,6 +522,14 @@ function RegistrationProvider({
         vestingContract,
         acceptedNotice,
         setAcceptedNotice,
+        availableLanes,
+        awaitedNewToken,
+        stakingToken,
+        setLane,
+        isLoadingStakingTokens,
+        isStakingTokensError,
+        grandfathered: grandfatheredEntry,
+        grandfatheredBeneficiary,
       }}
     >
       {children}
@@ -426,6 +551,13 @@ export function useTabDictionary(tab: REG_TAB) {
   const tabName = parseTab(tab);
   return useTranslations(`actionModules.registration.${tabName}`);
 }
+
+/** Tabs shown before a token is chosen, or that need none. Every other tab is behind a gate. */
+const TOKENLESS_TABS = [
+  REG_TAB.START,
+  REG_TAB.ALREADY_REGISTERED_RUNNING,
+  REG_TAB.ALREADY_REGISTERED_MULTI,
+];
 
 function getTab(tab: REG_TAB) {
   switch (tab) {
@@ -496,10 +628,21 @@ export const getRegistrationSoloFormSchema = ({
   });
 
 type GetMultiRegistrationFormSchemaArgs = {
-  stakeAmount: GetStakeAmountFormFieldSchemaArgs;
+  /** Null while the token, and so the amount's bounds and decimals, are not known */
+  stakeAmount: GetStakeAmountFormFieldSchemaArgs | null;
   operatorFee: GetOperatorFeeFormFieldSchemaArgs;
   bannedAddresses: Array<BannedAddress>;
 };
+
+/** The amounts a registration in `token` works with. */
+export function tokenAmountsFor(token: StakingToken) {
+  return {
+    decimals: token.decimals,
+    fullStake: token.requirement,
+    minOperatorStake: minimumOperatorStake(token),
+    formatNoRounding: (amount: bigint) => formatTokenBigInt(amount, token, token.decimals),
+  };
+}
 
 export const getRegistrationMultiFormSchema = ({
   stakeAmount,
@@ -509,7 +652,7 @@ export const getRegistrationMultiFormSchema = ({
   z.object({
     autoActivate: z.boolean().default(true),
     rewardsAddress: getEthereumAddressFormFieldSchema({ required: true, bannedAddresses }),
-    stakeAmount: getStakeAmountFormFieldSchema(stakeAmount),
+    stakeAmount: stakeAmount ? getStakeAmountFormFieldSchema(stakeAmount) : z.string(),
     operatorFee: getOperatorFeeFormFieldSchema(operatorFee),
     reservedContributors: z.array(
       z.object({
@@ -557,7 +700,19 @@ export function RegistrationWizard() {
     tabHistory,
     formMulti,
     acceptedNotice,
+    stakingToken,
+    availableLanes,
+    awaitedNewToken,
+    isLoadingStakingTokens,
+    isStakingTokensError,
   } = useRegistrationWizard();
+  // No token for a vesting contract, which holds SESH, when this node may not stake it; nor for any node
+  // that is not grandfathered while the network does not take the new token yet.
+  const noLane =
+    !TOKENLESS_TABS.includes(tab) &&
+    !isLoadingStakingTokens &&
+    !isStakingTokensError &&
+    availableLanes.length === 0;
 
   const { setIsBalanceVisible } = useWalletButton();
 
@@ -566,10 +721,13 @@ export function RegistrationWizard() {
 
   const decimalDelimiter = useDecimalDelimiter();
   const watchedStakeAmount = formMulti.watch('stakeAmount');
-  const remainingStake = formatSENTBigIntNoRounding(
-    SESSION_NODE_FULL_STAKE_AMOUNT -
-      stringToBigInt(watchedStakeAmount, SENT_DECIMALS, decimalDelimiter)
+  const wizardTokenAmounts = stakingToken ? tokenAmountsFor(stakingToken) : null;
+  const remainingStake = wizardTokenAmounts?.formatNoRounding(
+    wizardTokenAmounts.fullStake -
+      stringToBigInt(watchedStakeAmount, wizardTokenAmounts.decimals, decimalDelimiter)
   );
+  // A tab's text quotes amounts in its token, so it waits for the token like the tab does.
+  const showSectionText = !!stakingToken || TOKENLESS_TABS.includes(tab);
 
   const titleKey =
     tab === REG_TAB.START || tab === REG_TAB.ALREADY_REGISTERED_RUNNING
@@ -581,10 +739,18 @@ export function RegistrationWizard() {
   const title = sharedDict.has(titleKey) ? sharedDict(titleKey) : null;
 
   const sectionTitle = dict.has('title') ? dict('title') : null;
-  const sectionDescription = dict.has('description')
-    ? dict.rich('description', { remainingStake })
-    : null;
-  const sectionDescription2 = dict.has('description2') ? dict.rich('description2') : null;
+  const tokenAmounts = stakingToken
+    ? {
+        minStakeSolo: formatTokenBigInt(stakingToken.requirement, stakingToken, 0),
+        minStakeMulti: formatTokenBigInt(minimumOperatorStake(stakingToken), stakingToken, 0),
+      }
+    : {};
+  const sectionDescription =
+    showSectionText && dict.has('description')
+      ? dict.rich('description', { remainingStake, ...tokenAmounts })
+      : null;
+  const sectionDescription2 =
+    showSectionText && dict.has('description2') ? dict.rich('description2', tokenAmounts) : null;
 
   useMount(() => {
     setIsBalanceVisible(true);
@@ -594,12 +760,16 @@ export function RegistrationWizard() {
   return acceptedNotice ? (
     <WizardContent
       title={title}
-      section={{
-        title: sectionTitle,
-        description: sectionDescription,
-        description2: sectionDescription2,
-        href: REGISTRATION_LINKS[tab],
-      }}
+      section={
+        noLane
+          ? undefined
+          : {
+              title: sectionTitle,
+              description: sectionDescription,
+              description2: sectionDescription2,
+              href: REGISTRATION_LINKS[tab],
+            }
+      }
       backButton={{
         text: sharedDict('buttonBack.text'),
         aria: sharedDict('buttonBack.aria'),
@@ -610,7 +780,15 @@ export function RegistrationWizard() {
           tabHistory.length === 0 || tab === REG_TAB.SUCCESS_SOLO || tab === REG_TAB.SUCCESS_MULTI,
       }}
     >
-      {getTab(tab)}
+      {TOKENLESS_TABS.includes(tab) ? (
+        getTab(tab)
+      ) : noLane ? (
+        <NoStakingLane awaitedNewToken={awaitedNewToken} />
+      ) : (
+        <StakingTokenGate token={stakingToken} isError={isStakingTokensError}>
+          {getTab(tab)}
+        </StakingTokenGate>
+      )}
     </WizardContent>
   ) : (
     <WizardContent title={title}>
@@ -667,7 +845,8 @@ function parseRegistrationQueryParams(
       })
       .filter((v) => v !== null);
 
-    if (isValidReservedSlots(res)) {
+    // Only their shape: the amounts' bounds depend on the token, checked on submit.
+    if (res.every(isValidReservedSlot)) {
       reservedContributors = res;
     }
   }

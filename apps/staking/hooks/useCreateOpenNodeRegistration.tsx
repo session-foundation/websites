@@ -1,11 +1,13 @@
 'use client';
 
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
 } from '@/lib/contracts';
 import { useCreateOpenNode } from '@session/contracts/hooks/ServiceNodeContributionFactory';
 import type { UseAddBlsPubKeyParams } from '@session/contracts/hooks/ServiceNodeRewards';
+import type { STAKING_LANE } from '@session/contracts/hooks/StakingTokens';
 import type { EthereumAddress } from '@session/util-crypto/keys';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,10 +18,12 @@ export type ReservedContributorStruct = {
 };
 
 export type UseCreateOpenNodeContractParams = Required<
-  Omit<UseAddBlsPubKeyParams, 'contributors'>
+  Omit<UseAddBlsPubKeyParams, 'contributors' | 'lane'>
 > & {
   reservedContributors: Array<ReservedContributorStruct>;
   autoStart: boolean;
+  /** The token the contract takes */
+  lane: STAKING_LANE;
 };
 
 /**
@@ -40,11 +44,13 @@ export default function useCreateOpenNodeRegistration({
   userSignature,
   fee,
   autoStart,
+  lane,
 }: UseCreateOpenNodeContractParams) {
   const [enabled, setEnabled] = useState<boolean>(false);
 
   const dict = useTranslations('actionModules.registration.submitMulti');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const {
     createOpenNode,
@@ -58,6 +64,7 @@ export default function useCreateOpenNodeRegistration({
     blsSignature,
     nodePubKey,
     userSignature,
+    lane,
     reservedContributors,
     fee,
     autoStart,
@@ -76,13 +83,14 @@ export default function useCreateOpenNodeRegistration({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'create',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError,
         writeError: writeError,
         transactionError: transactionError,
       }),
-    [simulateError, writeError, transactionError, dict, dictGeneral]
+    [simulateError, writeError, transactionError, dict, dictGeneral, tokenSymbol]
   );
 
   const createNodeContractStatus = useMemo(

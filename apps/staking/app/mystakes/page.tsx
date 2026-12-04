@@ -5,6 +5,7 @@ import UnclaimedRewardsModule from '@/app/mystakes/modules/UnclaimedRewardsModul
 import UnclaimedStakesModule from '@/app/mystakes/modules/UnclaimedStakesModule';
 import UnlockingStakesModule from '@/app/mystakes/modules/UnlockingStakesModule';
 import { ErrorBox } from '@/components/Error/ErrorBox';
+import { StakingTokensErrorBanner } from '@/components/StakingTokenGate';
 import { siteMetadata } from '@/lib/metadata';
 import { ModuleGrid } from '@session/ui/components/ModuleGrid';
 import { getTranslations } from 'next-intl/server';
@@ -39,6 +40,7 @@ export default function Page() {
       <div className="col-span-2 mt-6 h-full pb-8 lg:mt-0 lg:max-h-screen-without-header">
         <ModuleGrid variant="section" colSpan={2} className="h-full">
           <ErrorBoundary errorComponent={ErrorBox}>
+            <StakingTokensErrorBanner className="mx-4 mb-2" />
             <StakedNodesModule />
           </ErrorBoundary>
         </ModuleGrid>

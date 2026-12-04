@@ -58,7 +58,7 @@ export const useUnclaimedTokens = (params?: { addressOverride?: Address }) => {
   }, [data, claimed]);
 
   const formattedUnclaimedRewardsAmount = useMemo(
-    () => formatSENTBigInt(unclaimedRewards, DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS),
+    () => formatSENTBigInt(unclaimedRewards, DYNAMIC_MODULE.ROUNDED_DECIMALS),
     [unclaimedRewards]
   );
 

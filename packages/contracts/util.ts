@@ -1,6 +1,10 @@
 import {
+  type Address,
+  type Hex,
   type SimulateContractErrorType,
   type TransactionExecutionErrorType,
+  concatHex,
+  encodePacked,
   formatUnits,
   parseUnits,
 } from 'viem';
@@ -188,3 +192,12 @@ export const encodeED25519Signature = (hex: string) => {
   }
   return { sigs0, sigs1 };
 };
+
+/**
+ * The `balances` argument of `updateRewardsBalances`: each signed balance as its 20-byte token followed
+ * by its 32-byte amount, concatenated in the order the network signed them.
+ */
+export const encodeRewardsBalances = (balances: Array<{ token: Address; amount: bigint }>): Hex =>
+  concatHex(
+    balances.map(({ token, amount }) => encodePacked(['address', 'uint256'], [token, amount]))
+  );

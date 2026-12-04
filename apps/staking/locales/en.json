@@ -5,6 +5,7 @@
     "or": "or",
     "and": "and",
     "unknownError": "unknown error",
+    "stakingTokenError": "The staking token could not be read from the network. Check your connection and reload the page.",
     "viewOnExplorer": "View on Explorer",
     "viewOnExplorerShort": "View",
     "you": "You",
@@ -19,7 +20,8 @@
       "InvalidBLSSignature": "invalid BLS signature, try again later",
       "InvalidBLSProofOfPossession": "BLS proof of possession is invalid",
       "SignatureExpired": "signature expired, try again later",
-      "InsufficientBalance": "insufficient {tokenSymbol} balance for transaction"
+      "InsufficientBalance": "insufficient {tokenSymbol} balance for transaction",
+      "NotGrandfathered": "this node can only stake SESH within its grandfathering window, with the rewards address it was grandfathered for"
     },
     "reserved": "Reserved",
     "staked": "Staked"
@@ -247,9 +249,9 @@
       "description": "Nodes that are available for staking.",
       "noNodesP1": "There are currently no Session Nodes available to stake to.",
       "noNodesP2": "Check out the <link>docs</link> to learn about setting up and registering your own Session Node.",
-      "landingP1": "Stake your {tokenSymbol} to multicontributor nodes and help secure the network.",
+      "landingP1": "Stake to multicontributor nodes and help secure the network.",
       "landingP2": "You can also set up your own multicontributor node for others to stake to.",
-      "landingP1Mainnet": "Click on an available Session Node to stake {tokenSymbol} and earn rewards for securing the network.",
+      "landingP1Mainnet": "Click on an available Session Node to stake and earn rewards for securing the network.",
       "landingP2Mainnet": "Want to run your own Session Node?",
       "learnMoreButtonText": "Learn More",
       "learnMoreButtonAria": "Navigate to the Session Node documentation page.",
@@ -281,7 +283,11 @@
       "stakeNowButtonText": "Stake Now",
       "stakeNowButtonAria": "Navigate to the staking page to stake to an available node.",
       "error": "An error occurred while fetching your stakes. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
-      "errorButton": "Retry"
+      "errorButton": "Retry",
+      "filterAll": "All",
+      "closedByUpgrade": "{count, plural, one {# of your contracts was} other {# of your contracts were}} closed by the upgrade and can no longer register a node: see below to get the stakes back.",
+      "filterLabel": "Show the stakes in",
+      "noNodesForToken": "You have no {symbol} stakes."
     },
     "toast": {
       "error": "Failed to fetch {module}.",
@@ -291,7 +297,7 @@
     },
     "balance": {
       "title": "Total Staked",
-      "description": "Total {tokenSymbol} you have staked to nodes."
+      "description": "The total you have staked to nodes, in each token."
     },
     "totalRewards": {
       "title": "Total Rewards Earned",
@@ -327,17 +333,27 @@
         "updateBalanceCostExemptionReason": "You have already updated your rewards balance.",
         "claimRewardsCost": "Claim Cost:",
         "amountClaimable": "Amount Claimable",
-        "amountClaimableTooltip": "Amount of unlocked {tokenSymbol} able to be claimed.",
+        "amountClaimableTooltip": "Unlocked amount able to be claimed.",
         "buttons": {
           "submit": "Claim {tokenSymbol}",
-          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount} {gasTokenSymbol}"
+          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount} {gasTokenSymbol}",
+          "submitAll": "Claim",
+          "submitAllAria": "Claim {tokenAmount} with a claim gas fee of {gasAmount} {gasTokenSymbol}"
         },
         "alert": {
           "gasFetchFailedUpdateBalance": "Failed to fetch fee estimate for updating rewards balance. Fee estimate may be inaccurate.",
           "gasFetchFailedClaimRewards": "Failed to fetch fee estimate for claiming rewards. Fee estimate may be inaccurate.",
           "highGas": "The price of gas is higher than usual."
         },
-        "successToast": "Claimed {tokenAmount} on Arbitrum"
+        "successToast": "Claimed {tokenAmount} on Arbitrum",
+        "upgradePending": "Claiming is paused for the network upgrade. Your rewards keep accruing and nothing is lost: claim them once the upgrade is done.",
+        "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes.",
+        "partialClaim": "<amount></amount> now. The rest can be claimed later.",
+        "leftToClaim": "<amount></amount> is still to claim.",
+        "partialClaimLimit": "<amount></amount> now. The rest can be claimed after {time} ({relative}), when the {hours}-hour claim limit resets.",
+        "partialClaimFunds": "<amount></amount> now. The rest can be claimed once the rewards contract holds the funds.",
+        "leftToClaimLimit": "<amount></amount> is still to claim, after {time} ({relative}), when the {hours}-hour claim limit resets.",
+        "leftToClaimFunds": "<amount></amount> is still to claim, once the rewards contract holds the funds."
       },
       "error": "An error occurred while fetching the signature for your unclaimed rewards. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",
@@ -365,6 +381,7 @@
     },
     "price": {
       "title": "{tokenSymbol} Price",
+      "tokenLabel": "Show the price of",
       "description": "Price data powered by CoinGecko<br></br>Last updated at {date_time}"
     },
     "points": {
@@ -584,6 +601,14 @@
           "text": "Stake with others",
           "aria": "Continue the registration process by staking at least {minStakeMulti} yourself."
         },
+        "chooseToken": {
+          "title": "Which token do you want to stake?",
+          "grandfathered": "This node can stake <b>{symbol}</b> for <b>{remaining}</b> more (until {deadline}), with <address>{beneficiary}</address> as the rewards address. A <b>{symbol}</b> contract that fills after that refunds every contributor and registers nothing. Otherwise the node stakes <b>{newSymbol}</b>.",
+          "newTokenOnly": "New nodes stake <b>{symbol}</b>.",
+          "noLane": "Vesting contracts stake <b>{symbol}</b>, which this node can no longer stake.",
+          "noLaneBeforeFork": "New nodes will stake <b>{symbol}</b>, which the network takes from its upgrade. This node can be registered once the network has upgraded.",
+          "option": "{symbol} ({requirement})"
+        },
         "chooseMode": {
           "title": "Choose your setup mode:",
           "express": {
@@ -626,7 +651,7 @@
       },
       "rewardsAddressInputMulti": {
         "title": "Which address do you want your rewards to go to?",
-        "description": "Claimed rewards will be sent to this address, as well as {tokenSymbol} earned from your operator fee.",
+        "description": "Claimed rewards will be sent to this address, as well as what you earn from your operator fee.",
         "errorInvalidAddress": "Invalid Ethereum Address"
       },
       "reserveSlots": {
@@ -740,9 +765,17 @@
         "specialDescription": "Your node is staked and running on the {sessionNetwork}."
       },
       "submitMulti": {
+        "grandfatheredDeadline": "Deadline",
+        "grandfatheredDeadlineDescription": "This node can stake {symbol} until this deadline. If the contract fills after it, every contributor is refunded and no node is registered.",
         "deployCost": "Deploy Cost:",
         "proxyApprovalCost": "Proxy Approval Cost:",
         "contributeFundsCost": "Contribute Funds Cost:",
+        "reuseCost": "Set Up and Contribute Cost:",
+        "contract": "Contract",
+        "contractDescription": "The contract contributors stake to. Reusing one of your idle contracts saves deploying a new one.",
+        "contractReused": "Reusing yours, {address} (no deployment fee)",
+        "contractNew": "A new one",
+        "blockedByOtherOperator": "This node has an open contract from another operator ({operator}) holding contributions. Before you can register the node here, that operator's wallet has to remove its stake and registration from the contract, which returns every contributor's stake. <link>Open the contract</link>",
         "continueButton": {
           "label": "Continue",
           "aria": "Continue to the next stage of the registration process"
@@ -773,6 +806,13 @@
           "pending": "Contributing {tokenSymbol} to Multicontributor contract",
           "success": "Contributed {tokenSymbol} to Multicontributor contract",
           "errorTemplate": "Failed to contribute {tokenSymbol} to Multicontributor contract, {reason}",
+          "errors": {}
+        },
+        "reuse": {
+          "idle": "Setting up your contract and contributing {tokenSymbol}",
+          "pending": "Setting up your contract and contributing {tokenSymbol}",
+          "success": "Set up your contract and contributed {tokenSymbol}. <link>View on Arbiscan</link>.",
+          "errorTemplate": "Failed to set up your contract and contribute, {reason}",
           "errors": {}
         }
       },
@@ -806,6 +846,10 @@
         "submittingToArbitrum": "Submitting request to Arbitrum...",
         "success": "Successfully staked {amount} {tokenSymbol}."
       }
+    },
+    "getNewToken": {
+      "withLink": "Need {symbol}? You can swap SESH for {symbol} at <link>this swap</link>. It is optional, and not run by the Session Technology Foundation.",
+      "withoutLink": "Need {symbol}? You can swap SESH for {symbol} on an outside swap. It is optional, and not run by the Session Technology Foundation."
     }
   },
   "nodeCard": {
@@ -965,14 +1009,25 @@
                 "UnableToReachNetwork": "unable to reach the {sessionNetwork}"
               }
             }
-          }
+          },
+          "seshReturn": "After it leaves, this node can register again in {symbol} for {window}, with the same operator rewards address. After that it can only stake {newSymbol}."
         }
       },
       "joiningNetworkNotification": "Node joining in ~{relativeTime}",
       "joiningNetworkDescription": "The node will join the network once its registration has been confirmed by the network. ({confirmations}/{requiredConfirmations} confirmations)",
       "exitRequestor": "Exit Requestor",
       "exitRequestorTooltip": "You requested the exit of this node",
-      "exitRequestorTooltipOther": "This contributor requested the exit of this node"
+      "exitRequestorTooltipOther": "This contributor requested the exit of this node",
+      "leftSesh": {
+        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}). <link>Register again</link>"
+      }
+    },
+    "closedByUpgrade": {
+      "title": "Closed by the upgrade",
+      "contributor": "This contract can no longer register its node. Withdraw your stake.",
+      "operator": "This contract can no longer register its node. Refund every contributor.",
+      "withdraw": "Withdraw",
+      "refund": "Refund everyone"
     }
   },
   "statusBar": {

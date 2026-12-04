@@ -3,8 +3,10 @@ import ActionModuleFeeRow from '@/components/ActionModuleFeeRow';
 import { NodeContributorList } from '@/components/NodeCard';
 import { getTotalStakedAmountForAddressFormatted } from '@/components/getTotalStakedAmountForAddressFormatted';
 import { useUser } from '@/providers/user-provider';
+import { useStakingToken } from '@session/contracts/hooks/StakingTokens';
 import type { Stake } from '@session/staking-api-js/schema';
 import { PubKey } from '@session/ui/components/PubKey';
+import { LoadingText } from '@session/ui/components/loading-text';
 import { PubkeyWithEns } from '@session/wallet/components/PubkeyWithEns';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -24,9 +26,10 @@ export default function NodeActionModuleInfo({
   const dictionaryActionModulesNode = useTranslations('actionModules.node');
   const sessionNodeDictionary = useTranslations('sessionNodes.general');
   const { activeAddress } = useUser();
+  const { token } = useStakingToken(node.staking_token);
   const amountStakedFormatted = useMemo(
-    () => getTotalStakedAmountForAddressFormatted(node.contributors, activeAddress),
-    [node.contributors, activeAddress]
+    () => getTotalStakedAmountForAddressFormatted(node.contributors, activeAddress, token),
+    [node.contributors, activeAddress, token]
   );
 
   return (
@@ -41,6 +44,7 @@ export default function NodeActionModuleInfo({
             userAddress={activeAddress}
             operatorAddress={node.operator_address}
             forceExpand
+            token={token}
           />
         </span>
       </ActionModuleRow>
@@ -58,9 +62,12 @@ export default function NodeActionModuleInfo({
       </ActionModuleRow>
       <ActionModuleRow
         label={dictionary('amountStaked')}
-        tooltip={dictionary('amountStakedTooltip')}
+        tooltip={dictionary(
+          'amountStakedTooltip',
+          token ? { tokenSymbol: token.symbol } : undefined
+        )}
       >
-        {amountStakedFormatted}
+        {amountStakedFormatted ?? <LoadingText />}
       </ActionModuleRow>
       <ActionModuleFeeRow fee={fee} gasAmount={gasAmount} gasPrice={gasPrice} />
     </div>

@@ -105,8 +105,18 @@ export const ServiceNodeContributionAbi = [
         type: 'tuple[]',
       },
       {
+        internalType: 'address',
+        name: '_operator',
+        type: 'address',
+      },
+      {
         internalType: 'bool',
         name: '_manualFinalize',
+        type: 'bool',
+      },
+      {
+        internalType: 'bool',
+        name: '_inNewToken',
         type: 'bool',
       },
     ],
@@ -266,17 +276,6 @@ export const ServiceNodeContributionAbi = [
         type: 'uint8',
       },
     ],
-    name: 'FeeUpdateNotPossible',
-    type: 'error',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'enum IServiceNodeContribution.Status',
-        name: 'status',
-        type: 'uint8',
-      },
-    ],
     name: 'FinalizeNotPossible',
     type: 'error',
   },
@@ -324,6 +323,11 @@ export const ServiceNodeContributionAbi = [
     type: 'error',
   },
   {
+    inputs: [],
+    name: 'NewTokenNotSet',
+    type: 'error',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -332,6 +336,17 @@ export const ServiceNodeContributionAbi = [
       },
     ],
     name: 'NonContributorUpdatedBeneficiary',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'ed25519Pubkey',
+        type: 'uint256',
+      },
+    ],
+    name: 'NotGrandfathered',
     type: 'error',
   },
   {
@@ -358,7 +373,7 @@ export const ServiceNodeContributionAbi = [
         type: 'uint8',
       },
     ],
-    name: 'PubkeyUpdateNotPossible',
+    name: 'RequireWaitForOperatorContribStatus',
     type: 'error',
   },
   {
@@ -434,17 +449,6 @@ export const ServiceNodeContributionAbi = [
       },
     ],
     name: 'ReservedContributorHasZeroAddress',
-    type: 'error',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'enum IServiceNodeContribution.Status',
-        name: 'status',
-        type: 'uint8',
-      },
-    ],
-    name: 'ReservedContributorUpdateNotPossible',
     type: 'error',
   },
   {
@@ -529,33 +533,13 @@ export const ServiceNodeContributionAbi = [
   },
   {
     anonymous: false,
-    inputs: [
-      {
-        indexed: true,
-        internalType: 'uint256',
-        name: 'serviceNodePubkey',
-        type: 'uint256',
-      },
-      {
-        indexed: true,
-        internalType: 'address',
-        name: 'operator',
-        type: 'address',
-      },
-    ],
+    inputs: [],
     name: 'Filled',
     type: 'event',
   },
   {
     anonymous: false,
-    inputs: [
-      {
-        indexed: true,
-        internalType: 'uint256',
-        name: 'serviceNodePubkey',
-        type: 'uint256',
-      },
-    ],
+    inputs: [],
     name: 'Finalized',
     type: 'event',
   },
@@ -570,6 +554,12 @@ export const ServiceNodeContributionAbi = [
       },
       {
         indexed: false,
+        internalType: 'address',
+        name: 'beneficiary',
+        type: 'address',
+      },
+      {
+        indexed: false,
         internalType: 'uint256',
         name: 'amount',
         type: 'uint256',
@@ -580,27 +570,109 @@ export const ServiceNodeContributionAbi = [
   },
   {
     anonymous: false,
+    inputs: [],
+    name: 'OpenForPublicContribution',
+    type: 'event',
+  },
+  {
+    anonymous: false,
     inputs: [
       {
-        indexed: true,
+        indexed: false,
         internalType: 'uint256',
-        name: 'serviceNodePubkey',
+        name: 'ed25519Pubkey',
         type: 'uint256',
       },
-      {
-        indexed: true,
-        internalType: 'address',
-        name: 'operator',
-        type: 'address',
-      },
+    ],
+    name: 'RefundedNotGrandfathered',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [],
+    name: 'Reset',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
       {
         indexed: false,
         internalType: 'uint16',
-        name: 'fee',
+        name: 'newFee',
         type: 'uint16',
       },
     ],
-    name: 'OpenForPublicContribution',
+    name: 'UpdateFee',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'bool',
+        name: 'newValue',
+        type: 'bool',
+      },
+    ],
+    name: 'UpdateManualFinalize',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'X',
+            type: 'uint256',
+          },
+          {
+            internalType: 'uint256',
+            name: 'Y',
+            type: 'uint256',
+          },
+        ],
+        indexed: false,
+        internalType: 'struct BN256G1.G1Point',
+        name: 'newBLSPubkey',
+        type: 'tuple',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'newEd25519Pubkey',
+        type: 'uint256',
+      },
+    ],
+    name: 'UpdatePubkeys',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        components: [
+          {
+            internalType: 'address',
+            name: 'addr',
+            type: 'address',
+          },
+          {
+            internalType: 'uint256',
+            name: 'amount',
+            type: 'uint256',
+          },
+        ],
+        indexed: false,
+        internalType: 'struct IServiceNodeRewards.ReservedContributor[]',
+        name: 'newReservedContributors',
+        type: 'tuple[]',
+      },
+    ],
+    name: 'UpdateReservedContributors',
     type: 'event',
   },
   {
@@ -610,12 +682,6 @@ export const ServiceNodeContributionAbi = [
         indexed: true,
         internalType: 'address',
         name: 'staker',
-        type: 'address',
-      },
-      {
-        indexed: false,
-        internalType: 'address',
-        name: 'oldBeneficiary',
         type: 'address',
       },
       {
@@ -662,7 +728,7 @@ export const ServiceNodeContributionAbi = [
   },
   {
     inputs: [],
-    name: 'SENT',
+    name: 'TOKEN',
     outputs: [
       {
         internalType: 'contract IERC20',
@@ -1003,6 +1069,19 @@ export const ServiceNodeContributionAbi = [
   },
   {
     inputs: [],
+    name: 'inNewToken',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'manualFinalize',
     outputs: [
       {
@@ -1255,51 +1334,6 @@ export const ServiceNodeContributionAbi = [
       },
     ],
     name: 'resetUpdateAndContribute',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'uint16',
-        name: 'fee',
-        type: 'uint16',
-      },
-      {
-        components: [
-          {
-            internalType: 'address',
-            name: 'addr',
-            type: 'address',
-          },
-          {
-            internalType: 'uint256',
-            name: 'amount',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct IServiceNodeRewards.ReservedContributor[]',
-        name: 'reserved',
-        type: 'tuple[]',
-      },
-      {
-        internalType: 'bool',
-        name: '_manualFinalize',
-        type: 'bool',
-      },
-      {
-        internalType: 'address',
-        name: 'beneficiary',
-        type: 'address',
-      },
-      {
-        internalType: 'uint256',
-        name: 'amount',
-        type: 'uint256',
-      },
-    ],
-    name: 'resetUpdateFeeReservedAndContribute',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',

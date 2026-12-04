@@ -25,7 +25,7 @@ import {
 import type { DynamicTokenRowProps } from '@web3sheet/core/hooks/useWallet';
 import type { Web3WalletComponentLibrary } from '@web3sheet/ui/lib/library';
 import { type ReactNode, forwardRef, useState } from 'react';
-import { http } from 'viem';
+import { http, type Address, type Chain } from 'viem';
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'viem/chains';
 
 const TabFullWidthButton = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -171,9 +171,17 @@ const tokenDetailsWOXENEthereum: DynamicTokenRowProps = {
   children: <TokenActionButton href="https://claim.oxen.io">Migrate</TokenActionButton>,
 };
 
+export type DevnetConfig = {
+  chain: Chain;
+  rpcUrl?: string;
+  tokenAddress: Address;
+};
+
 export type ConfigParams = {
   projectId: string;
   testnet?: boolean;
+  /** Replaces the testnet's L2 with a private devnet chain; Ethereum stays on Sepolia. */
+  devnet?: DevnetConfig;
   arbRpcUrl?: string;
   arbRpcBatchCalls?: boolean;
   ethRpcUrl?: string;
@@ -191,18 +199,20 @@ const createConfig = ({
   ethRpcBatchCalls,
   arbRpcBatchCalls,
   testnet,
+  devnet,
   projectId,
 }: ConfigParams) => {
-  const arb = testnet ? arbitrumSepolia : arbitrum;
-  const eth = testnet ? sepolia : mainnet;
+  const isTestnet = testnet || !!devnet;
+  const arb = devnet?.chain ?? (testnet ? arbitrumSepolia : arbitrum);
+  const eth = isTestnet ? sepolia : mainnet;
 
   const transports = {
     [arb.id]: http(
-      arbRpcUrl ?? arb.rpcUrls.default.http[0],
+      (devnet ? devnet.rpcUrl : arbRpcUrl) ?? arb.rpcUrls.default.http[0],
       arbRpcBatchCalls ? batchConfig : undefined
     ),
     [eth.id]: http(
-      ethRpcUrl || (testnet ? eth.rpcUrls.default.http[0] : MAINNET_DEFAULT_RPC_URL),
+      ethRpcUrl || (isTestnet ? eth.rpcUrls.default.http[0] : MAINNET_DEFAULT_RPC_URL),
       ethRpcBatchCalls ? batchConfig : undefined
     ),
   };
@@ -225,9 +235,18 @@ const createConfig = ({
 
   config.componentLibrary = componentLibrary;
 
-  config.tokens = testnet
-    ? [tokenDetailsArbitrumSepolia, tokenDetailsEthereumSepolia]
-    : [tokenDetailsArbitrum, tokenDetailsEthereum, tokenDetailsWOXENEthereum];
+  config.tokens = devnet
+    ? [
+        {
+          ...tokenDetailsArbitrumSepolia,
+          tokenAddress: devnet.tokenAddress,
+          network: { ...tokenDetailsArbitrumSepolia.network, id: arb.id, name: arb.name },
+        },
+        tokenDetailsEthereumSepolia,
+      ]
+    : testnet
+      ? [tokenDetailsArbitrumSepolia, tokenDetailsEthereumSepolia]
+      : [tokenDetailsArbitrum, tokenDetailsEthereum, tokenDetailsWOXENEthereum];
 
   return config;
 };

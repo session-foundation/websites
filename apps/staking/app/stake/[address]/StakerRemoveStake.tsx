@@ -1,15 +1,16 @@
 import { SubmitRemoveFunds } from '@/app/stake/[address]/SubmitRemoveFunds';
 import { SubmitRemoveFundsVesting } from '@/app/stake/[address]/SubmitRemoveFundsVesting';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
 import useRelativeTime from '@/hooks/useRelativeTime';
 import {
   BLOCK_TIME_MS,
-  SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT,
+  SESSION_NODE,
   SESSION_NODE_TIME,
   SESSION_NODE_TIME_STATIC,
+  STAKING_CHAIN,
 } from '@/lib/constants';
-import { NEXT_PUBLIC_TESTNET } from '@/lib/env';
 import { formatLocalizedTimeFromSeconds } from '@/lib/locale-client';
 import logger from '@/lib/logger';
 import { useUser } from '@/providers/user-provider';
@@ -24,14 +25,13 @@ import { safeTrySync } from '@session/util-js/try';
 import { useBlockNumber } from '@session/wallet/hooks/useBlockNumber';
 import { useTranslations } from 'next-intl';
 import { type Dispatch, type SetStateAction, useMemo, useState } from 'react';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
 
 const useWithdrawableStake = ({
   contract,
   address,
 }: { contract: ContributionContract; address?: EthereumAddress }) => {
   const { data: blockNumber } = useBlockNumber({
-    chainId: NEXT_PUBLIC_TESTNET ? arbitrumSepolia.id : arbitrum.id,
+    chainId: STAKING_CHAIN.id,
   });
   const withdrawableBlock = useMemo(() => {
     const contributionEvent = contract.events.find(
@@ -112,7 +112,9 @@ export function StakerRemoveStake({
     return amount;
   }, [contributor]);
 
-  const isSmallContributor = contributorStakeAmount < SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT;
+  const token = useGatedToken();
+  const smallContributorAmount = token.requirement / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
+  const isSmallContributor = contributorStakeAmount < smallContributorAmount;
 
   const handleRemoveStake = () => {
     setIsSubmitting(true);

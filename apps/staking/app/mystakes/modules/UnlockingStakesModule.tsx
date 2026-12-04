@@ -2,11 +2,11 @@
 
 import type { AddressModuleProps } from '@/app/mystakes/modules/types';
 import { ModuleDynamicQueryText } from '@/components/ModuleDynamic';
+import { TokenAmountList, amountsOf } from '@/components/TokenAmounts';
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { DYNAMIC_MODULE, URL } from '@/lib/constants';
 import { externalLink } from '@/lib/locale-defaults';
 import type { QUERY_STATUS } from '@/lib/query';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import { Module, ModuleTitleDynamic, ModuleTooltip } from '@session/ui/components/Module';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
@@ -26,14 +26,9 @@ export default function UnlockingStakesModule(params?: AddressModuleProps) {
     [params?.addressOverride, connectedAddress]
   );
 
-  const { timeLockedStakes, refetch, status, enabled } = useNetworkBalances({
+  const { byToken, refetch, status, enabled } = useNetworkBalances({
     addressOverride: address,
   });
-
-  const formattedTotalRewardsAmount = formatSENTBigInt(
-    timeLockedStakes,
-    DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS
-  );
 
   return (
     <Module>
@@ -58,7 +53,10 @@ export default function UnlockingStakesModule(params?: AddressModuleProps) {
           refetch,
         }}
       >
-        {formattedTotalRewardsAmount}
+        <TokenAmountList
+          amounts={amountsOf(byToken, 'timeLockedStakes')}
+          decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS}
+        />
       </ModuleDynamicQueryText>
     </Module>
   );

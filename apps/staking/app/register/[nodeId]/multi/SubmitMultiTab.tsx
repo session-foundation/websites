@@ -1,5 +1,6 @@
 import {
   type MultiRegistrationFormSchema,
+  tokenAmountsFor,
   useRegistrationWizard,
 } from '@/app/register/[nodeId]/Registration';
 import { isValidReservedSlots } from '@/app/register/[nodeId]/multi/ReserveSlotsInputTab';
@@ -11,9 +12,11 @@ import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import type { ErrorBoxProps } from '@/components/Error/ErrorBox';
 import { ReservedStakesTable } from '@/components/ReservedStakesTable';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { useNetworkStatus } from '@/components/StatusBar';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
+import { useContractReuse } from '@/hooks/useContractReuse';
 import useContributeStakeToOpenNode, {
   type UseContributeStakeToOpenNodeParams,
 } from '@/hooks/useContributeStakeToOpenNode';
@@ -21,10 +24,14 @@ import useCreateOpenNodeRegistration, {
   type UseCreateOpenNodeContractParams,
 } from '@/hooks/useCreateOpenNodeRegistration';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
+import useReuseContractRegistration, {
+  type UseReuseContractRegistrationParams,
+} from '@/hooks/useReuseContractRegistration';
 import { BACKEND, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
 import {
+  formatDate,
   formatLocalizedRelativeTimeToNowClient,
   formatPercentage,
   useDecimalDelimiter,
@@ -33,10 +40,10 @@ import {
 import { externalLink } from '@/lib/locale-defaults';
 import { getContributionContractBySnKey } from '@/lib/queries/getContributionContractBySnKey';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { SENT_DECIMALS, SENT_SYMBOL, getContractErrorName } from '@session/contracts';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import { getContractErrorName } from '@session/contracts';
 import { useCreateOpenNodeFeeEstimate } from '@session/contracts/hooks/ServiceNodeContributionFactory';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { formatTokenBigInt, useStakingTokenBalance } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import {
   type ContributionContract,
@@ -50,12 +57,13 @@ import { Form, FormErrorMessage } from '@session/ui/ui/form';
 import { AlertTooltip, Tooltip } from '@session/ui/ui/tooltip';
 import { isEthereumAddress } from '@session/util-crypto/keys';
 import { stringToBigInt } from '@session/util-crypto/maths';
+import { collapseString } from '@session/util-crypto/string';
 import { safeTrySync, safeTrySyncWithFallback } from '@session/util-js/try';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
-import { useEffect, useMemo, useState } from 'react';
-import { isAddress } from 'viem';
+import Link from 'next/link';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type Address, getAddress, isAddress } from 'viem';
 
 export function SubmitMultiTab() {
   const [creationParams, setCreationParams] = useState<UseCreateOpenNodeContractParams | null>(
@@ -65,14 +73,32 @@ export function SubmitMultiTab() {
     UseContributeStakeToOpenNodeParams,
     'contractAddress'
   > | null>(null);
+  /** The operator's contract this registration takes over, fixed when it is confirmed */
+  const [reuseAddress, setReuseAddress] = useState<Address | null>(null);
+  /** The operator's contract for the node that the deployment leaves alone, fixed when it is confirmed */
+  const [unusableAddress, setUnusableAddress] = useState<Address | null>(null);
 
-  const { props, setIsSubmitting, formMulti, address } = useRegistrationWizard();
+  const { props, setIsSubmitting, formMulti, address, grandfathered, grandfatheredBeneficiary } =
+    useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const amounts = tokenAmountsFor(stakingToken);
+  const {
+    reusable,
+    blocking,
+    unusable,
+    isLoading: isLoadingReuse,
+  } = useContractReuse({
+    operator: address,
+    nodePubKey: props.ed25519PubKey,
+    stakingToken,
+  });
+  const { value: balanceValue, formatted: balance } = useStakingTokenBalance(stakingToken);
+  const formatAmount = (amount: bigint | null | undefined) =>
+    formatTokenBigInt(amount, stakingToken, 0);
 
   const { enabled: isReservedSlotsDisabled } = useRemoteFeatureFlagQuery(
     REMOTE_FEATURE_FLAG.DISABLE_NODE_REGISTRATION_RESERVED
   );
-
-  const { balance, value: balanceValue } = useWalletTokenBalance();
 
   const decimalDelimiter = useDecimalDelimiter();
 
@@ -106,8 +132,9 @@ export function SubmitMultiTab() {
       reservedContributors,
       fee,
       autoStart,
+      lane: stakingToken.lane,
     };
-  }, [props, operatorFee, autoStart, reservedContributors]);
+  }, [props, operatorFee, autoStart, reservedContributors, stakingToken]);
 
   const formattedPreparedAtDate = useFormatDate(props.preparedAt, {
     dateStyle: 'full',
@@ -167,7 +194,7 @@ export function SubmitMultiTab() {
       }
 
       const [errBigInt, stakeAmount] = safeTrySync(() =>
-        stringToBigInt(data.stakeAmount, SENT_DECIMALS)
+        stringToBigInt(data.stakeAmount, amounts.decimals)
       );
 
       if (errBigInt) {
@@ -178,13 +205,17 @@ export function SubmitMultiTab() {
         return;
       }
 
-      if (!isValidReservedSlots(data.reservedContributors)) {
+      if (!isValidReservedSlots(data.reservedContributors, amounts.fullStake)) {
         formMulti.setError('root', {
           type: 'manual',
           message: dictReservedSlots('validation.invalidReservedSlots'),
         });
         return;
       }
+
+      if (blocking) return;
+      setReuseAddress(reusable);
+      setUnusableAddress(unusable);
 
       setCreationParams({
         blsPubKey: props.blsKey,
@@ -194,6 +225,7 @@ export function SubmitMultiTab() {
         reservedContributors: data.reservedContributors,
         fee: operatorFee,
         autoStart: data.autoActivate,
+        lane: stakingToken.lane,
       });
 
       setStakingParams({
@@ -253,28 +285,46 @@ export function SubmitMultiTab() {
           trailingChars={4}
           className="font-semibold"
         />
-        <RegistrationEditButton
-          aria-label={dictRegistrationShared('buttonEditField.aria')}
-          data-testid={ButtonDataTestId.Registration_Submit_Multi_Edit_Rewards_Address}
-          tab={REG_TAB.REWARDS_ADDRESS_INPUT_MULTI}
-        />
+        {grandfatheredBeneficiary ? null : (
+          <RegistrationEditButton
+            aria-label={dictRegistrationShared('buttonEditField.aria')}
+            data-testid={ButtonDataTestId.Registration_Submit_Multi_Edit_Rewards_Address}
+            tab={REG_TAB.REWARDS_ADDRESS_INPUT_MULTI}
+          />
+        )}
       </ActionModuleRow>
+      {grandfatheredBeneficiary && grandfathered ? (
+        <ActionModuleRow
+          label={dictSubmit('grandfatheredDeadline')}
+          tooltip={dictSubmit('grandfatheredDeadlineDescription', {
+            symbol: stakingToken.symbol,
+          })}
+        >
+          <span className="font-semibold">
+            {formatDate(new Date(Number(grandfathered.expiry) * 1000), {
+              dateStyle: 'long',
+              timeStyle: 'short',
+            })}
+          </span>
+        </ActionModuleRow>
+      ) : null}
       <ActionModuleRow
         label={dictShared('stakeAmount')}
-        tooltip={dictShared('stakeAmountDescription')}
+        tooltip={dictShared('stakeAmountDescription', { tokenSymbol: stakingToken.symbol })}
       >
         <span className="inline-flex items-center gap-1.5">
           {balanceValue !== undefined &&
-          balanceValue < stringToBigInt(watchedStakeAmount, SENT_DECIMALS) ? (
+          balanceValue < stringToBigInt(watchedStakeAmount, amounts.decimals) ? (
             <AlertTooltip
               tooltipContent={dictShared('notEnoughTokensAlert', {
+                tokenSymbol: stakingToken.symbol,
                 walletAmount: balance,
-                tokenAmount: formatSENTBigInt(stringToBigInt(watchedStakeAmount, SENT_DECIMALS), 0),
+                tokenAmount: formatAmount(stringToBigInt(watchedStakeAmount, amounts.decimals)),
               })}
             />
           ) : null}
           <span className="font-semibold">
-            {watchedStakeAmount} {SENT_SYMBOL}
+            {watchedStakeAmount} {stakingToken.symbol}
           </span>
         </span>
         <RegistrationEditButton
@@ -322,6 +372,7 @@ export function SubmitMultiTab() {
         {hasReservedSlots ? (
           <div className="flex w-full flex-col gap-2">
             <ReservedStakesTable
+              token={stakingToken}
               reservedStakes={formMulti.watch('reservedContributors')}
               className="my-2 w-full"
               actionButton={
@@ -351,7 +402,7 @@ export function SubmitMultiTab() {
                 formMulti.setValue('reservedContributors', [
                   {
                     addr: address,
-                    amount: stringToBigInt(watchedStakeAmount, SENT_DECIMALS, decimalDelimiter),
+                    amount: stringToBigInt(watchedStakeAmount, amounts.decimals, decimalDelimiter),
                   },
                 ]);
               }}
@@ -359,6 +410,7 @@ export function SubmitMultiTab() {
           </>
         )}
       </ActionModuleRow>
+      <ContractRow reusable={reusable} isLoading={isLoadingReuse} />
       <ActionModuleFeeAccordionRow
         label={dictFee('networkFee')}
         tooltip={
@@ -370,26 +422,11 @@ export function SubmitMultiTab() {
             href={URL.GAS_INFO}
           />
         }
-        fees={[
-          {
-            label: dictSubmit('deployCost'),
-            fee: feeFormattedDeploy,
-            tooltip: formulaDeploy,
-          },
-          /** TODO: implement proxy approval fee estimate once available from backend */
-          {
-            label: dictSubmit('proxyApprovalCost'),
-            fee: null,
-            tooltip: 'Unable to estimate network fee.',
-          },
-          /** TODO: implement contribute funds fee estimate once available from backend */
-          {
-            label: dictSubmit('contributeFundsCost'),
-            fee: null,
-            tooltip: 'Unable to estimate network fee.',
-          },
-        ]}
-        totalFee={feeFormattedDeploy}
+        {...registrationFees({
+          dict: dictSubmit,
+          reusing: !!reusable,
+          deploy: { fee: feeFormattedDeploy, tooltip: formulaDeploy },
+        })}
         hasMissingEstimatesTooltipContent={dictFee('missingFees')}
         gasHighShowTooltip={gasHighShowTooltip}
         gasHighTooltip={
@@ -407,9 +444,11 @@ export function SubmitMultiTab() {
           onSubmit={formMulti.handleSubmit(onSubmit)}
           className={cn(creationParams ? 'hidden' : '')}
         >
+          <BlockedByOtherOperator contract={blocking} />
           <WalletInteractionButtonWithLocales
             type="submit"
             className="w-full"
+            disabled={!!blocking || isLoadingReuse}
             data-testid={ButtonDataTestId.Registration_Submit_Multi_Confirm}
             aria-label={dictRegistrationShared('buttonConfirmAndStake.aria')}
           >
@@ -420,20 +459,133 @@ export function SubmitMultiTab() {
       </Form>
       <ErrorBoundary errorComponent={ErrorMulti}>
         {creationParams && stakingParams ? (
-          <SubmitMulti creationParams={creationParams} stakingParams={stakingParams} />
+          <SubmitMultiFlow
+            creationParams={creationParams}
+            stakingParams={stakingParams}
+            reuseAddress={reuseAddress}
+            unusableAddress={unusableAddress}
+          />
         ) : null}
       </ErrorBoundary>
     </div>
   );
 }
 
+/** The contract the registration uses: one of the operator's idle contracts, or a new one. */
+function ContractRow({ reusable, isLoading }: { reusable: Address | null; isLoading: boolean }) {
+  const dict = useTranslations('actionModules.registration.submitMulti');
+  if (isLoading) return null;
+  return (
+    <ActionModuleRow label={dict('contract')} tooltip={dict('contractDescription')}>
+      <span className="font-semibold" data-testid={SpecialDataTestId.Registration_Contract}>
+        {reusable
+          ? dict('contractReused', { address: collapseString(getAddress(reusable), 6, 4) })
+          : dict('contractNew')}
+      </span>
+    </ActionModuleRow>
+  );
+}
+
+/** Another operator's contract for this node holds contributions: its operator has to reset it first. */
+function BlockedByOtherOperator({
+  contract,
+}: { contract: { address: Address; operator_address: Address } | null }) {
+  const dict = useTranslations('actionModules.registration.submitMulti');
+  if (!contract) return null;
+  return (
+    <div
+      className="mb-3 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+      data-testid={SpecialDataTestId.Registration_Blocked_By_Other_Operator}
+    >
+      {dict.rich('blockedByOtherOperator', {
+        operator: collapseString(getAddress(contract.operator_address), 6, 4),
+        link: (chunks) => (
+          <Link href={`/stake/${contract.address}`} className="text-session-green underline">
+            {chunks}
+          </Link>
+        ),
+      })}
+    </div>
+  );
+}
+
+/** The network fee lines: a reused contract has no deployment, and one call sets it up and contributes. */
+function registrationFees({
+  dict,
+  reusing,
+  deploy,
+}: {
+  dict: ReturnType<typeof useTranslations<'actionModules.registration.submitMulti'>>;
+  reusing: boolean;
+  deploy: { fee: string | null; tooltip: ReactNode };
+}) {
+  const deployLine = reusing ? [] : [{ label: dict('deployCost'), ...deploy }];
+  return {
+    fees: [
+      ...deployLine,
+      /** TODO: implement proxy approval fee estimate once available from backend */
+      { label: dict('proxyApprovalCost'), fee: null, tooltip: 'Unable to estimate network fee.' },
+      /** TODO: implement contribute funds fee estimate once available from backend */
+      {
+        label: dict(reusing ? 'reuseCost' : 'contributeFundsCost'),
+        fee: null,
+        tooltip: 'Unable to estimate network fee.',
+      },
+    ],
+    totalFee: reusing ? null : deploy.fee,
+  };
+}
+
+/** The submission once confirmed: on the operator's idle contract, or on a new one. */
+function SubmitMultiFlow({
+  creationParams,
+  stakingParams,
+  reuseAddress,
+  unusableAddress,
+}: {
+  creationParams: UseCreateOpenNodeContractParams;
+  stakingParams: Omit<UseContributeStakeToOpenNodeParams, 'contractAddress'>;
+  reuseAddress: Address | null;
+  unusableAddress: Address | null;
+}) {
+  const stakingToken = useGatedToken();
+  if (reuseAddress) {
+    return (
+      <SubmitMultiReuse
+        params={{
+          ...creationParams,
+          contractAddress: reuseAddress,
+          tokenAddress: stakingToken.address,
+          beneficiary: stakingParams.beneficiary,
+          amount: stakingParams.stakeAmount,
+        }}
+      />
+    );
+  }
+  return (
+    <SubmitMulti
+      creationParams={creationParams}
+      stakingParams={stakingParams}
+      unusableAddress={unusableAddress}
+    />
+  );
+}
+
 export function getNonFinalizedLatestDeployedContributorContract(
-  data?: Awaited<ReturnType<typeof getContributionContractBySnKey>>['data']
+  data?: Awaited<ReturnType<typeof getContributionContractBySnKey>>['data'],
+  /** Only a contract of this operator's: another operator's contract for the node isn't this registration's */
+  operator?: string,
+  /** A contract of the operator's that the registration can't use (see `unusableNodeContract`) */
+  unusableAddress?: string | null
 ): ContributionContract | null {
   const [err, contract] = safeTrySync(() => data?.contract);
   if (err || !contract) return null;
 
   if (contract.status === CONTRIBUTION_CONTRACT_STATUS.Finalized) return null;
+  if (operator && contract.operator_address.toLowerCase() !== operator.toLowerCase()) return null;
+  if (unusableAddress && contract.address.toLowerCase() === unusableAddress.toLowerCase()) {
+    return null;
+  }
 
   return contributionContractSchema.safeParse(contract).success
     ? (contract as ContributionContract)
@@ -471,11 +623,14 @@ export function getNonFinalizedLatestDeployedContributorContract(
 function SubmitMulti({
   creationParams,
   stakingParams,
+  unusableAddress,
 }: {
   creationParams: UseCreateOpenNodeContractParams;
   stakingParams: Omit<UseContributeStakeToOpenNodeParams, 'contractAddress'>;
+  unusableAddress: Address | null;
 }) {
   const dict = useTranslations('actionModules.registration.submitMulti');
+  const tokenValues = { tokenSymbol: useGatedToken().symbol };
   const dictShared = useTranslations('actionModules.shared');
   const { setIsSubmitting, setIsSuccess, changeTab, setIsError, setContract, address } =
     useRegistrationWizard();
@@ -527,7 +682,14 @@ function SubmitMulti({
       enabled: isDeployed || !isCreateNodeEnabled,
       /** Starts fetching after the contract is deployed. Refetches until a non-finalized contract is found. */
       refetchInterval: (query) => {
-        if (getNonFinalizedLatestDeployedContributorContract(query.state.data)) return false;
+        if (
+          getNonFinalizedLatestDeployedContributorContract(
+            query.state.data,
+            address,
+            unusableAddress
+          )
+        )
+          return false;
         return BACKEND.MULTI_REGISTRATION_SN_POLL_INTERVAL_MS;
       },
       gcTime: Number.POSITIVE_INFINITY,
@@ -544,7 +706,10 @@ function SubmitMulti({
     isFetching: isFetchingFetchContractDetailsAfterDeploy || isFetchingFetchContractDetails,
   });
 
-  const contract = useMemo(() => getNonFinalizedLatestDeployedContributorContract(data), [data]);
+  const contract = useMemo(
+    () => getNonFinalizedLatestDeployedContributorContract(data, address, unusableAddress),
+    [data, address, unusableAddress]
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Don't include setters
   useEffect(() => {
@@ -741,18 +906,18 @@ function SubmitMulti({
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('approve.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('approve.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('approve.success'),
+              [PROGRESS_STATUS.IDLE]: dict('approve.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('approve.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('approve.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: approveErrorMessage,
             },
             status: Math.min(allowanceReadStatus, approveWriteStatus),
           },
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('contribute.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('contribute.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success'),
+              [PROGRESS_STATUS.IDLE]: dict('contribute.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('contribute.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('contribute.success', tokenValues),
               [PROGRESS_STATUS.ERROR]: contributeFundsErrorMessage,
             },
             status: Math.min(
@@ -768,6 +933,106 @@ function SubmitMulti({
         disabled={!isError}
         variant="outline"
         onClick={handleRetry}
+        data-testid={ButtonDataTestId.Register_Submit_Multi_Retry}
+      >
+        {dictShared('retry')}
+      </WalletInteractionButtonWithLocales>
+    </div>
+  );
+}
+
+/** The registration on an idle contract of the operator's: approve, then reset it and contribute. */
+function SubmitMultiReuse({ params }: { params: UseReuseContractRegistrationParams }) {
+  const dict = useTranslations('actionModules.registration.submitMulti');
+  const dictShared = useTranslations('actionModules.shared');
+  const { setIsSubmitting, setIsSuccess, changeTab, setIsError, setContract, setReusedContract } =
+    useRegistrationWizard();
+  const tokenValues = { tokenSymbol: useGatedToken().symbol };
+
+  const {
+    register,
+    retry,
+    allowanceReadStatus,
+    approveStatus,
+    reuseStatus,
+    approveErrorMessage,
+    reuseErrorMessage,
+    error,
+  } = useReuseContractRegistration(params);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: starts once, on mount
+  useEffect(() => {
+    // The success step reads the reused contract by its address: by the node's key the backend gives
+    // the latest deployed contract, which a reused one isn't.
+    setContract(null);
+    setReusedContract(params.contractAddress);
+    setIsSubmitting(true);
+    register();
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on success
+  useEffect(() => {
+    if (reuseStatus === PROGRESS_STATUS.SUCCESS) {
+      setIsSubmitting(false);
+      setIsSuccess(true);
+      changeTab(REG_TAB.SUCCESS_MULTI);
+    }
+  }, [reuseStatus]);
+
+  const isError =
+    allowanceReadStatus === PROGRESS_STATUS.ERROR ||
+    approveStatus === PROGRESS_STATUS.ERROR ||
+    reuseStatus === PROGRESS_STATUS.ERROR;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on error
+  useEffect(() => {
+    if (!isError) return;
+    setIsSubmitting(false);
+    // As for a new contract: an error the operator can't retry past goes to the error boundary.
+    if (error && !recoverableErrors.has(getContractErrorName(error))) {
+      setIsError(true);
+      throw error;
+    }
+  }, [isError]);
+
+  return (
+    <div>
+      <Typography variant="h3" className="text-start">
+        {dictShared('progress')}
+      </Typography>
+      <Progress
+        steps={[
+          {
+            text: {
+              [PROGRESS_STATUS.IDLE]: dict('approve.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('approve.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict('approve.success', tokenValues),
+              [PROGRESS_STATUS.ERROR]: approveErrorMessage,
+            },
+            status: Math.min(allowanceReadStatus, approveStatus),
+          },
+          {
+            text: {
+              [PROGRESS_STATUS.IDLE]: dict('reuse.idle', tokenValues),
+              [PROGRESS_STATUS.PENDING]: dict('reuse.pending', tokenValues),
+              [PROGRESS_STATUS.SUCCESS]: dict.rich('reuse.success', {
+                ...tokenValues,
+                link: externalLink(`/explorer/arbitrum/address/${params.contractAddress}`),
+              }),
+              [PROGRESS_STATUS.ERROR]: reuseErrorMessage,
+            },
+            status: Math.min(reuseStatus, Math.max(approveStatus, PROGRESS_STATUS.IDLE)),
+          },
+        ]}
+      />
+      <WalletInteractionButtonWithLocales
+        className={cn('w-full', !isError && 'hidden')}
+        disabled={!isError}
+        variant="outline"
+        onClick={() => {
+          setIsSubmitting(true);
+          retry();
+        }}
         data-testid={ButtonDataTestId.Register_Submit_Multi_Retry}
       >
         {dictShared('retry')}

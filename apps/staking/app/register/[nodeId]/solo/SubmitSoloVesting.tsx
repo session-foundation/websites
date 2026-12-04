@@ -1,4 +1,5 @@
 import { useSubmitSolo } from '@/app/register/[nodeId]/solo/useSubmitSolo';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import type { UseRegisterNodeParams } from '@/hooks/useRegisterNode';
 import useRegisterNodeVesting from '@/hooks/useRegisterNodeVesting';
@@ -17,6 +18,8 @@ import { isAddress } from 'viem';
 export function SubmitSoloVesting({ params }: { params: UseRegisterNodeParams }) {
   const dict = useTranslations('actionModules.registration.submitSolo');
   const dictShared = useTranslations('actionModules.shared');
+  // A vesting contract stakes SESH: the gated token is SESH here.
+  const stakingToken = useGatedToken();
 
   const vestingContractAddress = useActiveVestingContractAddress();
 
@@ -80,6 +83,8 @@ export function SubmitSoloVesting({ params }: { params: UseRegisterNodeParams })
         confirmationType: CONFIRMATION_TYPE.REGISTRATION,
         estimatedConfirmationTimestampMs: confirmedTimestamp,
         confirmationOwner: vestingContractAddress,
+        stakingToken: stakingToken.address,
+        stakeAmount: stakingToken.requirement.toString(),
       });
       setConfirmTimestampMs(confirmedTimestamp);
     }

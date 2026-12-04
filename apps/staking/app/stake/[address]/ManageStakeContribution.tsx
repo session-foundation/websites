@@ -5,6 +5,7 @@ import { SubmitContributeFunds } from '@/app/stake/[address]/SubmitContributeFun
 import { ActionModuleRow } from '@/components/ActionModule';
 import { EthereumAddressField } from '@/components/Form/EthereumAddressField';
 import { StakeAmountField } from '@/components/Form/StakeAmountField';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { useBannedRewardsAddresses } from '@/hooks/useBannedRewardsAddresses';
 import type { UseContributeStakeToOpenNodeParams } from '@/hooks/useContributeStakeToOpenNode';
@@ -15,8 +16,7 @@ import { useUser } from '@/providers/user-provider';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SENT_DECIMALS } from '@session/contracts';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { EditButton } from '@session/ui/components/EditButton';
 import { cn } from '@session/ui/lib/utils';
@@ -87,7 +87,14 @@ export function ManageStakeContribution({
     return amount;
   }, [contributor]);
 
-  const { maxStake: maxStakeNew } = getContributionRangeFromContributors(contract.contributors);
+  const token = useGatedToken();
+  const decimals = token.decimals;
+  const formatNoRounding = (amount: bigint) => formatTokenBigInt(amount, token, decimals);
+
+  const { maxStake: maxStakeNew } = getContributionRangeFromContributors(
+    contract.contributors,
+    token.requirement
+  );
 
   const minStake = contributorStakeAmount;
   const maxStake = contributorStakeAmount + maxStakeNew;
@@ -101,8 +108,9 @@ export function ManageStakeContribution({
       underMinMessage: dictionaryStakeAmount('reduceForbidden'),
       underMinOperatorMessage: dictionaryStakeAmount('reduceForbidden'),
       overMaxMessage: dictionaryStakeAmount('overMax', {
-        max: formatSENTBigIntNoRounding(maxStake),
+        max: formatNoRounding(maxStake),
       }),
+      decimals,
     },
     rewardsAddress: {
       required: !!vestingContract,
@@ -114,7 +122,7 @@ export function ManageStakeContribution({
     resolver: zodResolver(formSchema),
     defaultValues: {
       rewardsAddress: contributor?.beneficiary_address ?? '',
-      stakeAmount: bigIntToString(contributorStakeAmount, SENT_DECIMALS, decimalDelimiter),
+      stakeAmount: bigIntToString(contributorStakeAmount, decimals, decimalDelimiter),
     },
     reValidateMode: 'onChange',
     mode: 'onChange',
@@ -123,11 +131,11 @@ export function ManageStakeContribution({
   const watchedStakeAmount = form.watch('stakeAmount');
 
   const watchedStakeAmountBigInt = useMemo(() => {
-    const [err, amount] = safeTrySync(() => stringToBigInt(watchedStakeAmount, SENT_DECIMALS));
+    const [err, amount] = safeTrySync(() => stringToBigInt(watchedStakeAmount, decimals));
     if (err) return null;
 
     return amount;
-  }, [watchedStakeAmount]);
+  }, [watchedStakeAmount, decimals]);
 
   const additionalStakeAmount = useMemo(() => {
     if (!watchedStakeAmountBigInt || !contributorStakeAmount) return 0n;
@@ -195,7 +203,7 @@ export function ManageStakeContribution({
           label={dictionary('stakeAmountAdditional')}
           tooltip={dictionary('stakeAmountAdditionalDescription')}
         >
-          <span className="font-semibold">{formatSENTBigIntNoRounding(additionalStakeAmount)}</span>
+          <span className="font-semibold">{formatNoRounding(additionalStakeAmount)}</span>
           <EditButton
             onClick={handleEdit}
             disabled={isSubmitting}
@@ -222,8 +230,10 @@ export function ManageStakeContribution({
                 ref={stakeAmountRef}
                 minStake={minStake}
                 maxStake={maxStake}
+                alreadyStaked={contributorStakeAmount}
                 watchedStakeAmount={form.watch('stakeAmount')}
                 field={field}
+                token={token}
                 dataTestId={InputDataTestId.Stake_Manage_Stake_Stake_Amount}
                 dataTestIds={{
                   buttonMin: ButtonDataTestId.Stake_Manage_Stake_Stake_Amount_Min,
@@ -267,6 +277,7 @@ export function ManageStakeContribution({
       </Form>
       {!isOperator && stakingParams && !acceptedTopUpNotice ? (
         <StakeNotice
+          token={token}
           onContinue={() => setAcceptedTopUpNotice(true)}
           onCancel={() => {
             setStakingParams(null);

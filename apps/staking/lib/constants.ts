@@ -5,11 +5,21 @@ import {
   REG_TAB,
   type UserSelectableRegistrationMode,
 } from '@/app/register/[nodeId]/types';
+import { localDevnet, sessionDevnet } from '@session/contracts/chains';
 import { Social, type SocialLink } from '@session/ui/components/SocialLinkList';
 import { getEnvironmentTaggedDomain } from '@session/util-js/env';
 import type { WalletSheetSettingDetails } from '@session/wallet/components/WalletUserSheet';
-import { NEXT_PUBLIC_TESTNET } from './env';
+import { arbitrum, arbitrumSepolia } from 'viem/chains';
+import { NEXT_PUBLIC_DEVNET, NEXT_PUBLIC_DEVNET_MODE, NEXT_PUBLIC_TESTNET } from './env';
 import type { LocaleKey } from './locale-util';
+
+export const DEVNET_CHAIN = NEXT_PUBLIC_DEVNET_MODE === 'local' ? localDevnet : sessionDevnet;
+
+export const STAKING_CHAIN = NEXT_PUBLIC_DEVNET
+  ? DEVNET_CHAIN
+  : NEXT_PUBLIC_TESTNET
+    ? arbitrumSepolia
+    : arbitrum;
 
 export const BASE_URL = `https://${getEnvironmentTaggedDomain('stake')}.getsession.org`;
 
@@ -162,11 +172,11 @@ export enum SESSION_NODE {
 }
 
 /** 25,000 SESH  */
-export const SESSION_NODE_FULL_STAKE_AMOUNT = 25_000_000000000n;
-export const SESSION_NODE_MIN_STAKE_MULTI_OPERATOR = SESSION_NODE_FULL_STAKE_AMOUNT / 4n;
-export const SESSION_NODE_MIN_STAKE_SOLO_OPERATOR = SESSION_NODE_FULL_STAKE_AMOUNT;
-export const SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT =
-  SESSION_NODE_FULL_STAKE_AMOUNT / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
+export const SESH_FULL_STAKE_AMOUNT = 25_000_000000000n;
+export const SESH_MIN_STAKE_MULTI_OPERATOR = SESH_FULL_STAKE_AMOUNT / 4n;
+export const SESH_MIN_STAKE_SOLO_OPERATOR = SESH_FULL_STAKE_AMOUNT;
+export const SESH_SMALL_CONTRIBUTOR_AMOUNT =
+  SESH_FULL_STAKE_AMOUNT / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
 
 export enum SESSION_NODE_TIME_STATIC {
   /** 30 days in seconds */
@@ -199,11 +209,14 @@ export const SESSION_NODE_TIME = (chainId?: number) =>
 
 export enum DYNAMIC_MODULE {
   /** The number of decimal places to round SENT values to */
-  SENT_ROUNDED_DECIMALS = 2,
+  ROUNDED_DECIMALS = 2,
 }
 
 const MEDIAN_GAS_PRICE_ARBITRUM_ONE_2024 = 67681024783n;
 const MEDIAN_GAS_PRICE_ARBITRUM_SEPOLIA_2024 = 1082870990n;
+
+/** The network's hard fork from which it takes stakes in the new token. */
+export const NEW_TOKEN_HARD_FORK = 23;
 
 export const HANDRAIL_THRESHOLD = {
   /** 0.5 SESH */

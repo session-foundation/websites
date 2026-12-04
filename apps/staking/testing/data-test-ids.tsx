@@ -147,6 +147,12 @@ export enum ButtonDataTestId {
   Stake_Notice_Cancel = 'button:stake-notice-cancel',
   Unstake_Operator_Notice_Continue = 'button:unstake-operator-notice-continue',
   My_Stakes_Settings = 'button:stake-manage-stake-settings',
+  Closed_By_Upgrade_Action = 'button:closed-by-upgrade-action',
+  Price_Token_Sesh = 'button:price-token-sesh',
+  Price_Token_New = 'button:price-token-new',
+  My_Stakes_Token_Filter_All = 'button:my-stakes-token-filter-all',
+  My_Stakes_Token_Filter_Sesh = 'button:my-stakes-token-filter-sesh',
+  My_Stakes_Token_Filter_New = 'button:my-stakes-token-filter-new',
 }
 
 export enum InputDataTestId {
@@ -170,6 +176,8 @@ export enum SwitchDataTestId {
 export enum RadioDataTestId {
   Registration_Start_Radio_Express = 'radio:registration-start-radio-express',
   Registration_Start_Radio_Guided = 'radio:registration-start-radio-guided',
+  Registration_Start_Radio_Token_Sesh = 'radio:registration-start-radio-token-sesh',
+  Registration_Start_Radio_Token_New = 'radio:registration-start-radio-token-new',
 }
 
 export enum CheckboxDataTestId {
@@ -178,6 +186,14 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Closed_By_Upgrade_Banner = 'special:closed-by-upgrade-banner',
+  Sesh_Return_Deadline = 'special:sesh-return-deadline',
+  Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
+  Get_New_Token_Note = 'special:get-new-token-note',
+  Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
+  Registration_Contract = 'special:registration-contract',
+  Registration_Blocked_By_Other_Operator = 'special:registration-blocked-by-other-operator',
+  My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',
   Mainnet_Link = 'special:mainnet-link',
 }
 
