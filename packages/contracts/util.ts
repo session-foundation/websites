@@ -7,9 +7,30 @@ import {
   encodePacked,
   formatUnits,
   parseUnits,
+  toFunctionSelector,
 } from 'viem';
 import type { WriteContractErrorType } from 'wagmi/actions';
+import { ServiceNodeContributionAbi } from './abis/ServiceNodeContribution';
+import { ServiceNodeRewardsAbi } from './abis/ServiceNodeRewards';
 import { SENT_DECIMALS } from './constants';
+
+let errorsBySelector: Map<string, string> | undefined;
+
+/**
+ * The errors of the contracts a call can create or reach, by selector: a contribution contract's
+ * constructor reverts inside the factory's `deploy`, whose ABI doesn't have its errors.
+ */
+function nestedErrorName(selector: string) {
+  errorsBySelector ??= new Map(
+    [...ServiceNodeContributionAbi, ...ServiceNodeRewardsAbi]
+      .filter((item) => item.type === 'error')
+      .map((item) => [
+        toFunctionSelector(`${item.name}(${item.inputs.map((input) => input.type).join(',')})`),
+        item.name,
+      ])
+  );
+  return errorsBySelector.get(selector.toLowerCase());
+}
 
 /**
  * Formats a value of type `bigint` as a string, using the {@link formatUnits} function and the {@link SENT_DECIMALS} constant.
@@ -86,6 +107,15 @@ export function getContractErrorName(
         }
       }
     }
+  }
+
+  if (
+    error?.cause &&
+    typeof error.cause === 'object' &&
+    'signature' in error.cause &&
+    typeof error.cause.signature === 'string'
+  ) {
+    reason = nestedErrorName(error.cause.signature) ?? reason;
   }
 
   return reason.endsWith('Error') ? reason.slice(0, -5) : reason;
