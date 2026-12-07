@@ -1162,7 +1162,9 @@
           "amountClaimableTooltip": "Amount of unstaked {tokenSymbol} able to be returned to your vesting contract.",
           "buttons": {
             "submit": "Return {tokenSymbol}",
-            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}"
+            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}",
+            "submitAll": "Return",
+            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount} {gasTokenSymbol}"
           },
           "alert": {
             "gasFetchFailedUpdateBalance": "Failed to fetch fee estimate for updating returned stakes amount. Fee estimate may be inaccurate.",
