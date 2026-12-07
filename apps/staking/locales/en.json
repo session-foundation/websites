@@ -899,8 +899,10 @@
       "exitUnlockTimerDescription": "Time left until the node is available for exit. Return <text-bold>{relativeTime}</text-bold> ({date}) to exit the node.",
       "exitTimerNotification": "Exit available. Exit within <text-bold>{relativeTimeNoSuffix}</text-bold> to avoid penalty.",
       "exitTimerNotificationNow": "Exit now to avoid penalty.",
+      "exitTimerNotificationUnknown": "Exit available. The time left to exit without penalty is unknown.",
       "exitTimerDescription": "Node is ready for exit. If you don't exit within <text-bold>{relativeTimeNoSuffix}</text-bold>, you may be subject to a small penalty. {linkOut}",
       "exitTimerDescriptionNow": "Node is ready for exit. If you don't exit now, you may be subject to a small penalty. {linkOut}",
+      "exitTimerDescriptionUnknown": "Node is ready for exit. The time left before a small penalty applies is unknown. {linkOut}",
       "deregistrationTimerNotification": "Deregistration <text-bold>{relativeTime}</text-bold>",
       "deregistrationTimerDescription": "Time left until the node is deregistered and funds are locked for {lockedStakeTime}. Node will be deregistered <text-bold>{relativeTime}</text-bold> ({date}).",
       "deregisteredProcessing": "Deregistration is being processed",
@@ -1025,6 +1027,7 @@
     "closedByUpgrade": {
       "title": "Closed by the upgrade",
       "contributor": "This contract can no longer register its node. Withdraw your stake.",
+      "noNewStake": "This contract was closed by the upgrade: it can no longer register its node, so there is nothing to stake to.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
       "refund": "Refund everyone"
@@ -1160,7 +1163,9 @@
           "amountClaimableTooltip": "Amount of unstaked {tokenSymbol} able to be returned to your vesting contract.",
           "buttons": {
             "submit": "Return {tokenSymbol}",
-            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}"
+            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}",
+            "submitAll": "Return",
+            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount} {gasTokenSymbol}"
           },
           "alert": {
             "gasFetchFailedUpdateBalance": "Failed to fetch fee estimate for updating returned stakes amount. Fee estimate may be inaccurate.",

@@ -2,15 +2,18 @@
 
 import { ManageStake } from '@/app/stake/[address]/ManageStake';
 import { NewStake } from '@/app/stake/[address]/NewStake';
-import { getContributedContributor } from '@/app/stake/[address]/StakeInfo';
+import { StakeInfo, getContributedContributor } from '@/app/stake/[address]/StakeInfo';
 import { ActionModuleRowSkeleton } from '@/components/ActionModule';
+import { useIsClosedByUpgrade } from '@/components/StakedNode/ClosedByUpgrade';
 import { StakingTokenGate } from '@/components/StakingTokenGate';
 import { getReadyContracts } from '@/hooks/parseContracts';
 import { getContributionContracts } from '@/lib/queries/getContributionContracts';
 import { useStakingBackendSuspenseQuery } from '@/lib/staking-api-client';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
+import { SpecialDataTestId } from '@/testing/data-test-ids';
 import { useContractStakingToken } from '@session/contracts/hooks/StakingTokens';
+import type { ContributionContract } from '@session/staking-api-js/schema';
 import { Loading } from '@session/ui/components/loading';
 import { ButtonSkeleton } from '@session/ui/ui/button';
 import { type EthereumAddress, isEthereumAddress } from '@session/util-crypto/keys';
@@ -81,11 +84,32 @@ export default function Staking({ address }: { address: string }) {
       {contributor ? (
         <ManageStake contract={contract} refetch={refetch} />
       ) : !isLoadingVesting ? (
-        <NewStake contract={contract} refetch={refetch} />
+        <NewStakeUnlessClosed contract={contract} refetch={refetch} />
       ) : null}
     </ContractTokenGate>
   ) : (
     <span>{dictionary('nodeNotFound')}</span>
+  );
+}
+
+/** A contract closed by the upgrade can never register its node: it is shown, with nothing to stake. */
+function NewStakeUnlessClosed({
+  contract,
+  refetch,
+}: { contract: ContributionContract; refetch: () => void }) {
+  const closedByUpgrade = useIsClosedByUpgrade(contract);
+  const dictionary = useTranslations('nodeCard.closedByUpgrade');
+  return closedByUpgrade ? (
+    <StakeInfo contract={contract} isSubmitting={false}>
+      <div
+        className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+        data-testid={SpecialDataTestId.Closed_By_Upgrade_No_New_Stake}
+      >
+        {dictionary('noNewStake')}
+      </div>
+    </StakeInfo>
+  ) : (
+    <NewStake contract={contract} refetch={refetch} />
   );
 }
 
