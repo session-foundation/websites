@@ -1027,6 +1027,7 @@
     "closedByUpgrade": {
       "title": "Closed by the upgrade",
       "contributor": "This contract can no longer register its node. Withdraw your stake.",
+      "noNewStake": "This contract was closed by the upgrade: it can no longer register its node, so there is nothing to stake to.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
       "refund": "Refund everyone"
