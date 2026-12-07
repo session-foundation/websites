@@ -392,6 +392,7 @@ function RegistrationProvider({
   // A grandfathered node's token and locked rewards address are set on the start tab, which a
   // registration reopened from its query params skips.
   const passedStart = useRef(false);
+  const lockedRewardsAddress = useRef(false);
   const isGrandfatheredChoicePending = !!grandfatheredEntry && !isVestingMode;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the grandfathering becomes known
   useEffect(() => {
@@ -413,6 +414,13 @@ function RegistrationProvider({
     if (grandfatheredBeneficiary) {
       formSolo.setValue('rewardsAddress', grandfatheredBeneficiary, { shouldValidate: true });
       formMulti.setValue('rewardsAddress', grandfatheredBeneficiary, { shouldValidate: true });
+      lockedRewardsAddress.current = true;
+    } else if (lockedRewardsAddress.current && connectedAddress) {
+      // The other lane was looked at first: its locked address must not carry over.
+      const own = queryParamFields?.rewardsAddress ?? connectedAddress;
+      formSolo.setValue('rewardsAddress', own, { shouldValidate: true });
+      formMulti.setValue('rewardsAddress', own, { shouldValidate: true });
+      lockedRewardsAddress.current = false;
     }
     if (data.nodeType === NODE_TYPE.MULTI && queryParamFields?.stakeAmount === undefined) {
       formMulti.setValue('stakeAmount', defaultOperatorStake());
