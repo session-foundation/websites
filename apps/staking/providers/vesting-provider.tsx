@@ -90,9 +90,13 @@ export default function VestingProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { getItem } = usePreferences();
 
-  const [activeContract, setActiveContract] = useState<VestingContract | null>(
-    loadVestingContract()
-  );
+  // Read from storage once mounted: the server has none, and the first render must match its own.
+  const [activeContract, setActiveContract] = useState<VestingContract | null>(null);
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    setActiveContract(loadVestingContract());
+    setRestored(true);
+  }, []);
   const [showVestingSelectionDialog, setShowVestingSelectionDialog] = useState<boolean>(false);
   const [skipped, setSkipped] = useState<boolean>(false);
 
@@ -138,27 +142,24 @@ export default function VestingProvider({ children }: { children: ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies(getItem): Don't re-trigger getItem changes
   // biome-ignore lint/correctness/useExhaustiveDependencies(skipped): Don't re-trigger when skip changes
   useEffect(() => {
-    if (stakesLoaded) {
-      if (
-        !activeContract &&
-        contracts?.length &&
-        !getItem<boolean>(PREFERENCE.SKIP_VESTING_POPUP_ON_STARTUP) &&
-        !isVestingPopupSnoozed(contracts) &&
-        VESTING_PATHS.some((path) => pathname.startsWith(path))
-      ) {
-        if (!skipped) {
-          setShowVestingSelectionDialog(true);
-        }
-        if (pathname.startsWith(DYNAMIC_LINKS.vestedStakes.href)) {
-          router.push(DYNAMIC_LINKS.myStakes.href);
-        }
-      } else {
-        if (activeContract && pathname.startsWith(DYNAMIC_LINKS.myStakes.href)) {
-          router.push(DYNAMIC_LINKS.vestedStakes.href);
-        }
+    if (!stakesLoaded || !restored) return;
+    if (
+      !activeContract &&
+      contracts?.length &&
+      !getItem<boolean>(PREFERENCE.SKIP_VESTING_POPUP_ON_STARTUP) &&
+      !isVestingPopupSnoozed(contracts) &&
+      VESTING_PATHS.some((path) => pathname.startsWith(path))
+    ) {
+      if (!skipped) {
+        setShowVestingSelectionDialog(true);
       }
+      if (pathname.startsWith(DYNAMIC_LINKS.vestedStakes.href)) {
+        router.push(DYNAMIC_LINKS.myStakes.href);
+      }
+    } else if (activeContract && pathname.startsWith(DYNAMIC_LINKS.myStakes.href)) {
+      router.push(DYNAMIC_LINKS.vestedStakes.href);
     }
-  }, [activeContract, contracts, stakesLoaded]);
+  }, [activeContract, contracts, stakesLoaded, restored]);
 
   return (
     <Context.Provider
