@@ -28,6 +28,22 @@ export function isGrandfatheredAt(
 }
 
 /**
+ * Whether a SESH contract for a node with this grandfathering entry can still register it at
+ * `nowSeconds`: the contract refunds every stake instead once the entry has run out, or when it names
+ * another beneficiary than the operator's.
+ */
+export function seshContractRegistrableAt(
+  entry: { beneficiary?: Address; expiry?: bigint },
+  operatorBeneficiary: string | null | undefined,
+  nowSeconds: number
+) {
+  return (
+    isGrandfatheredAt(entry, nowSeconds) &&
+    (!operatorBeneficiary || entry.beneficiary.toLowerCase() === operatorBeneficiary.toLowerCase())
+  );
+}
+
+/**
  * The tokens a node may stake: the new token once the rewards contract has one and the network takes
  * it, and SESH before the contract has one or while the node is grandfathered. A vesting contract holds
  * SESH only.
