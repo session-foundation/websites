@@ -7,6 +7,9 @@ import { ActionModuleRowSkeleton } from '@/components/ActionModule';
 import { useIsClosedByUpgrade } from '@/components/StakedNode/ClosedByUpgrade';
 import { StakingTokenGate, useGatedToken } from '@/components/StakingTokenGate';
 import { getReadyContracts } from '@/hooks/parseContracts';
+import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
+import { useSeshContractDeadline } from '@/hooks/useSeshContractDeadline';
+import { formatDate } from '@/lib/locale-client';
 import { getContributionContracts } from '@/lib/queries/getContributionContracts';
 import { useStakingBackendSuspenseQuery } from '@/lib/staking-api-client';
 import { useUser } from '@/providers/user-provider';
@@ -119,6 +122,21 @@ function NewStakeUnlessClosed({
     )
   );
   // A contract the upgrade closed is past any window too: its own notice says what to do.
+  const seshDeadline = useSeshContractDeadline(contract, token);
+  const { networkTakesNewToken } = useNetworkTakesNewToken();
+  // The network ignores a stake in the new token made before its upgrade, for good.
+  if (token.lane === STAKING_LANE.NEW_TOKEN && networkTakesNewToken === false) {
+    return (
+      <StakeInfo contract={contract} isSubmitting={false}>
+        <div
+          className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+          data-testid={SpecialDataTestId.Stake_Awaiting_Network_Upgrade}
+        >
+          {dictionary('awaitingNetworkUpgrade', { symbol: token.symbol })}
+        </div>
+      </StakeInfo>
+    );
+  }
   if (pastSeshWindow.size && !closedByUpgrade) {
     return (
       <StakeInfo contract={contract} isSubmitting={false}>
@@ -141,7 +159,20 @@ function NewStakeUnlessClosed({
       </div>
     </StakeInfo>
   ) : (
-    <NewStake contract={contract} refetch={refetch} />
+    <>
+      {seshDeadline ? (
+        <div
+          className="mb-4 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+          data-testid={SpecialDataTestId.Stake_Sesh_Deadline}
+        >
+          {dictionary('seshDeadline', {
+            symbol: token.symbol,
+            deadline: formatDate(seshDeadline, { dateStyle: 'long', timeStyle: 'short' }),
+          })}
+        </div>
+      ) : null}
+      <NewStake contract={contract} refetch={refetch} />
+    </>
   );
 }
 

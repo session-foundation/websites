@@ -859,6 +859,7 @@
       "max": "Max",
       "yourStake": "Your Stake",
       "remainingStake": "Remaining",
+      "fillBy": "Fill By",
       "minContribution": "Min Contribution",
       "viewButton": {
         "text": "View",
@@ -1029,6 +1030,8 @@
       "title": "Closed by the upgrade",
       "contributor": "This contract can no longer register its node. Withdraw your stake.",
       "noNewStake": "This contract was closed by the upgrade: it can no longer register its node, so there is nothing to stake to.",
+      "seshDeadline": "This contract has to fill before {deadline}, the end of its node's window to stake {symbol}. A stake that fills it after that is refunded with every other, and no node is registered.",
+      "awaitingNetworkUpgrade": "The network takes {symbol} from its upgrade, which hasn't happened yet: a stake made now could never register this node, so there is nothing to stake to until then.",
       "seshWindowEnded": "This node's window to stake {symbol} has ended: the contract would refund every stake once it fills, and register nothing, so there is nothing to stake to.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
