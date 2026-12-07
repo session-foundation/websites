@@ -118,7 +118,8 @@ function NewStakeUnlessClosed({
       [token.lane, contract]
     )
   );
-  if (pastSeshWindow.size) {
+  // A contract the upgrade closed is past any window too: its own notice says what to do.
+  if (pastSeshWindow.size && !closedByUpgrade) {
     return (
       <StakeInfo contract={contract} isSubmitting={false}>
         <div
