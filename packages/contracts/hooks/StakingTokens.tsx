@@ -13,6 +13,7 @@ import {
   STAKING_LANE,
   type StakingToken,
   formatTokenBigInt,
+  seshContractRegistrableAt,
   stakingTokenFor,
 } from '../staking-lanes';
 import { encodeED25519PubKey } from '../util';
@@ -311,19 +312,14 @@ export function useTokenBalance(token?: Address) {
 }
 
 /**
- * Which of `nodes` can no longer stake SESH: their grandfathering has run out, or names another
- * operator beneficiary. A SESH contract for such a node refunds every stake when it fills. Empty until
- * the rewards contract has a new token.
+ * The grandfathering entries of `pubkeys`, in order: undefined until read. One query per node, shared
+ * by every hook that needs the entry, so a refetch updates them all.
  */
-export function useNodesPastSeshWindow(
-  nodes: Array<{ pubkey: string; beneficiary?: string | null }>
-) {
+export function useGrandfatheredEntries(pubkeys: Array<string>, { enabled = true } = {}) {
   const { config } = useWallet();
   const stakingChainId = useStakingChainId();
-  const { newToken } = useStakingTokens();
-
   const results = useQueries({
-    queries: nodes.map(({ pubkey }) => ({
+    queries: pubkeys.map((pubkey) => ({
       queryKey: ['grandfathered', stakingChainId, pubkey],
       queryFn: () =>
         readContract(config, {
@@ -333,21 +329,35 @@ export function useNodesPastSeshWindow(
           args: [encodeED25519PubKey(pubkey).pubKey],
           chainId: stakingChainId,
         }),
-      enabled: !!newToken,
+      enabled,
     })),
   });
+  return results.map(({ data }) => {
+    if (!data) return undefined;
+    const [beneficiary, expiry] = data;
+    return { beneficiary: beneficiary !== zeroAddress ? beneficiary : undefined, expiry };
+  });
+}
 
-  const now = BigInt(Math.trunc(Date.now() / 1000));
+/**
+ * Which of `nodes` a SESH contract can no longer register (see `seshContractRegistrableAt`): such a
+ * contract refunds every stake when it is finalized. Empty until the rewards contract has a new token.
+ */
+export function useNodesPastSeshWindow(
+  nodes: Array<{ pubkey: string; beneficiary?: string | null }>
+) {
+  const { newToken } = useStakingTokens();
+  const entries = useGrandfatheredEntries(
+    nodes.map(({ pubkey }) => pubkey),
+    { enabled: !!newToken }
+  );
+
+  const now = Math.trunc(Date.now() / 1000);
   const past = newToken
     ? nodes
         .filter(({ beneficiary }, i) => {
-          const entry = results[i]?.data;
-          if (!entry) return false;
-          const [grandfatheredFor, expiry] = entry;
-          return (
-            expiry < now ||
-            (!!beneficiary && grandfatheredFor.toLowerCase() !== beneficiary.toLowerCase())
-          );
+          const entry = entries[i];
+          return !!entry && !seshContractRegistrableAt(entry, beneficiary, now);
         })
         .map(({ pubkey }) => pubkey)
     : [];

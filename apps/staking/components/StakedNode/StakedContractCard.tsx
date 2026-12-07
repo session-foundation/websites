@@ -15,6 +15,7 @@ import {
 } from '@/components/StakedNode/StakeCard';
 import { STAKE_CONTRACT_STATE, parseStakeContractState } from '@/components/StakedNode/state';
 import { getTotalStakedAmountForAddressFormatted } from '@/components/getTotalStakedAmountForAddressFormatted';
+import { useIsPastSeshWindow } from '@/hooks/useIsPastSeshWindow';
 import { formatPercentage } from '@/lib/locale-client';
 import type { VolatileStorageNodeConfirming } from '@/lib/volatile-storage';
 import { useUser } from '@/providers/user-provider';
@@ -124,8 +125,10 @@ const StakedContractCard = forwardRef<
     }, [contributors, operatorAddress, address, token]);
 
     const state = parseStakeContractState(contract);
+    // Activating such a contract refunds every stake: its action is the closed contract's instead.
+    const pastSeshWindow = useIsPastSeshWindow(contract, token);
 
-    const notificationComp = (
+    const notificationComp = pastSeshWindow ? null : (
       <ContractSummary
         key="notification"
         contract={contract}
@@ -208,7 +211,7 @@ const StakedContractCard = forwardRef<
 
     const closedByUpgrade = useIsClosedByUpgrade(contract);
 
-    const buttonComp = hideButton ? null : closedByUpgrade ? (
+    const buttonComp = hideButton ? null : closedByUpgrade || pastSeshWindow ? (
       <ClosedByUpgradeAction key="actionButton" contract={contract} isOperator={isOperator} />
     ) : (
       <StakedContractCardButton

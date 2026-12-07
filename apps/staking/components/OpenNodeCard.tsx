@@ -225,7 +225,7 @@ const OpenNodeCard = forwardRef<
 });
 OpenNodeCard.displayName = 'OpenNodeCard';
 
-/** For a SESH contract, the date it has to fill by: its node's window to stake SESH ends then. */
+/** For a SESH contract, the date it has to register its node by: the end of the node's window. */
 function SeshDeadlineItem({
   contract,
   token,
@@ -238,7 +238,7 @@ function SeshDeadlineItem({
     <>
       <NodeItemSeparator />
       <NodeItem>
-        <NodeItemLabel>{titleFormat('format', { title: dictionary('fillBy') })}</NodeItemLabel>
+        <NodeItemLabel>{titleFormat('format', { title: dictionary('registerBy') })}</NodeItemLabel>
         <NodeItemValue>
           <span data-testid={SpecialDataTestId.Open_Node_Card_Sesh_Deadline}>
             {formatDate(seshDeadline, { dateStyle: 'medium', timeStyle: 'short' })}
