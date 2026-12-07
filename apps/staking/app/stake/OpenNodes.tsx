@@ -20,6 +20,7 @@ import {
   stakingTokenFor,
   useContractsFromBeforeUpgrade,
   useContributionContractTokens,
+  useNodesPastSeshWindow,
   useStakingTokens,
 } from '@session/contracts/hooks/StakingTokens';
 import { ModuleGridInfoContent } from '@session/ui/components/ModuleGrid';
@@ -77,12 +78,30 @@ export default function OpenNodes() {
   const contractTokens = useContributionContractTokens(
     useMemo(() => contracts.map(({ address }) => address as Address), [contracts])
   );
+  const pastSeshWindow = useNodesPastSeshWindow(
+    useMemo(
+      () =>
+        contracts.map((contract) => ({
+          pubkey: contract.service_node_pubkey,
+          beneficiary: contract.contributors[0]?.beneficiary_address,
+        })),
+      [contracts]
+    )
+  );
   // A full contract is listed only for a wallet with a stake or a slot in it. Whether it is full
   // depends on its token's requirement, so a contract stays listed until its token is known.
   const contractsToShow = useMemo(
     () =>
       contracts.filter((contract) => {
         if (!isOpen(contract)) return false;
+        // A SESH contract whose node can no longer stake SESH refunds every stake once it fills.
+        const takes = contractTokens.get(contract.address.toLowerCase());
+        if (
+          takes &&
+          takes.toLowerCase() === stakingTokens.sesh?.address.toLowerCase() &&
+          pastSeshWindow.has(contract.service_node_pubkey)
+        )
+          return false;
         if (
           getContributedContributor(contract, activeAddress) ||
           getReservedContributorNonContributed(contract, activeAddress)
@@ -97,7 +116,7 @@ export default function OpenNodes() {
         );
         return minStake > 0n || maxStake > 0n;
       }),
-    [contracts, isOpen, activeAddress, contractTokens, stakingTokens]
+    [contracts, isOpen, activeAddress, contractTokens, stakingTokens, pastSeshWindow]
   );
 
   return isStakingDisabled ? (

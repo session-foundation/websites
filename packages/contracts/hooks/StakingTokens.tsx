@@ -309,3 +309,49 @@ export function useTokenBalance(token?: Address) {
   });
   return { balance: data, status, refetch };
 }
+
+/**
+ * Which of `nodes` can no longer stake SESH: their grandfathering has run out, or names another
+ * operator beneficiary. A SESH contract for such a node refunds every stake when it fills. Empty until
+ * the rewards contract has a new token.
+ */
+export function useNodesPastSeshWindow(
+  nodes: Array<{ pubkey: string; beneficiary?: string | null }>
+) {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const { newToken } = useStakingTokens();
+
+  const results = useQueries({
+    queries: nodes.map(({ pubkey }) => ({
+      queryKey: ['grandfathered', stakingChainId, pubkey],
+      queryFn: () =>
+        readContract(config, {
+          abi: ServiceNodeRewardsAbi,
+          address: addresses.ServiceNodeRewards[stakingChainId],
+          functionName: 'grandfathered',
+          args: [encodeED25519PubKey(pubkey).pubKey],
+          chainId: stakingChainId,
+        }),
+      enabled: !!newToken,
+    })),
+  });
+
+  const now = BigInt(Math.trunc(Date.now() / 1000));
+  const past = newToken
+    ? nodes
+        .filter(({ beneficiary }, i) => {
+          const entry = results[i]?.data;
+          if (!entry) return false;
+          const [grandfatheredFor, expiry] = entry;
+          return (
+            expiry < now ||
+            (!!beneficiary && grandfatheredFor.toLowerCase() !== beneficiary.toLowerCase())
+          );
+        })
+        .map(({ pubkey }) => pubkey)
+    : [];
+  const key = past.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new set only when its members change
+  return useMemo(() => new Set(past), [key]);
+}

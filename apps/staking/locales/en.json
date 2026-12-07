@@ -805,6 +805,7 @@
           "idle": "Contributing {tokenSymbol} to Multicontributor contract",
           "pending": "Contributing {tokenSymbol} to Multicontributor contract",
           "success": "Contributed {tokenSymbol} to Multicontributor contract",
+          "refundedNotGrandfathered": "Your stake was refunded: the node's window to stake {tokenSymbol} ended before the contract filled, so it refunded every stake and registered no node.",
           "errorTemplate": "Failed to contribute {tokenSymbol} to Multicontributor contract, {reason}",
           "errors": {}
         },
@@ -1028,6 +1029,7 @@
       "title": "Closed by the upgrade",
       "contributor": "This contract can no longer register its node. Withdraw your stake.",
       "noNewStake": "This contract was closed by the upgrade: it can no longer register its node, so there is nothing to stake to.",
+      "seshWindowEnded": "This node's window to stake {symbol} has ended: the contract would refund every stake once it fills, and register nothing, so there is nothing to stake to.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
       "refund": "Refund everyone"
