@@ -10,16 +10,13 @@ import { getReadyContracts } from '@/hooks/parseContracts';
 import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
 import { useSeshContractDeadline } from '@/hooks/useSeshContractDeadline';
 import { formatDate } from '@/lib/locale-client';
+import { useIsPastSeshWindow } from '@/hooks/useIsPastSeshWindow';
 import { getContributionContracts } from '@/lib/queries/getContributionContracts';
 import { useStakingBackendSuspenseQuery } from '@/lib/staking-api-client';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
 import { SpecialDataTestId } from '@/testing/data-test-ids';
-import {
-  STAKING_LANE,
-  useContractStakingToken,
-  useNodesPastSeshWindow,
-} from '@session/contracts/hooks/StakingTokens';
+import { STAKING_LANE, useContractStakingToken } from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { Loading } from '@session/ui/components/loading';
 import { ButtonSkeleton } from '@session/ui/ui/button';
@@ -107,21 +104,7 @@ function NewStakeUnlessClosed({
   const closedByUpgrade = useIsClosedByUpgrade(contract);
   const dictionary = useTranslations('nodeCard.closedByUpgrade');
   const token = useGatedToken();
-  const pastSeshWindow = useNodesPastSeshWindow(
-    useMemo(
-      () =>
-        token.lane === STAKING_LANE.SESH
-          ? [
-              {
-                pubkey: contract.service_node_pubkey,
-                beneficiary: contract.contributors[0]?.beneficiary_address,
-              },
-            ]
-          : [],
-      [token.lane, contract]
-    )
-  );
-  // A contract the upgrade closed is past any window too: its own notice says what to do.
+  const pastSeshWindow = useIsPastSeshWindow(contract, token);
   const seshDeadline = useSeshContractDeadline(contract, token);
   const { networkTakesNewToken } = useNetworkTakesNewToken();
   // The network ignores a stake in the new token made before its upgrade, for good.
@@ -137,7 +120,8 @@ function NewStakeUnlessClosed({
       </StakeInfo>
     );
   }
-  if (pastSeshWindow.size && !closedByUpgrade) {
+  // A contract the upgrade closed is past any window too: its own notice says what to do.
+  if (pastSeshWindow && !closedByUpgrade) {
     return (
       <StakeInfo contract={contract} isSubmitting={false}>
         <div

@@ -192,6 +192,7 @@ export enum SpecialDataTestId {
   Stake_Sesh_Deadline = 'special:stake-sesh-deadline',
   Stake_Awaiting_Network_Upgrade = 'special:stake-awaiting-network-upgrade',
   Open_Node_Card_Sesh_Deadline = 'special:open-node-card-sesh-deadline',
+  Sesh_Window_Ended_Manage_Stake = 'special:sesh-window-ended-manage-stake',
   Stake_Refunded_Not_Grandfathered = 'special:stake-refunded-not-grandfathered',
   Sesh_Return_Deadline = 'special:sesh-return-deadline',
   Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
