@@ -186,6 +186,7 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Token_Amounts_More = 'special:token-amounts-more',
   Closed_By_Upgrade_Banner = 'special:closed-by-upgrade-banner',
   Closed_By_Upgrade_No_New_Stake = 'special:closed-by-upgrade-no-new-stake',
   Sesh_Window_Ended_No_New_Stake = 'special:sesh-window-ended-no-new-stake',

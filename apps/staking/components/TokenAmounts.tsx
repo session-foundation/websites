@@ -2,13 +2,18 @@
 
 import { TokenLabel } from '@/components/TokenLabel';
 import type { TokenBalances } from '@/lib/network-balances';
+import { SpecialDataTestId } from '@/testing/data-test-ids';
 import {
   formatTokenBigInt,
+  useStakingTokens,
   useTokenInfo,
   useTokenInfos,
 } from '@session/contracts/hooks/StakingTokens';
 import { cn } from '@session/ui/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@session/ui/ui/popover';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
+import { useTranslations } from 'next-intl';
+import { useMemo } from 'react';
 import type { Address } from 'viem';
 
 export type TokenAmount = { token: Address; amount: bigint };
@@ -30,9 +35,14 @@ export function TokenAmountText({ token, amount, decimals }: TokenAmount & { dec
  */
 const fitToCard = (length: number) => `min(1em, ${(85 / (0.6 * length)).toFixed(1)}cqi)`;
 
+/** At most this many tokens are listed in a card; the others are behind a "+N" button. */
+const LISTED_TOKENS = 2;
+
 /**
- * Amounts of several tokens, one per row, in plain text. Zero amounts are left out, unless every amount is zero:
- * then the first token shows its zero. Several rows take a smaller size than a card's single figure.
+ * Amounts of several tokens, one per row, in plain text: the new token first, then SESH, then the others,
+ * of which only the first {@link LISTED_TOKENS} are listed and the rest open from a "+N" button. Zero
+ * amounts are left out, unless every amount is zero: then the first token shows its zero. Several rows
+ * take a smaller size than a card's single figure.
  */
 export function TokenAmountList({
   amounts,
@@ -43,25 +53,57 @@ export function TokenAmountList({
   decimals?: number;
   className?: string;
 }) {
-  const nonZero = amounts.filter(({ amount }) => amount > 0n);
-  const shown = nonZero.length ? nonZero : amounts.slice(0, 1);
-  const infos = useTokenInfos(shown.map(({ token }) => token));
-  const texts = shown.map(({ amount }, i) => {
+  const dict = useTranslations('general');
+  const { sesh, newToken } = useStakingTokens();
+  const ordered = useMemo(() => {
+    const rank = ({ token }: TokenAmount) => {
+      const address = token.toLowerCase();
+      if (address === newToken?.address.toLowerCase()) return 0;
+      if (address === sesh?.address.toLowerCase()) return 1;
+      return 2;
+    };
+    // A stable sort: tokens of the same rank keep their order.
+    return [...amounts].sort((a, b) => rank(a) - rank(b));
+  }, [amounts, sesh, newToken]);
+  const nonZero = ordered.filter(({ amount }) => amount > 0n);
+  const all = nonZero.length ? nonZero : ordered.slice(0, 1);
+  const infos = useTokenInfos(all.map(({ token }) => token));
+  const texts = all.map(({ amount }, i) => {
     const info = infos[i];
     return info ? formatTokenBigInt(amount, info, decimals) : '…';
   });
+  const shown = all.slice(0, LISTED_TOKENS);
+  const more = all.length - shown.length;
   // Every row takes the size of the longest, so the rows read as one list.
-  const fontSize = fitToCard(Math.max(...texts.map((text) => text.length)));
+  const fontSize = fitToCard(Math.max(...texts.slice(0, LISTED_TOKENS).map((text) => text.length)));
   return (
     <span
-      className={cn('flex flex-col gap-0.5', className)}
-      style={shown.length > 1 ? { fontSize: '0.72em' } : undefined}
+      className={cn('flex flex-col items-start gap-0.5', className)}
+      style={all.length > 1 ? { fontSize: '0.72em' } : undefined}
     >
       {shown.map(({ token }, i) => (
         <span key={token} data-token={token} className="whitespace-nowrap" style={{ fontSize }}>
           {texts[i]}
         </span>
       ))}
+      {more > 0 ? (
+        <Popover>
+          <PopoverTrigger
+            className="mt-1 min-h-11 min-w-11 rounded-full border border-session-green px-3 font-semibold text-sm"
+            aria-label={dict('moreTokensAria', { count: more })}
+            data-testid={SpecialDataTestId.Token_Amounts_More}
+          >
+            {dict('moreTokens', { count: more })}
+          </PopoverTrigger>
+          <PopoverContent align="start" className="flex w-auto min-w-44 flex-col gap-2 text-base">
+            {all.slice(LISTED_TOKENS).map(({ token }, i) => (
+              <span key={token} data-token={token} className="whitespace-nowrap">
+                {texts[LISTED_TOKENS + i]}
+              </span>
+            ))}
+          </PopoverContent>
+        </Popover>
+      ) : null}
     </span>
   );
 }
