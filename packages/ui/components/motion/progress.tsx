@@ -75,15 +75,17 @@ function ProgressStep({
   const height = circleRadius * 7;
   const width = circleRadius * 7;
   const x1 = width / 2;
+  // A step grows with its text, its circle centred on it. `top`, not a transform: the pending circle spins.
+  const circleTop = `calc(50% - ${height / 2}px)`;
 
   return (
-    <div className={cn('-ml-4 relative w-full')} style={{ height }}>
+    <div className={cn('-ml-4 relative flex w-full items-center')} style={{ minHeight: height }}>
       <svg
-        /** The +1 ensures the lines overlap and prevents rendering gaps */
-        height={height + 1}
+        /** The +1px ensures the lines overlap and prevents rendering gaps */
+        style={{ height: 'calc(100% + 1px)' }}
         width={height}
         xmlns="http://www.w3.org/2000/svg"
-        className="absolute"
+        className="absolute top-0"
       >
         <line
           x1={x1}
@@ -105,7 +107,13 @@ function ProgressStep({
           animate={statusText}
         />
       </svg>
-      <svg height={height} width={width} xmlns="http://www.w3.org/2000/svg" className="absolute">
+      <svg
+        height={height}
+        width={width}
+        xmlns="http://www.w3.org/2000/svg"
+        className="absolute"
+        style={{ top: circleTop }}
+      >
         <Circle
           cx="50%"
           cy="50%"
@@ -121,6 +129,7 @@ function ProgressStep({
         width={width}
         xmlns="http://www.w3.org/2000/svg"
         className={cn('absolute', status === PROGRESS_STATUS.PENDING && 'animate-spin')}
+        style={{ top: circleTop }}
       >
         <Circle
           cx="50%"
@@ -131,10 +140,7 @@ function ProgressStep({
           partial={status === PROGRESS_STATUS.PENDING ? '25' : '100'}
         />
       </svg>
-      <span
-        style={{ marginLeft: width }}
-        className="mt-0.5 flex h-full items-center text-start align-middle leading-tight"
-      >
+      <span style={{ marginLeft: width }} className="mt-0.5 py-2 text-start leading-tight">
         {text[status] ?? text[PROGRESS_STATUS.IDLE]}
       </span>
     </div>
