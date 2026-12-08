@@ -166,7 +166,6 @@ export function ClaimTokens({
             signedBalances={signedBalances}
             formattedAmount={unclaimedRewardsAmount}
             claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
-            dictionary={dictionary}
           />
         </ActionModuleRow>
         <ClaimTokenNotes
@@ -276,21 +275,14 @@ function ClaimAmount({
   signedBalances,
   formattedAmount,
   claimed,
-  dictionary,
 }: {
   address: Address;
   signedBalances?: Array<{ token: Address; amount: bigint }>;
   formattedAmount: string;
   claimed: boolean;
-  dictionary: ClaimDict;
 }) {
   return signedBalances ? (
-    <ClaimTokenBalances
-      address={address}
-      balances={signedBalances}
-      claimed={claimed}
-      dictionary={dictionary}
-    />
+    <ClaimTokenBalances address={address} balances={signedBalances} claimed={claimed} />
   ) : (
     formattedAmount
   );

@@ -350,12 +350,12 @@
         "successToast": "Claimed {tokenAmount} on Arbitrum",
         "upgradePending": "Claiming is paused for the network upgrade. Your rewards keep accruing and nothing is lost: claim them once the upgrade is done.",
         "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes.",
-        "heldBack": "<amount></amount> later.",
-        "leftToClaim": "<amount></amount> is still to claim.",
-        "heldBackLimit": "<amount></amount> after {time} ({relative}), when the {hours}-hour claim limit resets.",
-        "heldBackFunds": "<amount></amount> once the rewards contract holds enough of it.",
-        "leftToClaimLimit": "<amount></amount> is still to claim, after {time} ({relative}), when the {hours}-hour claim limit resets.",
-        "leftToClaimFunds": "<amount></amount> is still to claim, once the rewards contract holds the funds."
+        "heldBack": "Later: <amounts></amounts>",
+        "leftToClaim": "Still to claim: <amounts></amounts>",
+        "heldBackLimit": "After {time} ({relative}), when the {hours}-hour claim limit resets: <amounts></amounts>",
+        "heldBackFunds": "Once the rewards contract holds the funds: <amounts></amounts>",
+        "leftToClaimLimit": "Still to claim after {time} ({relative}), when the {hours}-hour claim limit resets: <amounts></amounts>",
+        "leftToClaimFunds": "Still to claim once the rewards contract holds the funds: <amounts></amounts>"
       },
       "error": "An error occurred while fetching the signature for your unclaimed rewards. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",
