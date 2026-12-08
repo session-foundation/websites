@@ -4,13 +4,22 @@ import { WalletInteractionButtonWithLocales } from '@/components/WalletInteracti
 import useContributeStakeToOpenNode, {
   type UseContributeStakeToOpenNodeParams,
 } from '@/hooks/useContributeStakeToOpenNode';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import { getContractErrorName } from '@session/contracts';
 import Typography from '@session/ui/components/Typography';
 import { cn } from '@session/ui/lib/utils';
 import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
 import { useTranslations } from 'next-intl';
-import { type Dispatch, type SetStateAction, useEffect } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useMemo } from 'react';
+import { toEventSelector } from 'viem';
+
+const REFUNDED_NOT_GRANDFATHERED = toEventSelector('RefundedNotGrandfathered(uint256)');
+
+function wasRefundedNotGrandfathered(receipt: unknown) {
+  const logs =
+    (receipt as { logs?: Array<{ topics?: ReadonlyArray<string> }> } | undefined)?.logs ?? [];
+  return logs.some(({ topics }) => topics?.[0]?.toLowerCase() === REFUNDED_NOT_GRANDFATHERED);
+}
 
 export function SubmitContributeFunds({
   stakingParams,
@@ -40,7 +49,14 @@ export function SubmitContributeFunds({
     contributeFundsSimulateError,
     contributeFundsWriteError,
     contributeFundsTransactionError,
+    contributeFundsReceipt,
   } = useContributeStakeToOpenNode(stakingParams);
+
+  // The stake that fills a SESH contract after its node's window succeeds, and refunds every stake.
+  const refunded = useMemo(
+    () => wasRefundedNotGrandfathered(contributeFundsReceipt),
+    [contributeFundsReceipt]
+  );
 
   /**
    * If an error is thrown by this function that error is caught by the ErrorBoundary and handled there.
@@ -134,6 +150,14 @@ export function SubmitContributeFunds({
           },
         ]}
       />
+      {refunded ? (
+        <p
+          className="mt-3 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+          data-testid={SpecialDataTestId.Stake_Refunded_Not_Grandfathered}
+        >
+          {dict('contribute.refundedNotGrandfathered', tokenValues)}
+        </p>
+      ) : null}
       <WalletInteractionButtonWithLocales
         className={cn('w-full', !isError && 'hidden')}
         disabled={!isError}

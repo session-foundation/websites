@@ -1,4 +1,5 @@
 'use client';
+
 import {
   getContributedContributor,
   getReservedContributorNonContributed,
@@ -7,6 +8,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { NodesListSkeleton } from '@/components/NodesListModule';
 import { OpenNodeCard } from '@/components/OpenNodeCard';
 import { useDisplayStatusBar } from '@/components/StatusBar';
+import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
 import { useOpenContributorContracts } from '@/hooks/useOpenContributorContracts';
 import { PREFERENCE, SOCIALS, URL } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
@@ -20,6 +22,7 @@ import {
   stakingTokenFor,
   useContractsFromBeforeUpgrade,
   useContributionContractTokens,
+  useNodesPastSeshWindow,
   useStakingTokens,
 } from '@session/contracts/hooks/StakingTokens';
 import { ModuleGridInfoContent } from '@session/ui/components/ModuleGrid';
@@ -74,15 +77,43 @@ export default function OpenNodes() {
   );
 
   const stakingTokens = useStakingTokens();
+  const { networkTakesNewToken } = useNetworkTakesNewToken();
   const contractTokens = useContributionContractTokens(
     useMemo(() => contracts.map(({ address }) => address as Address), [contracts])
   );
+  const pastSeshWindow = useNodesPastSeshWindow(
+    useMemo(
+      () =>
+        contracts.map((contract) => ({
+          pubkey: contract.service_node_pubkey,
+          beneficiary: contract.contributors[0]?.beneficiary_address,
+        })),
+      [contracts]
+    )
+  );
+  // Contracts a stake made now could never register: in the new token before the network takes it
+  // (the network ignores such a stake, for good), or in SESH once the node's window has ended.
+  const cannotRegister = useCallback(
+    (contract: { address: string; service_node_pubkey: string }) => {
+      const takes = contractTokens.get(contract.address.toLowerCase())?.toLowerCase();
+      if (!takes) return false;
+      if (takes === stakingTokens.newToken?.address.toLowerCase())
+        return networkTakesNewToken === false;
+      return (
+        takes === stakingTokens.sesh?.address.toLowerCase() &&
+        pastSeshWindow.has(contract.service_node_pubkey)
+      );
+    },
+    [contractTokens, stakingTokens, networkTakesNewToken, pastSeshWindow]
+  );
+
   // A full contract is listed only for a wallet with a stake or a slot in it. Whether it is full
   // depends on its token's requirement, so a contract stays listed until its token is known.
   const contractsToShow = useMemo(
     () =>
       contracts.filter((contract) => {
         if (!isOpen(contract)) return false;
+        if (cannotRegister(contract)) return false;
         if (
           getContributedContributor(contract, activeAddress) ||
           getReservedContributorNonContributed(contract, activeAddress)
@@ -97,7 +128,7 @@ export default function OpenNodes() {
         );
         return minStake > 0n || maxStake > 0n;
       }),
-    [contracts, isOpen, activeAddress, contractTokens, stakingTokens]
+    [contracts, isOpen, cannotRegister, activeAddress, contractTokens, stakingTokens]
   );
 
   return isStakingDisabled ? (

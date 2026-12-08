@@ -60,6 +60,7 @@ export default function useContributeStakeToOpenNode({
     simulateError: contributeFundsSimulateError,
     writeError: contributeFundsWriteError,
     transactionError: contributeFundsTransactionError,
+    transactionData: contributeFundsReceipt,
   } = useContributeFunds({
     amount: stakeAmount,
     beneficiary,
@@ -157,5 +158,6 @@ export default function useContributeStakeToOpenNode({
     contributeFundsSimulateError,
     contributeFundsWriteError,
     contributeFundsTransactionError,
+    contributeFundsReceipt,
   };
 }

@@ -2,6 +2,7 @@ import {
   STAKING_LANE,
   type StakingToken,
   isGrandfatheredAt,
+  seshContractRegistrableAt,
   minimumOperatorStake,
   stakingLanesFor,
   stakingTokenFor,
@@ -53,6 +54,16 @@ describe('isGrandfatheredAt', () => {
     expect(isGrandfatheredAt({ beneficiary, expiry: 99n }, 100)).toBe(false);
     expect(isGrandfatheredAt({ expiry: 2n ** 64n - 1n }, 100)).toBe(false);
     expect(isGrandfatheredAt({}, 100)).toBe(false);
+  });
+});
+
+describe('seshContractRegistrableAt', () => {
+  test("needs the node's window open, for the operator's beneficiary", () => {
+    expect(seshContractRegistrableAt({ beneficiary, expiry: 100n }, beneficiary.toLowerCase(), 100)).toBe(true);
+    expect(seshContractRegistrableAt({ beneficiary, expiry: 100n }, undefined, 100)).toBe(true);
+    expect(seshContractRegistrableAt({ beneficiary, expiry: 99n }, beneficiary, 100)).toBe(false);
+    expect(seshContractRegistrableAt({ beneficiary, expiry: 100n }, fold.address, 100)).toBe(false);
+    expect(seshContractRegistrableAt({ expiry: 0n }, beneficiary, 100)).toBe(false);
   });
 });
 

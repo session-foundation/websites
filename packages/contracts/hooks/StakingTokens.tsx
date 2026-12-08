@@ -13,6 +13,7 @@ import {
   STAKING_LANE,
   type StakingToken,
   formatTokenBigInt,
+  seshContractRegistrableAt,
   stakingTokenFor,
 } from '../staking-lanes';
 import { encodeED25519PubKey } from '../util';
@@ -308,4 +309,59 @@ export function useTokenBalance(token?: Address) {
     enabled: !!address && !!token,
   });
   return { balance: data, status, refetch };
+}
+
+/**
+ * The grandfathering entries of `pubkeys`, in order: undefined until read. One query per node, shared
+ * by the hooks built on this one; `useGrandfathered` reads the same entry through its own cache.
+ */
+export function useGrandfatheredEntries(pubkeys: Array<string>, { enabled = true } = {}) {
+  const { config } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const results = useQueries({
+    queries: pubkeys.map((pubkey) => ({
+      queryKey: ['grandfathered', stakingChainId, pubkey],
+      queryFn: () =>
+        readContract(config, {
+          abi: ServiceNodeRewardsAbi,
+          address: addresses.ServiceNodeRewards[stakingChainId],
+          functionName: 'grandfathered',
+          args: [encodeED25519PubKey(pubkey).pubKey],
+          chainId: stakingChainId,
+        }),
+      enabled,
+    })),
+  });
+  return results.map(({ data }) => {
+    if (!data) return undefined;
+    const [beneficiary, expiry] = data;
+    return { beneficiary: beneficiary !== zeroAddress ? beneficiary : undefined, expiry };
+  });
+}
+
+/**
+ * Which of `nodes` a SESH contract can no longer register (see `seshContractRegistrableAt`): such a
+ * contract refunds every stake when it is finalized. Empty until the rewards contract has a new token.
+ */
+export function useNodesPastSeshWindow(
+  nodes: Array<{ pubkey: string; beneficiary?: string | null }>
+) {
+  const { newToken } = useStakingTokens();
+  const entries = useGrandfatheredEntries(
+    nodes.map(({ pubkey }) => pubkey),
+    { enabled: !!newToken }
+  );
+
+  const now = Math.trunc(Date.now() / 1000);
+  const past = newToken
+    ? nodes
+        .filter(({ beneficiary }, i) => {
+          const entry = entries[i];
+          return !!entry && !seshContractRegistrableAt(entry, beneficiary, now);
+        })
+        .map(({ pubkey }) => pubkey)
+    : [];
+  const key = past.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new set only when its members change
+  return useMemo(() => new Set(past), [key]);
 }

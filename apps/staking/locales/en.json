@@ -541,7 +541,8 @@
         "alreadyFinalized": "The node details are already finalized and can't be changed.",
         "alreadyContributedOperatorFee": "The operator fee can't be changed once another address has contributed to the node.",
         "alreadyContributedReservedSlots": "The reserved stakes can't be changed once another address has contributed to the node.",
-        "pastTimeLimitStakeAmountRemove": "You can't remove your stake from a node after {timeLimitAmount} from your previous stake to that node."
+        "pastTimeLimitStakeAmountRemove": "You can't remove your stake from a node after {timeLimitAmount} from your previous stake to that node.",
+        "seshWindowEnded": "This node's window to stake {symbol} has ended: a stake that fills the contract would be refunded with every other."
       }
     },
     "registration": {
@@ -805,6 +806,7 @@
           "idle": "Contributing {tokenSymbol} to Multicontributor contract",
           "pending": "Contributing {tokenSymbol} to Multicontributor contract",
           "success": "Contributed {tokenSymbol} to Multicontributor contract",
+          "refundedNotGrandfathered": "Your stake was refunded: the node's window to stake {tokenSymbol} ended before the contract filled, so it refunded every stake and registered no node.",
           "errorTemplate": "Failed to contribute {tokenSymbol} to Multicontributor contract, {reason}",
           "errors": {}
         },
@@ -858,6 +860,7 @@
       "max": "Max",
       "yourStake": "Your Stake",
       "remainingStake": "Remaining",
+      "registerBy": "Register By",
       "minContribution": "Min Contribution",
       "viewButton": {
         "text": "View",
@@ -1028,6 +1031,11 @@
       "title": "Closed by the upgrade",
       "contributor": "This contract can no longer register its node. Withdraw your stake.",
       "noNewStake": "This contract was closed by the upgrade: it can no longer register its node, so there is nothing to stake to.",
+      "seshDeadline": "This contract has to register its node before {deadline}, the end of the node's window to stake {symbol}. After that, the contract refunds every stake instead, and no node is registered.",
+      "awaitingNetworkUpgrade": "The network takes {symbol} from its upgrade, which hasn't happened yet: a stake made now could never register this node, so there is nothing to stake to until then.",
+      "seshWindowEnded": "This node's window to stake {symbol} has ended: the contract would refund every stake once it fills, and register nothing, so there is nothing to stake to.",
+      "seshWindowEndedContributor": "This node's window to stake {symbol} has ended: the contract can no longer register it, and would refund every stake once it fills. Withdraw your stake.",
+      "seshWindowEndedOperator": "This node's window to stake {symbol} has ended: the contract can no longer register it, and would refund every stake once it fills or is activated. Refund every contributor.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
       "refund": "Refund everyone"

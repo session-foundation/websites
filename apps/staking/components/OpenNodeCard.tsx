@@ -14,10 +14,11 @@ import {
 } from '@/components/InfoNodeCard';
 import { STAKE_CONTRACT_STATE, parseStakeContractState } from '@/components/StakedNode/state';
 import { NodeOperatorIndicator } from '@/components/StakedNodeCard';
-import { formatPercentage } from '@/lib/locale-client';
+import { useSeshContractDeadline } from '@/hooks/useSeshContractDeadline';
+import { formatDate, formatPercentage } from '@/lib/locale-client';
 import { getTotalStaked } from '@/lib/maths';
 import { useUser } from '@/providers/user-provider';
-import { ButtonDataTestId, NodeCardDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, NodeCardDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import {
   type StakingToken,
   formatTokenBigInt,
@@ -218,9 +219,34 @@ const OpenNodeCard = forwardRef<
           {contract.fee !== null ? formatPercentage(contract.fee / 10000) : dictGeneral('notFound')}
         </NodeItemValue>
       </NodeItem>
+      <SeshDeadlineItem contract={contract} token={token} />
     </InfoNodeCard>
   );
 });
 OpenNodeCard.displayName = 'OpenNodeCard';
+
+/** For a SESH contract, the date it has to register its node by: the end of the node's window. */
+function SeshDeadlineItem({
+  contract,
+  token,
+}: { contract: ContributionContract; token?: StakingToken }) {
+  const dictionary = useTranslations('nodeCard.open');
+  const titleFormat = useTranslations('modules.title');
+  const seshDeadline = useSeshContractDeadline(contract, token);
+  if (!seshDeadline) return null;
+  return (
+    <>
+      <NodeItemSeparator />
+      <NodeItem>
+        <NodeItemLabel>{titleFormat('format', { title: dictionary('registerBy') })}</NodeItemLabel>
+        <NodeItemValue>
+          <span data-testid={SpecialDataTestId.Open_Node_Card_Sesh_Deadline}>
+            {formatDate(seshDeadline, { dateStyle: 'medium', timeStyle: 'short' })}
+          </span>
+        </NodeItemValue>
+      </NodeItem>
+    </>
+  );
+}
 
 export { OpenNodeCard };
