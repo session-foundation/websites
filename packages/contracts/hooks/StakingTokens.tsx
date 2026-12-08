@@ -313,7 +313,7 @@ export function useTokenBalance(token?: Address) {
 
 /**
  * The grandfathering entries of `pubkeys`, in order: undefined until read. One query per node, shared
- * by every hook that needs the entry, so a refetch updates them all.
+ * by the hooks built on this one; `useGrandfathered` reads the same entry through its own cache.
  */
 export function useGrandfatheredEntries(pubkeys: Array<string>, { enabled = true } = {}) {
   const { config } = useWallet();
