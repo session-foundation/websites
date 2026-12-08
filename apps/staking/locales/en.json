@@ -1037,7 +1037,7 @@
       "awaitingNetworkUpgrade": "The network takes {symbol} from its upgrade, which hasn't happened yet: a stake made now could never register this node, so there is nothing to stake to until then.",
       "seshWindowEnded": "This node's window to stake {symbol} has ended: the contract would refund every stake once it fills, and register nothing, so there is nothing to stake to.",
       "seshWindowEndedContributor": "This node's window to stake {symbol} has ended: the contract can no longer register it, and would refund every stake once it fills. Withdraw your stake.",
-      "seshWindowEndedOperator": "This node's window to stake {symbol} has ended: the contract can no longer register it, and would refund every stake once it fills or is activated. Refund every contributor.",
+      "seshWindowEndedOperator": "This node's window to stake {symbol} has ended, so the contract can no longer register it. Removing your stake refunds every contributor.",
       "operator": "This contract can no longer register its node. Refund every contributor.",
       "withdraw": "Withdraw",
       "refund": "Refund everyone"

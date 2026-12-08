@@ -41,8 +41,9 @@ const LISTED_TOKENS = 2;
 /**
  * Amounts of several tokens, one per row, in plain text: the new token first, then SESH, then the others,
  * of which only the first {@link LISTED_TOKENS} are listed and the rest open from a "+N" button. Zero
- * amounts are left out, unless every amount is zero: then the first token given shows its zero. Several rows
- * take a smaller size than a card's single figure.
+ * amounts are left out, unless every amount is zero: then the first token given shows its zero. Two rows
+ * take a slightly smaller size than a card's single figure. The "+N" pill is 32px tall; its touch area
+ * reaches 44px.
  */
 export function TokenAmountList({
   amounts,
@@ -80,7 +81,7 @@ export function TokenAmountList({
   return (
     <span
       className={cn('flex flex-col items-start gap-0.5', className)}
-      style={all.length > 1 ? { fontSize: '0.72em' } : undefined}
+      style={shown.length > 1 ? { fontSize: '0.85em' } : undefined}
     >
       {shown.map(({ token }, i) => (
         <span key={token} data-token={token} className="whitespace-nowrap" style={{ fontSize }}>
@@ -90,7 +91,7 @@ export function TokenAmountList({
       {more > 0 ? (
         <Popover>
           <PopoverTrigger
-            className="mt-1 min-h-11 min-w-11 rounded-full border border-session-green px-3 font-semibold text-sm"
+            className="before:-inset-y-1.5 relative mt-1 h-8 min-w-11 rounded-full border border-session-green px-3 font-semibold text-sm before:absolute before:inset-x-0"
             aria-label={dict('moreTokensAria', { count: more })}
             data-testid={SpecialDataTestId.Token_Amounts_More}
           >

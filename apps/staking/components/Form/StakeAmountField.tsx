@@ -119,8 +119,6 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
     const fullStake = token.requirement;
     const formatAmount = (amount: bigint | null | undefined, maxDecimals?: number) =>
       formatTokenBigInt(amount, token, maxDecimals);
-    const formatAmountNoRounding = (amount: bigint | null | undefined) =>
-      formatTokenBigInt(amount, token, token.decimals);
 
     const balanceValue = activeVestingContract ? balanceVestingValue : tokenBalanceValue;
     // The wallet only pays what an amount adds to its stake.
@@ -203,8 +201,9 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                     onChange(formatInputText(bigIntToString(minStake, decimals, decimalDelimiter)))
                   }
                 >
+                  {/* A label, rounded: a click fills in the exact amount. */}
                   {dictionaryStakeAmount.rich('min', {
-                    min: formatAmountNoRounding(minStake),
+                    min: formatAmount(minStake, 2),
                   })}
                 </Button>
                 {'|'}
@@ -221,7 +220,7 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                   }
                 >
                   {dictionaryStakeAmount.rich('max', {
-                    max: formatAmountNoRounding(maxStake),
+                    max: formatAmount(maxStake, 2),
                   })}
                 </Button>
               </div>

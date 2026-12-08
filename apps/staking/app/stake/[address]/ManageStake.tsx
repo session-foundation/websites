@@ -152,6 +152,7 @@ export function ManageStake({
           isOperator ? (
             <OperatorRemoveStake
               contract={contract}
+              explained={pastSeshWindow}
               setIsSubmitting={setIsSubmitting}
               refetch={refetch}
             />
