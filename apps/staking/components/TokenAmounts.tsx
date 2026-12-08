@@ -41,7 +41,7 @@ const LISTED_TOKENS = 2;
 /**
  * Amounts of several tokens, one per row, in plain text: the new token first, then SESH, then the others,
  * of which only the first {@link LISTED_TOKENS} are listed and the rest open from a "+N" button. Zero
- * amounts are left out, unless every amount is zero: then the first token shows its zero. Several rows
+ * amounts are left out, unless every amount is zero: then the first token given shows its zero. Several rows
  * take a smaller size than a card's single figure.
  */
 export function TokenAmountList({
@@ -66,7 +66,8 @@ export function TokenAmountList({
     return [...amounts].sort((a, b) => rank(a) - rank(b));
   }, [amounts, sesh, newToken]);
   const nonZero = ordered.filter(({ amount }) => amount > 0n);
-  const all = nonZero.length ? nonZero : ordered.slice(0, 1);
+  // All zero: the zero of the first token given, as the caller orders them (SESH for a SESH wallet).
+  const all = nonZero.length ? nonZero : amounts.slice(0, 1);
   const infos = useTokenInfos(all.map(({ token }) => token));
   const texts = all.map(({ amount }, i) => {
     const info = infos[i];
