@@ -1,5 +1,8 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import { ClaimTokenBalances } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
+import {
+  ClaimTokenBalances,
+  ClaimTokenNotes,
+} from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import { useFormattedTokenAmounts } from '@/components/TokenAmounts';
@@ -166,6 +169,12 @@ export function ClaimTokens({
             dictionary={dictionary}
           />
         </ActionModuleRow>
+        <ClaimTokenNotes
+          address={address}
+          balances={signedBalances}
+          claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
+          dictionary={dictionary}
+        />
         <ActionModuleFeeAccordionRow
           label={dictionaryFee('networkFee')}
           tooltip={

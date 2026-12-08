@@ -11,20 +11,29 @@ import {
   useFreeRewardFunds,
   useRecipientBalances,
 } from '@session/contracts/hooks/ServiceNodeRewards';
+import { ClockIcon } from '@session/ui/icons/ClockIcon';
+import { WalletIcon } from '@session/ui/icons/WalletIcon';
 import { useEffect, useMemo, useState } from 'react';
 import type { Address } from 'viem';
 
+/**
+ * One token of the claim: `amount` is what the claim pays now, `note` why the rest is held back and when it
+ * can be claimed. Both read the same cached queries, so the dialog lists the amounts first and the notes
+ * after them.
+ */
 function ClaimTokenBalance({
   address,
   token,
   signedAmount,
   claimed: claimDone,
+  part,
   dictionary,
 }: {
   address: Address;
   token: Address;
   signedAmount: bigint;
   claimed: boolean;
+  part: 'amount' | 'note';
   dictionary: ClaimDict;
 }) {
   const { claimed, rewards, refetch } = useRecipientBalances({ address, token });
@@ -50,7 +59,7 @@ function ClaimTokenBalance({
   if (claimed === undefined) return null;
 
   if (claimDone) {
-    if (!isRefreshed) return null;
+    if (part === 'amount' || !isRefreshed) return null;
     const left = rewards !== undefined && rewards > claimed ? rewards - claimed : 0n;
     return left > 0n ? (
       <ClaimRestNote
@@ -78,28 +87,31 @@ function ClaimTokenBalance({
     freeFunds: free,
   });
 
-  return (
-    <span className="flex flex-col items-end">
-      <TokenAmountText token={token} amount={owed} decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS} />
-      {payout !== undefined && payout < owed ? (
-        <ClaimRestNote
-          message="partialClaim"
-          token={token}
-          amount={payout}
-          cap={
-            claimCap({
-              owed,
-              limit: claimThreshold,
-              claimedThisCycle: currentClaimTotal,
-              freeFunds: free,
-            }) ?? 'limit'
-          }
-          claimCycle={claimCycle}
-          dictionary={dictionary}
-        />
-      ) : null}
-    </span>
-  );
+  if (part === 'amount')
+    return (
+      <TokenAmountText
+        token={token}
+        amount={payout ?? owed}
+        decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS}
+      />
+    );
+  return payout !== undefined && payout < owed ? (
+    <ClaimRestNote
+      message="heldBack"
+      token={token}
+      amount={owed - payout}
+      cap={
+        claimCap({
+          owed,
+          limit: claimThreshold,
+          claimedThisCycle: currentClaimTotal,
+          freeFunds: free,
+        }) ?? 'limit'
+      }
+      claimCycle={claimCycle}
+      dictionary={dictionary}
+    />
+  ) : null;
 }
 
 /**
@@ -114,7 +126,7 @@ function ClaimRestNote({
   claimCycle,
   dictionary,
 }: {
-  message: 'partialClaim' | 'leftToClaim';
+  message: 'heldBack' | 'leftToClaim';
   token: Address;
   amount: bigint;
   cap: 'limit' | 'funds' | null;
@@ -133,23 +145,27 @@ function ClaimRestNote({
   const amountText = () => (
     <TokenAmountText token={token} amount={amount} decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS} />
   );
+  const Icon = cap === 'funds' ? WalletIcon : ClockIcon;
   return (
-    <span className="text-sm text-warning">
-      {resetsAt
-        ? dictionary.rich(`dialog.${message}Limit`, {
-            amount: amountText,
-            time: time ?? '',
-            relative: relative ?? '',
-            hours: Number(claimCycle) / 3600,
-          })
-        : cap === 'funds'
-          ? dictionary.rich(`dialog.${message}Funds`, { amount: amountText })
-          : dictionary.rich(`dialog.${message}`, { amount: amountText })}
+    <span className="flex items-start gap-2 rounded-lg bg-session-white/5 px-3 py-2 text-start text-sm">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <span>
+        {resetsAt
+          ? dictionary.rich(`dialog.${message}Limit`, {
+              amount: amountText,
+              time: time ?? '',
+              relative: relative ?? '',
+              hours: Number(claimCycle) / 3600,
+            })
+          : cap === 'funds'
+            ? dictionary.rich(`dialog.${message}Funds`, { amount: amountText })
+            : dictionary.rich(`dialog.${message}`, { amount: amountText })}
+      </span>
     </span>
   );
 }
 
-/** What the claim pays in each token the network signed, and, once it is through, what is left. */
+/** What the claim pays now in each token the network signed. */
 export function ClaimTokenBalances({
   address,
   balances,
@@ -170,6 +186,37 @@ export function ClaimTokenBalances({
           token={token}
           signedAmount={amount}
           claimed={claimed}
+          part="amount"
+          dictionary={dictionary}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Why part of a token is held back and when it can be claimed, one note per token: none when all is paid. */
+export function ClaimTokenNotes({
+  address,
+  balances,
+  claimed,
+  dictionary,
+}: {
+  address: Address;
+  balances?: Array<{ token: Address; amount: bigint }>;
+  claimed: boolean;
+  dictionary: ClaimDict;
+}) {
+  if (!balances) return null;
+  return (
+    <span className="flex flex-col gap-2 empty:hidden">
+      {balances.map(({ token, amount }) => (
+        <ClaimTokenBalance
+          key={token}
+          address={address}
+          token={token}
+          signedAmount={amount}
+          claimed={claimed}
+          part="note"
           dictionary={dictionary}
         />
       ))}
