@@ -149,7 +149,7 @@ function Row({
 }) {
   return (
     <div
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-[rgba(255,255,255,0.1)] border-t py-3"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-[#121d1a] px-3.5 py-3"
       data-token={token}
     >
       <span className="inline-flex items-baseline gap-1.5 tabular-nums">
@@ -257,11 +257,11 @@ export function ClaimTokenRows({
     />
   );
   return (
-    <div className="flex flex-col border-[rgba(255,255,255,0.1)] border-b">
+    <div className="flex flex-col gap-2">
       {ordered.slice(0, LISTED_TOKENS).map(row)}
       {others > 0 ? (
         <>
-          <div className="flex items-center justify-between border-[rgba(255,255,255,0.1)] border-t py-2">
+          <div className="flex items-center justify-between px-3.5">
             <span className="text-sm">{dictionary('dialog.otherTokens', { count: others })}</span>
             <Button
               type="button"
@@ -275,9 +275,7 @@ export function ClaimTokenRows({
             </Button>
           </div>
           {showOthers ? (
-            <div className="ms-3 border-[rgba(255,255,255,0.1)] border-s ps-3">
-              {ordered.slice(LISTED_TOKENS).map(row)}
-            </div>
+            <div className="ms-3 flex flex-col gap-2">{ordered.slice(LISTED_TOKENS).map(row)}</div>
           ) : null}
         </>
       ) : null}
