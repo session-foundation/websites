@@ -78,7 +78,7 @@ export function WalletButton({
         'group',
         'select-none justify-end overflow-x-hidden text-xs',
         isConnected
-          ? 'h-full w-full max-w-28 border-2 bg-session-green px-0 py-0 transition-all duration-1000 ease-in-out hover:bg-session-green hover:text-session-black hover:brightness-110 motion-reduce:transition-none sm:max-w-36 lg:active:max-w-full lg:focus:max-w-full lg:hover:max-w-full'
+          ? 'h-full w-full max-w-36 border-2 bg-session-green px-0 py-0 transition-all duration-1000 ease-in-out hover:bg-session-green hover:text-session-black hover:brightness-110 motion-reduce:transition-none lg:active:max-w-full lg:focus:max-w-full lg:hover:max-w-full'
           : 'px-3 py-2',
         isBalanceVisible && 'lg:max-w-full',
         className

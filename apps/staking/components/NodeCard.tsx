@@ -305,11 +305,14 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
       [showEmptySlots, contributors.length]
     );
 
+    // One piece of the card's header: the count never wraps away from its icons.
     return (
-      <>
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         {!forceExpand ? (
           <ContributorIconWithTooltip
-            className={cn('fill-text-primary peer-checked:hidden peer-checked:opacity-0')}
+            className={cn(
+              'fill-text-primary group-has-[>input:checked]/stakecard:hidden group-has-[>input:checked]/stakecard:opacity-0'
+            )}
             contributor={userContributor}
             isOperator={areEthereumAddressesEqual(userContributor?.address, operatorAddress)}
             isRequestingExit={areEthereumAddressesEqual(
@@ -325,7 +328,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
             'flex w-max flex-row items-center align-middle',
             forceExpand
               ? 'gap-0.5 md:gap-1 [&>.contrib-icon]:w-4'
-              : 'peer-checked:gap-0.5 md:peer-checked:gap-1 [&>.contrib-icon>svg]:w-0 peer-checked:[&>.contrib-icon>svg]:w-4 [&>.contrib-icon]:w-0 [&>.contrib-icon]:opacity-0 [&>.contrib-icon]:transition-all [&>.contrib-icon]:duration-300 peer-checked:[&>.contrib-icon]:w-4 peer-checked:[&>.contrib-icon]:opacity-100 [&>.contrib-icon]:motion-reduce:transition-none',
+              : 'group-has-[>input:checked]/stakecard:gap-0.5 md:group-has-[>input:checked]/stakecard:gap-1 [&>.contrib-icon>svg]:w-0 group-has-[>input:checked]/stakecard:[&>.contrib-icon>svg]:w-4 [&>.contrib-icon]:w-0 [&>.contrib-icon]:opacity-0 [&>.contrib-icon]:transition-all [&>.contrib-icon]:duration-300 group-has-[>input:checked]/stakecard:[&>.contrib-icon]:w-4 group-has-[>input:checked]/stakecard:[&>.contrib-icon]:opacity-100 [&>.contrib-icon]:motion-reduce:transition-none',
             className
           )}
           ref={ref}
@@ -352,14 +355,14 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
             'letter text-lg tracking-widest transition-all duration-300 ease-in-out',
             forceExpand
               ? 'hidden w-0 opacity-0'
-              : 'mt-0.5 block w-max opacity-100 peer-checked:w-0 peer-checked:opacity-0'
+              : 'mt-0.5 block w-max opacity-100 group-has-[>input:checked]/stakecard:w-0 group-has-[>input:checked]/stakecard:opacity-0'
           )}
         >
           {showEmptySlots
             ? dictionary('outOf', { count: contributors.length, max: 10 })
             : contributors.length}
         </span>
-      </>
+      </span>
     );
   }
 );

@@ -30,10 +30,10 @@ export function TokenAmountText({ token, amount, decimals }: TokenAmount & { dec
 }
 
 /**
- * Shrinks one line of `length` characters to the card's width (`cqi`) when it is long: a glyph is about
- * 0.6em wide and the card's padding leaves about 85% of it.
+ * Shrinks one line of `length` characters to the card's width when it is long. `cqi` is measured on the
+ * card's content box, inside its padding; a digit or letter of the portal's font is about 0.56em wide.
  */
-const fitToCard = (length: number) => `min(1em, ${(85 / (0.6 * length)).toFixed(1)}cqi)`;
+const fitToCard = (length: number) => `min(1em, ${(98 / (0.56 * length)).toFixed(1)}cqi)`;
 
 /** At most this many tokens are listed in a card; the others are behind a "+N" button. */
 const LISTED_TOKENS = 2;
