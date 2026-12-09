@@ -92,7 +92,7 @@ export function WalletButton({
           {!hideBalance ? (
             <div
               className={cn(
-                '-mr-4 inline-flex h-full w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-s-md py-2.5 ps-3 pe-6 text-session-white text-xs md:text-sm',
+                '-mr-4 hidden h-full w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-s-md py-2.5 ps-3 pe-6 text-session-white text-xs sm:inline-flex md:text-sm',
                 'transition-colors delay-1000 duration-0 ease-in-out group-hover:bg-session-black group-hover:delay-0 group-focus:bg-session-black group-focus:delay-0 group-active:bg-session-black group-active:delay-0 motion-reduce:transition-none',
                 isBalanceVisible && 'bg-session-black delay-0'
               )}

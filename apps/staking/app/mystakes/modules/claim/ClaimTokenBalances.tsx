@@ -1,7 +1,6 @@
 'use client';
 
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import { TokenLabel } from '@/components/TokenLabel';
 import useRelativeTime from '@/hooks/useRelativeTime';
 import { DYNAMIC_MODULE } from '@/lib/constants';
 import { useFormatDate } from '@/lib/locale-client';
@@ -78,7 +77,7 @@ function ClaimTokenRow({
     const left = rewards !== undefined && rewards > claimed ? rewards - claimed : 0n;
     if (left === 0n) return null;
     return (
-      <Row token={token}>
+      <Row token={token} symbol={info?.symbol}>
         <RestNote
           message="rowLeft"
           amount={format(left)}
@@ -97,6 +96,7 @@ function ClaimTokenRow({
   return (
     <Row
       token={token}
+      symbol={info?.symbol}
       amount={format(now)}
       dim={now === 0n}
       button={
@@ -134,12 +134,14 @@ function ClaimTokenRow({
 
 function Row({
   token,
+  symbol,
   amount,
   dim,
   button,
   children,
 }: {
   token: Address;
+  symbol?: string;
   amount?: string;
   dim?: boolean;
   button?: ReactNode;
@@ -147,16 +149,16 @@ function Row({
 }) {
   return (
     <div
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-session-text/30 border-t py-3"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-session-white/10 border-t py-3"
       data-token={token}
     >
-      <span className="inline-flex items-baseline gap-2 tabular-nums">
-        <TokenLabel token={token} />
+      <span className="inline-flex items-baseline gap-1.5 tabular-nums">
         {amount !== undefined ? (
           <span className={dim ? 'text-lg text-session-text' : 'font-semibold text-lg'}>
             {amount}
           </span>
         ) : null}
+        <span className="text-session-text text-sm">{symbol}</span>
       </span>
       {button ?? <span />}
       {children ? <span className="col-span-2">{children}</span> : null}
@@ -255,11 +257,11 @@ export function ClaimTokenRows({
     />
   );
   return (
-    <div className="flex flex-col border-session-text/30 border-b">
+    <div className="flex flex-col border-session-white/10 border-b">
       {ordered.slice(0, LISTED_TOKENS).map(row)}
       {others > 0 ? (
         <>
-          <div className="flex items-center justify-between border-session-text/30 border-t py-2">
+          <div className="flex items-center justify-between border-session-white/10 border-t py-2">
             <span className="text-sm">{dictionary('dialog.otherTokens', { count: others })}</span>
             <Button
               type="button"
@@ -273,7 +275,7 @@ export function ClaimTokenRows({
             </Button>
           </div>
           {showOthers ? (
-            <div className="ms-3 border-session-text/30 border-s ps-3">
+            <div className="ms-3 border-session-white/10 border-s ps-3">
               {ordered.slice(LISTED_TOKENS).map(row)}
             </div>
           ) : null}

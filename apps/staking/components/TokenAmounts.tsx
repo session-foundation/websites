@@ -91,7 +91,7 @@ export function TokenAmountList({
       {more > 0 ? (
         <Popover>
           <PopoverTrigger
-            className="before:-inset-y-1.5 relative mt-1 h-8 min-w-11 rounded-full border border-session-green px-3 font-semibold text-sm before:absolute before:inset-x-0"
+            className="before:-inset-y-1.5 relative mt-1 h-8 min-w-11 rounded-full border-[1.5px] border-session-green px-3 font-semibold text-sm before:absolute before:inset-x-0"
             aria-label={dict('moreTokensAria', { count: more })}
             data-testid={SpecialDataTestId.Token_Amounts_More}
           >
