@@ -125,8 +125,9 @@ const StakedContractCard = forwardRef<
     }, [contributors, operatorAddress, address, token]);
 
     const state = parseStakeContractState(contract);
+    const closedByUpgrade = useIsClosedByUpgrade(contract);
     // Activating such a contract refunds every stake: its action is the closed contract's instead.
-    const pastSeshWindow = useIsPastSeshWindow(contract, token);
+    const pastSeshWindow = useIsPastSeshWindow(contract, token) && !closedByUpgrade;
 
     const notificationComp = pastSeshWindow ? null : (
       <ContractSummary
@@ -208,8 +209,6 @@ const StakedContractCard = forwardRef<
         hideCopyToClipboardButton
       />
     );
-
-    const closedByUpgrade = useIsClosedByUpgrade(contract);
 
     const buttonComp = hideButton ? null : closedByUpgrade || pastSeshWindow ? (
       <ClosedByUpgradeAction key="actionButton" contract={contract} isOperator={isOperator} />
