@@ -14,6 +14,12 @@ import {
 import { useStakingTokens, useTokenInfo } from '@session/contracts/hooks/StakingTokens';
 import { ClockIcon } from '@session/ui/icons/ClockIcon';
 import { WalletIcon } from '@session/ui/icons/WalletIcon';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@session/ui/ui/accordion';
 import { Button } from '@session/ui/ui/button';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -233,7 +239,6 @@ export function ClaimTokenRows({
   dictionary: ClaimDict;
 }) {
   const { sesh, newToken } = useStakingTokens();
-  const [showOthers, setShowOthers] = useState(false);
   const ordered = useMemo(() => {
     const rank = ({ token }: Balance) => {
       const address = token.toLowerCase();
@@ -260,24 +265,19 @@ export function ClaimTokenRows({
     <div className="flex flex-col gap-2">
       {ordered.slice(0, LISTED_TOKENS).map(row)}
       {others > 0 ? (
-        <>
-          <div className="flex items-center justify-between px-3.5">
-            <span className="text-sm">{dictionary('dialog.otherTokens', { count: others })}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={showOthers}
+        <Accordion type="single" collapsible>
+          <AccordionItem value="other-tokens" hideDivider>
+            <AccordionTrigger
+              className="px-3.5 py-2 font-normal text-sm"
               data-testid={ButtonDataTestId.Claim_Tokens_Others}
-              onClick={() => setShowOthers((shown) => !shown)}
             >
-              {dictionary(showOthers ? 'dialog.hide' : 'dialog.show')}
-            </Button>
-          </div>
-          {showOthers ? (
-            <div className="ms-3 flex flex-col gap-2">{ordered.slice(LISTED_TOKENS).map(row)}</div>
-          ) : null}
-        </>
+              {dictionary('dialog.otherTokens', { count: others })}
+            </AccordionTrigger>
+            <AccordionContent className="ms-3 flex flex-col gap-2 pb-0">
+              {ordered.slice(LISTED_TOKENS).map(row)}
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       ) : null}
     </div>
   );
