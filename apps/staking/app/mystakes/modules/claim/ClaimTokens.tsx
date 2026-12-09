@@ -143,8 +143,11 @@ export function ClaimTokens({
     }
   };
 
+  // Every token is read and none pays anything now: a claim would cost its fee for nothing.
+  const [nothingNow, setNothingNow] = useState(false);
   const isButtonDisabled =
     !claimRewardsArgs ||
+    nothingNow ||
     isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
 
   // The next claim waits for the rows to be read again: until then they show what was there before it.
@@ -181,6 +184,7 @@ export function ClaimTokens({
           formattedAmount={unclaimedRewardsAmount}
           refreshFor={receipt?.hash}
           onRefreshed={onRowsRead}
+          onClaimableNow={(claimable) => setNothingNow(!claimable)}
           onClaim={handleClick}
           perToken={!vestingContractAddress}
           disabled={isButtonDisabled}
@@ -294,6 +298,7 @@ function ClaimAmounts({
   formattedAmount,
   refreshFor,
   onRefreshed,
+  onClaimableNow,
   onClaim,
   perToken,
   disabled,
@@ -304,6 +309,7 @@ function ClaimAmounts({
   formattedAmount: string;
   refreshFor?: Hash;
   onRefreshed: (claim: Hash) => void;
+  onClaimableNow: (claimable: boolean) => void;
   onClaim: (token: Address) => void;
   perToken: boolean;
   disabled: boolean;
@@ -317,6 +323,7 @@ function ClaimAmounts({
         balances={signedBalances}
         refreshFor={refreshFor}
         onRefreshed={onRefreshed}
+        onClaimableNow={onClaimableNow}
         onClaim={perToken ? onClaim : undefined}
         disabled={disabled}
         dictionary={dictionary}
