@@ -5,6 +5,7 @@ import {
   type UpdateRewardsBalanceArgs,
   type UpdateRewardsBalancesArgs,
   useClaimRewardsQuery,
+  useClaimTokenRewardsQuery,
   useUpdateRewardsBalanceQuery,
   useUpdateRewardsBalancesQuery,
 } from '@session/contracts/hooks/ServiceNodeRewards';
@@ -50,13 +51,15 @@ export function claimRewardsArgsFromSignature(
 /**
  * Hook to claim rewards. This executes the claim rewards flow:
  * 1. Updates the rewards balance: one SESH amount, or every token's balance from the hard fork
- * 2. Claims the rewards, of every token
+ * 2. Claims the rewards, of every token, or of one token when the claim names it
  * @param defaultArgs - The default arguments for the hook. @see {@link ClaimRewardsArgs}
  * @returns The claim rewards hook.
  */
 export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
   const [enabled, setEnabled] = useState<boolean>(false);
   const [skipUpdateBalance, setSkipUpdateBalance] = useState<boolean>(false);
+  // The token a claim of one token is for; null claims every token.
+  const [claimToken, setClaimToken] = useState<Address | null>(null);
 
   const stageDictKey = 'modules.claim.stage' as const;
   const dict = useTranslations(stageDictKey);
@@ -85,16 +88,16 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
       ? multiTokenQuery.updateRewardsBalances(args)
       : singleTokenQuery.updateRewardsBalance(args);
 
+  const claimAll = useClaimRewardsQuery({ vestingContractAddress });
+  const claimOne = useClaimTokenRewardsQuery();
+  // The fee is the claim of every token's: a claim of one costs about the same.
+  const { fee: claimFee, gasPrice: claimGasPrice, gasAmount: claimGasAmountEstimate } = claimAll;
   const {
-    claimRewards,
-    fee: claimFee,
-    gasPrice: claimGasPrice,
-    gasAmount: claimGasAmountEstimate,
     contractCallStatus: claimContractCallStatus,
     simulateError: claimSimulateError,
     writeError: claimWriteError,
     transactionError: claimTransactionError,
-  } = useClaimRewardsQuery({ vestingContractAddress });
+  } = claimToken ? claimOne : claimAll;
 
   const updateRewardsBalanceStatus = useMemo(
     () => parseContractStatusToProgressStatus(updateBalanceContractCallStatus),
@@ -106,7 +109,8 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     [claimContractCallStatus]
   );
 
-  const updateBalanceAndClaimRewards = (args: ClaimRewardsArgs) => {
+  const updateBalanceAndClaimRewards = (args: ClaimRewardsArgs, token?: Address) => {
+    setClaimToken(token ?? null);
     setEnabled(true);
     if (!skipUpdateBalance) {
       updateBalance(args);
@@ -148,7 +152,8 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on success
   useEffect(() => {
     if (enabled && (skipUpdateBalance || updateBalanceTransactionStatus === 'success')) {
-      claimRewards();
+      if (claimToken) claimOne.claimTokenRewards(claimToken);
+      else claimAll.claimRewards();
     }
   }, [enabled, skipUpdateBalance, updateBalanceTransactionStatus]);
 
@@ -176,5 +181,6 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     skipUpdateBalance,
     updateRewardsBalanceErrorMessage,
     claimRewardsErrorMessage,
+    claimToken,
   };
 }

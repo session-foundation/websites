@@ -48,6 +48,19 @@ export function useClaimRewardsQuery({
   };
 }
 
+/** Claims one token's rewards (`claimTokenRewards`), as far as its claim limit and the contract's funds allow. */
+export function useClaimTokenRewardsQuery() {
+  const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'claimTokenRewards',
+  });
+
+  return {
+    claimTokenRewards: (token: Address) => simulateAndWriteContract([token]),
+    ...rest,
+  };
+}
+
 export type UpdateRewardsBalanceArgs = {
   address: Address;
   rewards: bigint;

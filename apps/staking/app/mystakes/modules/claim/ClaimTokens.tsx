@@ -1,8 +1,5 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import {
-  ClaimTokenBalances,
-  ClaimTokenNotes,
-} from '@/app/mystakes/modules/claim/ClaimTokenBalances';
+import { ClaimTokenRows } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import { useFormattedTokenAmounts } from '@/components/TokenAmounts';
@@ -12,8 +9,9 @@ import useClaimRewards, { claimRewardsArgsFromSignature } from '@/hooks/useClaim
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
+import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { useStakingTokens } from '@session/contracts/hooks/StakingTokens';
+import { useStakingTokens, useTokenInfo } from '@session/contracts/hooks/StakingTokens';
 import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import type { BlsRewardsSignatureResponse } from '@session/staking-api-js/schema';
 import { toast } from '@session/ui/lib/toast';
@@ -101,7 +99,11 @@ export function ClaimTokens({
     skipUpdateBalance,
     updateRewardsBalanceErrorMessage,
     claimRewardsErrorMessage,
+    claimToken,
   } = useClaimRewards(claimRewardsArgs ?? undefined);
+  // A vesting contract claims every token at once: no claim of one token there.
+  const vestingContractAddress = useActiveVestingContractAddress();
+  const claimedText = useClaimedText(claimToken, unclaimedRewardsAmount);
 
   const { feeFormatted: feeEstimateClaim, formula: feeFormulaClaim } = useNetworkFeeFormula({
     fee: claimFee,
@@ -131,10 +133,10 @@ export function ClaimTokens({
 
   const gasHighShowTooltip = !!(gasPrice && gasPrice > HANDRAIL_THRESHOLDS.GAS_PRICE);
 
-  const handleClick = () => {
+  const handleClick = (token?: Address) => {
     if (claimRewardsArgs) {
       setOverrideFormattedUnclaimed(formattedUnclaimed);
-      updateBalanceAndClaimRewards(claimRewardsArgs);
+      updateBalanceAndClaimRewards(claimRewardsArgs, token);
     }
   };
 
@@ -145,7 +147,7 @@ export function ClaimTokens({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
     if (claimRewardsStatus === PROGRESS_STATUS.SUCCESS) {
-      toast.success(dictionary('dialog.successToast', { tokenAmount: unclaimedRewardsAmount }));
+      toast.success(dictionary('dialog.successToast', { tokenAmount: claimedText }));
       void refetch();
       void refetchBalance?.();
     } else if (claimRewardsStatus === PROGRESS_STATUS.ERROR) {
@@ -157,21 +159,14 @@ export function ClaimTokens({
   return (
     <>
       <div className="flex flex-col gap-4">
-        <ActionModuleRow
-          label={dictionary('dialog.amountClaimable')}
-          tooltip={dictionary('dialog.amountClaimableTooltip')}
-        >
-          <ClaimAmount
-            address={address}
-            signedBalances={signedBalances}
-            formattedAmount={unclaimedRewardsAmount}
-            claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
-          />
-        </ActionModuleRow>
-        <ClaimTokenNotes
+        <ClaimAmounts
           address={address}
-          balances={signedBalances}
+          signedBalances={signedBalances}
+          formattedAmount={unclaimedRewardsAmount}
           claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
+          onClaim={handleClick}
+          perToken={!vestingContractAddress}
+          disabled={isButtonDisabled}
           dictionary={dictionary}
         />
         <ActionModuleFeeAccordionRow
@@ -230,7 +225,7 @@ export function ClaimTokens({
           className="w-full"
           data-testid={ButtonDataTestId.Claim_Tokens_Submit}
           disabled={isButtonDisabled}
-          onClick={handleClick}
+          onClick={() => handleClick()}
         >
           {dictionary(signedBalances ? 'dialog.buttons.submitAll' : 'dialog.buttons.submit')}
         </WalletInteractionButtonWithLocales>
@@ -249,13 +244,13 @@ export function ClaimTokens({
               {
                 text: {
                   [PROGRESS_STATUS.IDLE]: dictionary('stage.claim.idle', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.PENDING]: dictionary('stage.claim.pending', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.SUCCESS]: dictionary('stage.claim.success', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.ERROR]: claimRewardsErrorMessage,
                 },
@@ -269,22 +264,51 @@ export function ClaimTokens({
   );
 }
 
-/** Each signed token's amount (from the hard fork), or the one SESH amount before it. */
-function ClaimAmount({
+/** What a claim is for, in its progress and its toast: one token's symbol, or every token's amount. */
+function useClaimedText(claimToken: Address | null, everyToken: string) {
+  const info = useTokenInfo(claimToken);
+  return claimToken ? (info?.symbol ?? '') : everyToken;
+}
+
+/** Each signed token's row (from the hard fork), with a claim for it alone, or the one SESH amount before it. */
+function ClaimAmounts({
   address,
   signedBalances,
   formattedAmount,
   claimed,
+  onClaim,
+  perToken,
+  disabled,
+  dictionary,
 }: {
   address: Address;
   signedBalances?: Array<{ token: Address; amount: bigint }>;
   formattedAmount: string;
   claimed: boolean;
+  onClaim: (token: Address) => void;
+  perToken: boolean;
+  disabled: boolean;
+  dictionary: ClaimDict;
 }) {
   return signedBalances ? (
-    <ClaimTokenBalances address={address} balances={signedBalances} claimed={claimed} />
+    <div className="flex flex-col gap-1">
+      <span className="text-sm">{dictionary('dialog.amountClaimable')}</span>
+      <ClaimTokenRows
+        address={address}
+        balances={signedBalances}
+        claimed={claimed}
+        onClaim={perToken ? onClaim : undefined}
+        disabled={disabled}
+        dictionary={dictionary}
+      />
+    </div>
   ) : (
-    formattedAmount
+    <ActionModuleRow
+      label={dictionary('dialog.amountClaimable')}
+      tooltip={dictionary('dialog.amountClaimableTooltip')}
+    >
+      {formattedAmount}
+    </ActionModuleRow>
   );
 }
 
