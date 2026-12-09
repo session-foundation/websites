@@ -1,5 +1,5 @@
 import { dailyRewardOver24h, dailyRewardsByToken } from '../lib/daily-rewards';
-import { balancesByToken, claimCap, claimPayout, nextClaimCycleStart } from '../lib/network-balances';
+import { balancesByToken, claimCap, claimPayout } from '../lib/network-balances';
 import type { BlsRewardsResponse } from '@session/staking-api-js/schema';
 
 const SESH = '0x42C2E650D8DBc8B04756417be2445EaD4185EDE5';
@@ -84,12 +84,6 @@ describe('claimCap', () => {
 
   it('names none while a bound is unknown', () => {
     expect(claimCap({ owed: 10n, limit: 100n, claimedThisCycle: 0n })).toBeNull();
-  });
-});
-
-describe('nextClaimCycleStart', () => {
-  it('is the start of the cycle after now', () => {
-    expect(nextClaimCycleStart(43_200n, 43_200 * 3 + 5)).toBe(43_200 * 4 * 1000);
   });
 });
 

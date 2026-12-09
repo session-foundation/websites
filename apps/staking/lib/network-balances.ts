@@ -77,7 +77,3 @@ export const claimCap = ({
   if (owed <= allowed && owed <= freeFunds) return null;
   return allowed <= freeFunds ? 'limit' : 'funds';
 };
-
-/** When the claim cycle after `nowSeconds` starts, in milliseconds. */
-export const nextClaimCycleStart = (cycleSeconds: bigint, nowSeconds: number) =>
-  Number((BigInt(nowSeconds) / cycleSeconds + 1n) * cycleSeconds) * 1000;

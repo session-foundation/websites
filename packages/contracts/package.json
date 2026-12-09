@@ -5,6 +5,7 @@
     ".": "./index.ts",
     "./abis": "./abis/index.ts",
     "./chains": "./chains.ts",
+    "./claim-cycle": "./claim-cycle.ts",
     "./hooks/*": "./hooks/*.tsx"
   },
   "scripts": {

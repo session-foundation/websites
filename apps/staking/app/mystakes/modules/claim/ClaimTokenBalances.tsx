@@ -4,7 +4,7 @@ import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
 import useRelativeTime from '@/hooks/useRelativeTime';
 import { DYNAMIC_MODULE } from '@/lib/constants';
 import { useFormatDate } from '@/lib/locale-client';
-import { claimCap, claimPayout, nextClaimCycleStart } from '@/lib/network-balances';
+import { claimCap, claimPayout } from '@/lib/network-balances';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import {
   useClaimCycleDetails,
@@ -38,11 +38,21 @@ function useClaimRowReads(address: Address, token: Address) {
     claimThreshold,
     currentClaimTotal,
     claimCycle,
+    cycleEndsAt,
     refetch: refetchLimit,
   } = useClaimCycleDetails({ token, enabled: true });
   const { free, refetch: refetchFree } = useFreeRewardFunds({ token, enabled: true });
   const refetch = () => Promise.allSettled([refetchClaimed(), refetchLimit(), refetchFree()]);
-  return { info, claimed, claimThreshold, currentClaimTotal, claimCycle, free, refetch };
+  return {
+    info,
+    claimed,
+    claimThreshold,
+    currentClaimTotal,
+    claimCycle,
+    cycleEndsAt,
+    free,
+    refetch,
+  };
 }
 
 /**
@@ -114,7 +124,7 @@ function ClaimTokenRow({
   dictionary: ClaimDict;
 }) {
   const reads = useClaimRowReads(address, token);
-  const { info, claimCycle } = reads;
+  const { info, claimCycle, cycleEndsAt } = reads;
   const amounts = claimNow(reads, signedAmount);
   if (!amounts || amounts.owed === 0n) return null;
   const { owed, payout, now, limits } = amounts;
@@ -151,6 +161,7 @@ function ClaimTokenRow({
           amount={format(owed - payout)}
           cap={claimCap({ owed, ...limits }) ?? 'limit'}
           claimCycle={claimCycle}
+          cycleEndsAt={cycleEndsAt}
           dictionary={dictionary}
         />
       ) : null}
@@ -200,20 +211,16 @@ function RestNote({
   amount,
   cap,
   claimCycle,
+  cycleEndsAt,
   dictionary,
 }: {
   amount: string;
   cap: 'limit' | 'funds' | null;
   claimCycle?: bigint;
+  cycleEndsAt?: Date;
   dictionary: ClaimDict;
 }) {
-  const resetsAt = useMemo(
-    () =>
-      cap === 'limit' && claimCycle
-        ? new Date(nextClaimCycleStart(claimCycle, Math.trunc(Date.now() / 1000)))
-        : null,
-    [cap, claimCycle]
-  );
+  const resetsAt = cap === 'limit' ? (cycleEndsAt ?? null) : null;
   const relative = useRelativeTime(resetsAt, { addSuffix: true });
   const time = useFormatDate(resetsAt, { timeStyle: 'short' });
   const Icon = cap === 'funds' ? WalletIcon : ClockIcon;

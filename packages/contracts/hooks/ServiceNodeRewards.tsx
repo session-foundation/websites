@@ -8,6 +8,7 @@ import type { Address } from 'viem';
 import { readContracts } from 'wagmi/actions';
 import type { ReadContractData } from 'wagmi/query';
 import type { ServiceNodeRewardsAbi } from '../abis';
+import { claimCycleNow } from '../claim-cycle';
 import { addresses } from '../constants';
 import {
   encodeBlsPubKey,
@@ -17,6 +18,7 @@ import {
   encodeRewardsBalances,
 } from '../util';
 import { STAKING_LANE, useStakingTokens } from './StakingTokens';
+import { useChainClockOffset } from './useChainClock';
 import {
   type ContractReadQueryProps,
   mergeContractReadStatuses,
@@ -506,7 +508,8 @@ function useLegacyClaimLimit({ enabled }: { enabled?: boolean }) {
 
 /**
  * The claim limit of `token` in the current claim cycle: `claimThreshold`, the most
- * that can be claimed per cycle, and `currentClaimTotal`, how much was claimed in this cycle so far.
+ * that can be claimed per cycle, `currentClaimTotal`, how much was claimed in this cycle so far, and
+ * `cycleEndsAt`, when the count restarts, on this computer's clock. Cycles run on the chain's clock.
  * Before the upgrade only SESH has a limit.
  */
 export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; token: Address }) {
@@ -515,6 +518,7 @@ export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; to
   const isLegacySesh = isBeforeUpgrade && sesh?.address.toLowerCase() === token.toLowerCase();
 
   const claimCycleHook = useClaimCycle({ enabled });
+  const chainOffset = useChainClockOffset({ enabled });
   const limitsHook = useClaimLimits({ token, enabled: enabled && !!newToken });
   const legacyHook = useLegacyClaimLimit({ enabled: enabled && isLegacySesh });
 
@@ -535,20 +539,19 @@ export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; to
 
   const { claimCycle } = claimCycleHook;
   const { limit, cycle, claimed } = limits.figures ?? {};
-  // The contract restarts the count when a claim falls in a later cycle than `cycle`.
-  const currentCycle =
-    claimCycle && claimCycle > 0n ? BigInt(Math.trunc(Date.now() / 1000)) / claimCycle : undefined;
-  const currentClaimTotal =
-    claimed === undefined || cycle === undefined
-      ? undefined
-      : currentCycle !== undefined && cycle === currentCycle
-        ? claimed
-        : 0n;
+  const { currentClaimTotal, cycleEndsAt } = claimCycleNow({
+    claimCycle,
+    chainOffset,
+    cycle,
+    claimed,
+    nowSeconds: Math.trunc(Date.now() / 1000),
+  });
 
   return {
     claimThreshold: limit,
     claimCycle,
     currentClaimTotal,
+    cycleEndsAt: cycleEndsAt === undefined ? undefined : new Date(cycleEndsAt),
     refetch,
     status,
     enabled,
