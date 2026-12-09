@@ -140,7 +140,10 @@ function ProgressStep({
           partial={status === PROGRESS_STATUS.PENDING ? '25' : '100'}
         />
       </svg>
-      <span style={{ marginLeft: width }} className="mt-0.5 py-2 text-start leading-tight">
+      <span
+        style={{ marginLeft: width }}
+        className="mt-0.5 min-w-0 py-2 text-start leading-tight [overflow-wrap:anywhere]"
+      >
         {text[status] ?? text[PROGRESS_STATUS.IDLE]}
       </span>
     </div>
