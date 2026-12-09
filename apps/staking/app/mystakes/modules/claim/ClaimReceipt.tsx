@@ -102,7 +102,7 @@ export function ClaimReceipt({
           className="inline-flex items-center gap-1 whitespace-nowrap text-session-green underline-offset-2 hover:underline"
         >
           {dictionary('dialog.receipt.transaction')}
-          <LinkOutIcon className="h-3.5 w-3.5 fill-session-green" />
+          <LinkOutIcon className="h-3.5 w-3.5" />
         </a>
       </span>
     </output>
