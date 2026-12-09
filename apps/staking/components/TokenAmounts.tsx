@@ -33,7 +33,12 @@ export function TokenAmountText({ token, amount, decimals }: TokenAmount & { dec
  * Shrinks one line of `length` characters to the card's width when it is long. `cqi` is measured on the
  * card's content box, inside its padding; a digit or letter of the portal's font is about 0.56em wide.
  */
-const fitToCard = (length: number) => `min(1em, ${(98 / (0.56 * length)).toFixed(1)}cqi)`;
+const fitToCard = (length: number, max: string) =>
+  `min(${max}, ${(98 / (0.56 * length)).toFixed(1)}cqi)`;
+
+// A card's single figure (text-3xl). The card shrinks its figure's font to fit everything in it as one
+// line, so rows of a list start from this size rather than from the font they inherit.
+const FIGURE_SIZE = '1.875rem';
 
 /** At most this many tokens are listed in a card; the others are behind a "+N" button. */
 const LISTED_TOKENS = 2;
@@ -77,14 +82,19 @@ export function TokenAmountList({
   const shown = all.slice(0, LISTED_TOKENS);
   const more = all.length - shown.length;
   // Every row takes the size of the longest, so the rows read as one list.
-  const fontSize = fitToCard(Math.max(...texts.slice(0, LISTED_TOKENS).map((text) => text.length)));
+  const fontSize = fitToCard(
+    Math.max(...texts.slice(0, LISTED_TOKENS).map((text) => text.length)),
+    shown.length > 1 ? FIGURE_SIZE : '1em'
+  );
   return (
-    <span
-      className={cn('flex flex-col items-start gap-0.5', className)}
-      style={shown.length > 1 ? { fontSize: '0.85em' } : undefined}
-    >
+    <span className={cn('flex flex-col items-start gap-1', className)}>
       {shown.map(({ token }, i) => (
-        <span key={token} data-token={token} className="whitespace-nowrap" style={{ fontSize }}>
+        <span
+          key={token}
+          data-token={token}
+          className="whitespace-nowrap"
+          style={shown.length > 1 ? { fontSize, lineHeight: 1.15 } : { fontSize }}
+        >
           {texts[i]}
         </span>
       ))}
