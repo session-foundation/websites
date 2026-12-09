@@ -355,7 +355,6 @@
         "otherTokens": "{count, plural, one {# other token} other {# other tokens}}",
         "receipt": {
           "claimed": "Claimed <amounts></amounts>",
-          "opensIn": "Other claims open in {seconds, plural, one {# second} other {# seconds}}",
           "transaction": "View transaction"
         },
         "rowRest": "{amount} more later",

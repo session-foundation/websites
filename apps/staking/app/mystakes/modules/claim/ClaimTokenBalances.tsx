@@ -22,8 +22,8 @@ import {
 } from '@session/ui/ui/accordion';
 import { Button } from '@session/ui/ui/button';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
-import { type ReactNode, useEffect, useMemo } from 'react';
-import type { Address } from 'viem';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import type { Address, Hash } from 'viem';
 
 /** The rows listed before the others fold behind a "N other tokens" row. */
 const LISTED_TOKENS = 2;
@@ -46,11 +46,27 @@ function useClaimRowReads(address: Address, token: Address) {
 }
 
 /**
- * Reads a folded row's data ahead, so the section opens to its full height: a row draws nothing until its
- * reads are back, and the opening animation's height is measured once, as it starts.
+ * A token's reads, kept by every token whether its row is drawn or folded. A folded row is read ahead so
+ * the section opens to its full height: a row draws nothing until its reads are back, and the opening
+ * animation's height is measured once, as it starts. After the claim `refreshFor` (a claim moves the
+ * balances, the cycle's total and the contract's funds), they are read again and `onRead` says so.
  */
-function PrefetchRow({ address, token }: { address: Address; token: Address }) {
-  useClaimRowReads(address, token);
+function TokenReads({
+  address,
+  token,
+  refreshFor,
+  onRead,
+}: {
+  address: Address;
+  token: Address;
+  refreshFor?: Hash;
+  onRead: (token: Address, claim: Hash) => void;
+}) {
+  const { refetch } = useClaimRowReads(address, token);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim
+  useEffect(() => {
+    if (refreshFor) void refetch().then(() => onRead(token, refreshFor));
+  }, [refreshFor]);
   return null;
 }
 
@@ -62,7 +78,6 @@ function ClaimTokenRow({
   address,
   token,
   signedAmount,
-  claimed: claimDone,
   onClaim,
   disabled,
   dictionary,
@@ -70,18 +85,14 @@ function ClaimTokenRow({
   address: Address;
   token: Address;
   signedAmount: bigint;
-  claimed: boolean;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
-  const { info, claimed, claimThreshold, currentClaimTotal, claimCycle, free, refetch } =
-    useClaimRowReads(address, token);
-  // A claim moves the balances, the cycle's total and the contract's funds.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch once the claim is through
-  useEffect(() => {
-    if (claimDone) void refetch();
-  }, [claimDone]);
+  const { info, claimed, claimThreshold, currentClaimTotal, claimCycle, free } = useClaimRowReads(
+    address,
+    token
+  );
 
   if (claimed === undefined) return null;
   const limits = { limit: claimThreshold, claimedThisCycle: currentClaimTotal, freeFunds: free };
@@ -211,23 +222,31 @@ function RestNote({
 /**
  * The claim's tokens, a row each: the new token first, then SESH, then the others, of which only the first
  * {@link LISTED_TOKENS} are listed until "N other tokens" opens them. `onClaim` gives each row a Claim
- * button for its token alone.
+ * button for its token alone. After the claim `refreshFor`, every token is read again, then `onRefreshed`.
  */
 export function ClaimTokenRows({
   address,
   balances,
-  claimed,
+  refreshFor,
+  onRefreshed,
   onClaim,
   disabled,
   dictionary,
 }: {
   address: Address;
   balances: Array<Balance>;
-  claimed: boolean;
+  refreshFor?: Hash;
+  onRefreshed: (claim: Hash) => void;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
+  const read = useRef<{ claim?: Hash; tokens: Set<Address> }>({ tokens: new Set() });
+  const onRead = (token: Address, claim: Hash) => {
+    if (read.current.claim !== claim) read.current = { claim, tokens: new Set() };
+    read.current.tokens.add(token);
+    if (read.current.tokens.size === balances.length) onRefreshed(claim);
+  };
   const { sesh, newToken } = useStakingTokens();
   const ordered = useMemo(() => {
     const rank = ({ token }: Balance) => {
@@ -245,7 +264,6 @@ export function ClaimTokenRows({
       address={address}
       token={token}
       signedAmount={amount}
-      claimed={claimed}
       onClaim={onClaim}
       disabled={disabled}
       dictionary={dictionary}
@@ -254,8 +272,14 @@ export function ClaimTokenRows({
   return (
     <div className="flex flex-col gap-2">
       {ordered.slice(0, LISTED_TOKENS).map(row)}
-      {ordered.slice(LISTED_TOKENS).map(({ token }) => (
-        <PrefetchRow key={token} address={address} token={token} />
+      {ordered.map(({ token }) => (
+        <TokenReads
+          key={token}
+          address={address}
+          token={token}
+          refreshFor={refreshFor}
+          onRead={onRead}
+        />
       ))}
       {others > 0 ? (
         <Accordion type="single" collapsible>

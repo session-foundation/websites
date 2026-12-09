@@ -20,7 +20,7 @@ import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
 import { AlertDialogFooter } from '@session/ui/ui/alert-dialog';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
-import type { Address } from 'viem';
+import type { Address, Hash } from 'viem';
 
 /** The claim button's label for screen readers: what it claims, in every token from the hard fork. */
 const claimButtonAria = (
@@ -147,10 +147,17 @@ export function ClaimTokens({
     !claimRewardsArgs ||
     isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
 
-  const { receipt, locked } = useClaimReceipt(claimRewardsStatus, claimReceipt, claimedText, () => {
-    setOverrideFormattedUnclaimed(null);
-    resetClaim();
-  });
+  // The next claim waits for the rows to be read again: until then they show what was there before it.
+  const { receipt, onRowsRead } = useClaimReceipt(
+    claimRewardsStatus,
+    claimReceipt,
+    claimedText,
+    !!signedBalances?.length,
+    () => {
+      setOverrideFormattedUnclaimed(null);
+      resetClaim();
+    }
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
@@ -167,12 +174,13 @@ export function ClaimTokens({
   return (
     <>
       <div className="flex flex-col gap-4">
-        <ClaimReceipt receipt={receipt} locked={locked} dictionary={dictionary} />
+        <ClaimReceipt receipt={receipt} dictionary={dictionary} />
         <ClaimAmounts
           address={address}
           signedBalances={signedBalances}
           formattedAmount={unclaimedRewardsAmount}
-          claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
+          refreshFor={receipt?.hash}
+          onRefreshed={onRowsRead}
           onClaim={handleClick}
           perToken={!vestingContractAddress}
           disabled={isButtonDisabled}
@@ -284,7 +292,8 @@ function ClaimAmounts({
   address,
   signedBalances,
   formattedAmount,
-  claimed,
+  refreshFor,
+  onRefreshed,
   onClaim,
   perToken,
   disabled,
@@ -293,7 +302,8 @@ function ClaimAmounts({
   address: Address;
   signedBalances?: Array<{ token: Address; amount: bigint }>;
   formattedAmount: string;
-  claimed: boolean;
+  refreshFor?: Hash;
+  onRefreshed: (claim: Hash) => void;
   onClaim: (token: Address) => void;
   perToken: boolean;
   disabled: boolean;
@@ -305,7 +315,8 @@ function ClaimAmounts({
       <ClaimTokenRows
         address={address}
         balances={signedBalances}
-        claimed={claimed}
+        refreshFor={refreshFor}
+        onRefreshed={onRefreshed}
         onClaim={perToken ? onClaim : undefined}
         disabled={disabled}
         dictionary={dictionary}
