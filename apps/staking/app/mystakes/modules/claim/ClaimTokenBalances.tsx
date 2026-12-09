@@ -30,6 +30,30 @@ const LISTED_TOKENS = 2;
 
 type Balance = { token: Address; amount: bigint };
 
+/** The chain reads a token's row is drawn from. */
+function useClaimRowReads(address: Address, token: Address) {
+  const info = useTokenInfo(token);
+  const { claimed, refetch: refetchClaimed } = useRecipientBalances({ address, token });
+  const {
+    claimThreshold,
+    currentClaimTotal,
+    claimCycle,
+    refetch: refetchLimit,
+  } = useClaimCycleDetails({ token, enabled: true });
+  const { free, refetch: refetchFree } = useFreeRewardFunds({ token, enabled: true });
+  const refetch = () => Promise.allSettled([refetchClaimed(), refetchLimit(), refetchFree()]);
+  return { info, claimed, claimThreshold, currentClaimTotal, claimCycle, free, refetch };
+}
+
+/**
+ * Reads a folded row's data ahead, so the section opens to its full height: a row draws nothing until its
+ * reads are back, and the opening animation's height is measured once, as it starts.
+ */
+function PrefetchRow({ address, token }: { address: Address; token: Address }) {
+  useClaimRowReads(address, token);
+  return null;
+}
+
 /**
  * One token of the claim: what the claim pays of it now, a Claim button for it alone, and a note for the
  * part held back, and why. Nothing for a token the network signed no more of than was claimed.
@@ -51,19 +75,12 @@ function ClaimTokenRow({
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
-  const info = useTokenInfo(token);
-  const { claimed, refetch } = useRecipientBalances({ address, token });
-  const {
-    claimThreshold,
-    currentClaimTotal,
-    claimCycle,
-    refetch: refetchLimit,
-  } = useClaimCycleDetails({ token, enabled: true });
-  const { free, refetch: refetchFree } = useFreeRewardFunds({ token, enabled: true });
+  const { info, claimed, claimThreshold, currentClaimTotal, claimCycle, free, refetch } =
+    useClaimRowReads(address, token);
   // A claim moves the balances, the cycle's total and the contract's funds.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetch once the claim is through
   useEffect(() => {
-    if (claimDone) void Promise.allSettled([refetch(), refetchLimit(), refetchFree()]);
+    if (claimDone) void refetch();
   }, [claimDone]);
 
   if (claimed === undefined) return null;
@@ -237,6 +254,9 @@ export function ClaimTokenRows({
   return (
     <div className="flex flex-col gap-2">
       {ordered.slice(0, LISTED_TOKENS).map(row)}
+      {ordered.slice(LISTED_TOKENS).map(({ token }) => (
+        <PrefetchRow key={token} address={address} token={token} />
+      ))}
       {others > 0 ? (
         <Accordion type="single" collapsible>
           <AccordionItem value="other-tokens" hideDivider>
