@@ -22,7 +22,7 @@ import {
 } from '@session/ui/ui/accordion';
 import { Button } from '@session/ui/ui/button';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import type { Address } from 'viem';
 
 /** The rows listed before the others fold behind a "N other tokens" row. */
@@ -32,8 +32,7 @@ type Balance = { token: Address; amount: bigint };
 
 /**
  * One token of the claim: what the claim pays of it now, a Claim button for it alone, and a note for the
- * part held back, and why. Once the claim is through, what is still to claim. Nothing for a token the
- * network signed no more of than was claimed.
+ * part held back, and why. Nothing for a token the network signed no more of than was claimed.
  */
 function ClaimTokenRow({
   address,
@@ -53,7 +52,7 @@ function ClaimTokenRow({
   dictionary: ClaimDict;
 }) {
   const info = useTokenInfo(token);
-  const { claimed, rewards, refetch } = useRecipientBalances({ address, token });
+  const { claimed, refetch } = useRecipientBalances({ address, token });
   const {
     claimThreshold,
     currentClaimTotal,
@@ -61,39 +60,16 @@ function ClaimTokenRow({
     refetch: refetchLimit,
   } = useClaimCycleDetails({ token, enabled: true });
   const { free, refetch: refetchFree } = useFreeRewardFunds({ token, enabled: true });
-  // The claim moved the balances, the cycle's total and the contract's funds: what is left, and why,
-  // is only known from reads made after it.
-  const [isRefreshed, setIsRefreshed] = useState(false);
-
+  // A claim moves the balances, the cycle's total and the contract's funds.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetch once the claim is through
   useEffect(() => {
-    if (!claimDone) return;
-    void Promise.allSettled([refetch(), refetchLimit(), refetchFree()]).then(() =>
-      setIsRefreshed(true)
-    );
+    if (claimDone) void Promise.allSettled([refetch(), refetchLimit(), refetchFree()]);
   }, [claimDone]);
 
   if (claimed === undefined) return null;
   const limits = { limit: claimThreshold, claimedThisCycle: currentClaimTotal, freeFunds: free };
   const format = (amount: bigint) =>
     info ? formatBigIntTokenValue(amount, info.decimals, DYNAMIC_MODULE.ROUNDED_DECIMALS) : '…';
-
-  if (claimDone) {
-    if (!isRefreshed) return null;
-    const left = rewards !== undefined && rewards > claimed ? rewards - claimed : 0n;
-    if (left === 0n) return null;
-    return (
-      <Row token={token} symbol={info?.symbol}>
-        <RestNote
-          message="rowLeft"
-          amount={format(left)}
-          cap={claimCap({ owed: left, ...limits })}
-          claimCycle={claimCycle}
-          dictionary={dictionary}
-        />
-      </Row>
-    );
-  }
 
   const owed = signedAmount > claimed ? signedAmount - claimed : 0n;
   if (owed === 0n) return null;
@@ -127,7 +103,6 @@ function ClaimTokenRow({
     >
       {payout !== undefined && payout < owed ? (
         <RestNote
-          message="rowRest"
           amount={format(owed - payout)}
           cap={claimCap({ owed, ...limits }) ?? 'limit'}
           claimCycle={claimCycle}
@@ -177,13 +152,11 @@ function Row({
  * claim cycle, or once the contract holds the funds. With no known cap it gives the amount alone.
  */
 function RestNote({
-  message,
   amount,
   cap,
   claimCycle,
   dictionary,
 }: {
-  message: 'rowRest' | 'rowLeft';
   amount: string;
   cap: 'limit' | 'funds' | null;
   claimCycle?: bigint;
@@ -204,15 +177,15 @@ function RestNote({
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
       <span>
         {resetsAt
-          ? dictionary(`dialog.${message}Limit`, {
+          ? dictionary('dialog.rowRestLimit', {
               amount,
               time: time ?? '',
               relative: relative ?? '',
               hours: Number(claimCycle) / 3600,
             })
           : cap === 'funds'
-            ? dictionary(`dialog.${message}Funds`, { amount })
-            : dictionary(`dialog.${message}`, { amount })}
+            ? dictionary('dialog.rowRestFunds', { amount })
+            : dictionary('dialog.rowRest', { amount })}
       </span>
     </span>
   );

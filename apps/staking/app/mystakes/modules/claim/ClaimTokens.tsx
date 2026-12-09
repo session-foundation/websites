@@ -1,4 +1,5 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
+import { ClaimReceipt, useClaimReceipt } from '@/app/mystakes/modules/claim/ClaimReceipt';
 import { ClaimTokenRows } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
@@ -95,11 +96,13 @@ export function ClaimTokens({
     updateBalanceGasAmountEstimate,
     updateRewardsBalanceStatus,
     claimRewardsStatus,
-    enabled,
+    inProgress,
     skipUpdateBalance,
     updateRewardsBalanceErrorMessage,
     claimRewardsErrorMessage,
     claimToken,
+    claimReceipt,
+    resetClaim,
   } = useClaimRewards(claimRewardsArgs ?? undefined);
   // A vesting contract claims every token at once: no claim of one token there.
   const vestingContractAddress = useActiveVestingContractAddress();
@@ -144,6 +147,11 @@ export function ClaimTokens({
     !claimRewardsArgs ||
     isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
 
+  const { receipt, locked } = useClaimReceipt(claimRewardsStatus, claimReceipt, claimedText, () => {
+    setOverrideFormattedUnclaimed(null);
+    resetClaim();
+  });
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
     if (claimRewardsStatus === PROGRESS_STATUS.SUCCESS) {
@@ -159,6 +167,7 @@ export function ClaimTokens({
   return (
     <>
       <div className="flex flex-col gap-4">
+        <ClaimReceipt receipt={receipt} locked={locked} dictionary={dictionary} />
         <ClaimAmounts
           address={address}
           signedBalances={signedBalances}
@@ -229,7 +238,7 @@ export function ClaimTokens({
         >
           {dictionary(signedBalances ? 'dialog.buttons.submitAll' : 'dialog.buttons.submit')}
         </WalletInteractionButtonWithLocales>
-        {enabled ? (
+        {inProgress ? (
           <Progress
             steps={[
               {

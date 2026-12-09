@@ -10,9 +10,10 @@ import {
   useUpdateRewardsBalancesQuery,
 } from '@session/contracts/hooks/ServiceNodeRewards';
 import type { BlsRewardsSignature } from '@session/staking-api-js/schema';
+import { PROGRESS_STATUS } from '@session/ui/motion/progress';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
-import type { Address } from 'viem';
+import type { Address, TransactionReceipt } from 'viem';
 
 import {
   formatAndHandleLocalizedContractErrorMessages,
@@ -97,6 +98,7 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     simulateError: claimSimulateError,
     writeError: claimWriteError,
     transactionError: claimTransactionError,
+    transactionData: claimReceipt,
   } = claimToken ? claimOne : claimAll;
 
   const updateRewardsBalanceStatus = useMemo(
@@ -115,6 +117,18 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     if (!skipUpdateBalance) {
       updateBalance(args);
     }
+  };
+
+  /**
+   * Readies another claim once one is through. The balances it updated are on chain, so the next claim
+   * skips that step.
+   */
+  const resetClaim = () => {
+    claimOne.resetContract();
+    claimAll.resetContract();
+    setClaimToken(null);
+    setEnabled(false);
+    setSkipUpdateBalance(true);
   };
 
   const updateRewardsBalanceErrorMessage = useMemo(
@@ -178,9 +192,13 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     updateRewardsBalanceStatus,
     claimRewardsStatus,
     enabled,
+    /** Started and not through yet: its steps, or where it failed. */
+    inProgress: enabled && claimRewardsStatus !== PROGRESS_STATUS.SUCCESS,
     skipUpdateBalance,
     updateRewardsBalanceErrorMessage,
     claimRewardsErrorMessage,
     claimToken,
+    claimReceipt: claimReceipt as TransactionReceipt | undefined,
+    resetClaim,
   };
 }
