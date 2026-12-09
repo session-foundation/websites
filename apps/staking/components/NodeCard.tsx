@@ -440,7 +440,7 @@ const collapsableContentVariants = cva(
         'w-max': 'w-max',
       },
       forceExpanded: {
-        false: 'h-full max-h-0 overflow-y-hidden',
+        false: 'max-h-0 overflow-y-hidden',
         true: '',
       },
     },
