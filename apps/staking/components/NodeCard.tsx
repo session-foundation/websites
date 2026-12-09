@@ -305,14 +305,18 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
       [showEmptySlots, contributors.length]
     );
 
+    // Folded, the card shows the user's icon and the count; expanded, every contributor's icon. The icon
+    // passes its classes to its svg as well, so these size both.
+    const iconClassName = forceExpand
+      ? 'w-4'
+      : 'w-0 opacity-0 transition-all duration-300 motion-reduce:transition-none card-expanded:w-4 card-expanded:opacity-100';
+
     // One piece of the card's header: the count never wraps away from its icons.
     return (
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         {!forceExpand ? (
           <ContributorIconWithTooltip
-            className={cn(
-              'fill-text-primary group-has-[>input:checked]/stakecard:hidden group-has-[>input:checked]/stakecard:opacity-0'
-            )}
+            className="card-expanded:hidden fill-text-primary card-expanded:opacity-0"
             contributor={userContributor}
             isOperator={areEthereumAddressesEqual(userContributor?.address, operatorAddress)}
             isRequestingExit={areEthereumAddressesEqual(
@@ -326,9 +330,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
         <div
           className={cn(
             'flex w-max flex-row items-center align-middle',
-            forceExpand
-              ? 'gap-0.5 md:gap-1 [&>.contrib-icon]:w-4'
-              : 'group-has-[>input:checked]/stakecard:gap-0.5 md:group-has-[>input:checked]/stakecard:gap-1 [&>.contrib-icon>svg]:w-0 group-has-[>input:checked]/stakecard:[&>.contrib-icon>svg]:w-4 [&>.contrib-icon]:w-0 [&>.contrib-icon]:opacity-0 [&>.contrib-icon]:transition-all [&>.contrib-icon]:duration-300 group-has-[>input:checked]/stakecard:[&>.contrib-icon]:w-4 group-has-[>input:checked]/stakecard:[&>.contrib-icon]:opacity-100 [&>.contrib-icon]:motion-reduce:transition-none',
+            forceExpand ? 'gap-0.5 md:gap-1' : 'card-expanded:gap-0.5 md:card-expanded:gap-1',
             className
           )}
           ref={ref}
@@ -342,11 +344,12 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
               isOperator={areEthereumAddressesEqual(contributor.address, operatorAddress)}
               isRequestingExit={areEthereumAddressesEqual(contributor.address, exitRequestAddress)}
               token={token}
+              className={iconClassName}
             />
           ))}
           {showEmptySlots
             ? emptyContributorSlots.map((key) => (
-                <ContributorIconWithTooltip key={key} className="h-4" />
+                <ContributorIconWithTooltip key={key} className={cn('h-4', iconClassName)} />
               ))
             : null}
         </div>
@@ -355,7 +358,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
             'letter text-lg tracking-widest transition-all duration-300 ease-in-out',
             forceExpand
               ? 'hidden w-0 opacity-0'
-              : 'mt-0.5 block w-max opacity-100 group-has-[>input:checked]/stakecard:w-0 group-has-[>input:checked]/stakecard:opacity-0'
+              : 'mt-0.5 block card-expanded:w-0 w-max card-expanded:opacity-0 opacity-100'
           )}
         >
           {showEmptySlots
