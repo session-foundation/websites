@@ -32,7 +32,7 @@ function claimReceiptData(receipt: TransactionReceipt, fallbackText: string): Cl
 }
 
 /**
- * The last claim's receipt, once it is through. `onUnlock` readies the next claim, once the rows (if
+ * The receipts of the claims made since the dialog opened, newest first, each once it is through. `onUnlock` readies the next claim, once the rows (if
  * `hasRows`) say with `onRowsRead` that they were read again after it.
  */
 export function useClaimReceipt(
@@ -42,21 +42,22 @@ export function useClaimReceipt(
   hasRows: boolean,
   onUnlock: () => void
 ) {
-  const [receipt, setReceipt] = useState<ClaimReceiptData | null>(null);
+  const [receipts, setReceipts] = useState<Array<ClaimReceiptData>>([]);
+  const latest = receipts[0];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim through
   useEffect(() => {
     if (status !== PROGRESS_STATUS.SUCCESS || !transaction) return;
-    if (receipt?.hash === transaction.transactionHash) return;
-    setReceipt(claimReceiptData(transaction, fallbackText));
+    if (latest?.hash === transaction.transactionHash) return;
+    setReceipts((earlier) => [claimReceiptData(transaction, fallbackText), ...earlier]);
     if (!hasRows) onUnlock();
   }, [status, transaction]);
 
   const onRowsRead = (claim: Hash) => {
-    if (claim === receipt?.hash && status === PROGRESS_STATUS.SUCCESS) onUnlock();
+    if (claim === latest?.hash && status === PROGRESS_STATUS.SUCCESS) onUnlock();
   };
 
-  return { receipt, onRowsRead };
+  return { receipts, latest, onRowsRead };
 }
 
 function PaidAmount({ token, amount }: { token: Address; amount: bigint }) {
@@ -69,15 +70,28 @@ function PaidAmount({ token, amount }: { token: Address; amount: bigint }) {
   );
 }
 
-/** What the last claim paid, with its transaction. */
-export function ClaimReceipt({
-  receipt,
+/** What each claim made since the dialog opened paid, newest first, each with its transaction. */
+export function ClaimReceipts({
+  receipts,
   dictionary,
 }: {
-  receipt: ClaimReceiptData | null;
+  receipts: Array<ClaimReceiptData>;
   dictionary: ClaimDict;
 }) {
-  if (!receipt) return null;
+  if (!receipts.length) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {receipts.map((receipt) => (
+        <ClaimReceipt key={receipt.hash} receipt={receipt} dictionary={dictionary} />
+      ))}
+    </div>
+  );
+}
+
+function ClaimReceipt({
+  receipt,
+  dictionary,
+}: { receipt: ClaimReceiptData; dictionary: ClaimDict }) {
   const amounts = receipt.paid.length
     ? receipt.paid.map(({ token, amount }, i) => (
         <Fragment key={token}>

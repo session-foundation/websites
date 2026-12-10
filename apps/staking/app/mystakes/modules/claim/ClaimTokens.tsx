@@ -1,5 +1,5 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import { ClaimReceipt, useClaimReceipt } from '@/app/mystakes/modules/claim/ClaimReceipt';
+import { ClaimReceipts, useClaimReceipt } from '@/app/mystakes/modules/claim/ClaimReceipt';
 import { ClaimTokenRows } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
@@ -151,7 +151,7 @@ export function ClaimTokens({
     isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
 
   // The next claim waits for the rows to be read again: until then they show what was there before it.
-  const { receipt, onRowsRead } = useClaimReceipt(
+  const { receipts, latest, onRowsRead } = useClaimReceipt(
     claimRewardsStatus,
     claimReceipt,
     claimedText,
@@ -177,12 +177,12 @@ export function ClaimTokens({
   return (
     <>
       <div className="flex flex-col gap-4">
-        <ClaimReceipt receipt={receipt} dictionary={dictionary} />
+        <ClaimReceipts receipts={receipts} dictionary={dictionary} />
         <ClaimAmounts
           address={address}
           signedBalances={signedBalances}
           formattedAmount={unclaimedRewardsAmount}
-          refreshFor={receipt?.hash}
+          refreshFor={latest?.hash}
           onRefreshed={onRowsRead}
           onClaimableNow={(claimable) => setNothingNow(!claimable)}
           onClaim={handleClick}
