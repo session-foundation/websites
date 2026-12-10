@@ -30,16 +30,24 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Address, Hash } from 'viem';
 
-/** The claim button's label for screen readers: what it claims, in every token from the hard fork. */
+/**
+ * The claim button's label for screen readers: what it claims, in every token from the hard fork. Before
+ * the hard fork, once a claim is through (`claimed`), nothing is left for it to claim.
+ */
 const claimButtonAria = (
   dictionary: ClaimDict,
   multiToken: boolean,
+  claimed: boolean,
   tokenAmount: string,
   fee: string | null | undefined
-) =>
-  multiToken
-    ? dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 })
+) => {
+  if (multiToken) {
+    return dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 });
+  }
+  return claimed
+    ? dictionary('dialog.nothingLeft')
     : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? 0 });
+};
 
 const isInProgressOrDone = (status: PROGRESS_STATUS) =>
   status === PROGRESS_STATUS.SUCCESS || status === PROGRESS_STATUS.PENDING;
@@ -265,6 +273,7 @@ export function ClaimTokens({
           aria-label={claimButtonAria(
             dictionary,
             !!signedBalances,
+            claimRewardsStatus === PROGRESS_STATUS.SUCCESS,
             unclaimedRewardsAmount,
             feeEstimate
           )}
