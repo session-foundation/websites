@@ -1,7 +1,7 @@
 {
   "general": {
     "comingSoon": "Coming Soon",
-    "moreTokens": "+{count}",
+    "moreTokens": "+{count} more",
     "moreTokensAria": "{count, plural, one {# more token} other {# more tokens}}",
     "loading": "Loading...",
     "or": "or",
