@@ -14,23 +14,12 @@ import {
 import { useStakingTokens, useTokenInfo } from '@session/contracts/hooks/StakingTokens';
 import { ClockIcon } from '@session/ui/icons/ClockIcon';
 import { WalletIcon } from '@session/ui/icons/WalletIcon';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@session/ui/ui/accordion';
 import { Button } from '@session/ui/ui/button';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Address, Hash } from 'viem';
 
-/** The rows listed before the others fold behind a "N other tokens" row. */
-const LISTED_TOKENS = 2;
-
 type Balance = { token: Address; amount: bigint };
-/** Whether anything of a token is still owed, and whether a claim pays some of it now. */
-type TokenState = { owed: boolean; now: boolean };
 
 /** The chain reads a token's row is drawn from. */
 function useClaimRowReads(address: Address, token: Address) {
@@ -73,49 +62,18 @@ function claimNow(
 }
 
 /**
- * A token's reads, kept by every token whether its row is drawn or folded. A folded row is read ahead so
- * the section opens to its full height: a row draws nothing until its reads are back, and the opening
- * animation's height is measured once, as it starts. After the claim `refreshFor` (a claim moves the
- * balances, the cycle's total and the contract's funds), they are read again and `onRead` says so.
- */
-function TokenReads({
-  address,
-  token,
-  signedAmount,
-  refreshFor,
-  onRead,
-  onAmounts,
-}: {
-  address: Address;
-  token: Address;
-  signedAmount: bigint;
-  refreshFor?: Hash;
-  onRead: (token: Address, claim: Hash) => void;
-  onAmounts: (token: Address, amounts: TokenState) => void;
-}) {
-  const reads = useClaimRowReads(address, token);
-  const amounts = claimNow(reads, signedAmount);
-  const owed = amounts ? amounts.owed > 0n : undefined;
-  const now = amounts ? amounts.now > 0n : undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim
-  useEffect(() => {
-    if (refreshFor) void reads.refetch().then(() => onRead(token, refreshFor));
-  }, [refreshFor]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on each new amount
-  useEffect(() => {
-    if (owed !== undefined && now !== undefined) onAmounts(token, { owed, now });
-  }, [owed, now]);
-  return null;
-}
-
-/**
  * One token of the claim: what the claim pays of it now, a Claim button for it alone, and a note for the
  * part held back, and why. Nothing for a token the network signed no more of than was claimed.
+ * `onClaimable` says whether a claim pays some of it now. After the claim `refreshFor` (a claim moves
+ * the balances, the cycle's total and the contract's funds), it is read again and `onRead` says so.
  */
 function ClaimTokenRow({
   address,
   token,
   signedAmount,
+  refreshFor,
+  onRead,
+  onClaimable,
   onClaim,
   disabled,
   dictionary,
@@ -123,11 +81,23 @@ function ClaimTokenRow({
   address: Address;
   token: Address;
   signedAmount: bigint;
+  refreshFor?: Hash;
+  onRead: (token: Address, claim: Hash) => void;
+  onClaimable: (token: Address, claimable: boolean) => void;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
   const reads = useClaimRowReads(address, token);
+  const claimable = claimNow(reads, signedAmount)?.now;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim
+  useEffect(() => {
+    if (refreshFor) void reads.refetch().then(() => onRead(token, refreshFor));
+  }, [refreshFor]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each new amount
+  useEffect(() => {
+    if (claimable !== undefined) onClaimable(token, claimable > 0n);
+  }, [claimable]);
   const { info, claimCycle, cycleEndsAt } = reads;
   const amounts = claimNow(reads, signedAmount);
   if (!amounts || amounts.owed === 0n) return null;
@@ -248,11 +218,10 @@ function RestNote({
 }
 
 /**
- * The claim's tokens, a row each: the new token first, then SESH, then the others, of which only the first
- * {@link LISTED_TOKENS} are listed until "N other tokens" opens them. `onClaim` gives each row a Claim
- * button for its token alone; a token with nothing owed has no row. After the claim `refreshFor`, every
- * token is read again, then `onRefreshed`.
- * `onClaimableNow` says whether any token pays something now, once every token is read.
+ * The claim's tokens, a row each: the new token first, then SESH, then the others. `onClaim` gives each
+ * row a Claim button for its token alone; a token with nothing owed has no row. After the claim
+ * `refreshFor`, every token is read again, then `onRefreshed`. `onClaimableNow` says whether any token
+ * pays something now, once every token is read.
  */
 export function ClaimTokenRows({
   address,
@@ -273,15 +242,11 @@ export function ClaimTokenRows({
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
-  const [states, setStates] = useState<Record<Address, TokenState>>({});
-  const onAmounts = (token: Address, state: TokenState) =>
-    setStates((known) =>
-      known[token]?.owed === state.owed && known[token]?.now === state.now
-        ? known
-        : { ...known, [token]: state }
-    );
-  const allKnown = balances.every(({ token }) => token in states);
-  const anyNow = balances.some(({ token }) => states[token]?.now);
+  const [claimable, setClaimable] = useState<Record<Address, boolean>>({});
+  const onClaimable = (token: Address, now: boolean) =>
+    setClaimable((known) => (known[token] === now ? known : { ...known, [token]: now }));
+  const allKnown = balances.every(({ token }) => token in claimable);
+  const anyNow = balances.some(({ token }) => claimable[token]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on each change
   useEffect(() => {
     if (allKnown) onClaimableNow(anyNow);
@@ -302,50 +267,19 @@ export function ClaimTokenRows({
     };
     return [...balances].sort((a, b) => rank(a) - rank(b));
   }, [balances, sesh, newToken]);
-  // A token with nothing owed, now or later, takes no place; one not read yet keeps its place, so the
-  // fold is measured with it.
-  const shown = ordered.filter(({ token }) => states[token]?.owed !== false);
-  const others = shown.length - LISTED_TOKENS;
   const row = ({ token, amount }: Balance) => (
     <ClaimTokenRow
       key={token}
       address={address}
       token={token}
       signedAmount={amount}
+      refreshFor={refreshFor}
+      onRead={onRead}
+      onClaimable={onClaimable}
       onClaim={onClaim}
       disabled={disabled}
       dictionary={dictionary}
     />
   );
-  return (
-    <div className="flex flex-col gap-2">
-      {shown.slice(0, LISTED_TOKENS).map(row)}
-      {ordered.map(({ token, amount }) => (
-        <TokenReads
-          key={token}
-          address={address}
-          token={token}
-          signedAmount={amount}
-          refreshFor={refreshFor}
-          onRead={onRead}
-          onAmounts={onAmounts}
-        />
-      ))}
-      {others > 0 ? (
-        <Accordion type="single" collapsible>
-          <AccordionItem value="other-tokens" hideDivider>
-            <AccordionTrigger
-              className="px-3.5 py-2 font-normal text-sm"
-              data-testid={ButtonDataTestId.Claim_Tokens_Others}
-            >
-              {dictionary('dialog.otherTokens', { count: others })}
-            </AccordionTrigger>
-            <AccordionContent className="ms-3 flex flex-col gap-2 pb-0">
-              {shown.slice(LISTED_TOKENS).map(row)}
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      ) : null}
-    </div>
-  );
+  return <div className="flex flex-col gap-2">{ordered.map(row)}</div>;
 }

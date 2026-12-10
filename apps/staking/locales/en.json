@@ -352,7 +352,6 @@
         "successToast": "Claimed {tokenAmount} on Arbitrum",
         "upgradePending": "Claiming is paused for the network upgrade. Your rewards keep accruing and nothing is lost: claim them once the upgrade is done.",
         "noSignedAmount": "The network signed no amount to claim. Try again in a few minutes.",
-        "otherTokens": "{count, plural, one {# other token} other {# other tokens}}",
         "receipt": {
           "claimed": "Claimed <amounts></amounts>",
           "transaction": "View transaction"

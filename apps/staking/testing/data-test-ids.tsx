@@ -25,7 +25,6 @@ export enum ButtonDataTestId {
   Claim_Tokens_Open_Dialog = 'button:claim-tokens-open-dialog',
   Claim_Tokens_Submit = 'button:claim-tokens-submit',
   Claim_Token_Submit = 'button:claim-token-submit',
-  Claim_Tokens_Others = 'button:claim-tokens-others',
   Hide_Prepared_Registration = 'button:hide-prepared-registration',
   Staked_Node_Request_Exit = 'button:staked-node-request-exit',
   Staked_Node_Exit = 'button:staked-node-exit',
