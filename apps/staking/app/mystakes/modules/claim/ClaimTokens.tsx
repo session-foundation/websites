@@ -15,7 +15,7 @@ import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import {
   announceTokenBalancesChanged,
   useStakingTokens,
@@ -211,6 +211,7 @@ export function ClaimTokens({
           onClaimableNow={(claimable) => setNothingNow(!claimable)}
           onClaim={handleClick}
           perToken={!vestingContractAddress}
+          claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
           disabled={isButtonDisabled}
           dictionary={dictionary}
         />
@@ -315,7 +316,11 @@ function useClaimedText(claimToken: Address | null, everyToken: string) {
   return claimToken ? (info?.symbol ?? '') : everyToken;
 }
 
-/** Each signed token's row (from the hard fork), with a claim for it alone, or the one SESH amount before it. */
+/**
+ * Each signed token's row (from the hard fork), with a claim for it alone, or the one SESH amount before
+ * it. Before the hard fork a claim (`claimed`) takes all of it: nothing is left until the network signs
+ * a new amount.
+ */
 function ClaimAmounts({
   address,
   signedBalances,
@@ -325,6 +330,7 @@ function ClaimAmounts({
   onClaimableNow,
   onClaim,
   perToken,
+  claimed,
   disabled,
   dictionary,
 }: {
@@ -336,9 +342,17 @@ function ClaimAmounts({
   onClaimableNow: (claimable: boolean) => void;
   onClaim: (token: Address) => void;
   perToken: boolean;
+  claimed: boolean;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
+  if (!signedBalances && claimed) {
+    return (
+      <span className="text-sm" data-testid={SpecialDataTestId.Claim_Nothing_Left}>
+        {dictionary('dialog.nothingLeft')}
+      </span>
+    );
+  }
   return signedBalances ? (
     <ClaimTokenRows
       address={address}

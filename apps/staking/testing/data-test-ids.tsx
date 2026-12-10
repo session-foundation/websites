@@ -205,6 +205,7 @@ export enum SpecialDataTestId {
   My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',
   Mainnet_Link = 'special:mainnet-link',
   Claim_Receipt = 'special:claim-receipt',
+  Claim_Nothing_Left = 'special:claim-nothing-left',
 }
 
 export enum ModuleDataTestId {
