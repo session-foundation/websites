@@ -12,14 +12,15 @@ import {
   useRecipientBalances,
 } from '@session/contracts/hooks/ServiceNodeRewards';
 import { useStakingTokens, useTokenInfo } from '@session/contracts/hooks/StakingTokens';
-import { ClockIcon } from '@session/ui/icons/ClockIcon';
-import { WalletIcon } from '@session/ui/icons/WalletIcon';
 import { Button } from '@session/ui/ui/button';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Address, Hash } from 'viem';
 
 type Balance = { token: Address; amount: bigint };
+
+/** Whether a claim pays some of a token now, only later, or the token has nothing owed. */
+type RowState = 'now' | 'later' | 'none';
 
 /** The chain reads a token's row is drawn from. */
 function useClaimRowReads(address: Address, token: Address) {
@@ -61,11 +62,18 @@ function claimNow(
   return { owed, payout, now: payout ?? owed, limits };
 }
 
+function rowState(amounts: ReturnType<typeof claimNow>): RowState | undefined {
+  if (!amounts) return undefined;
+  if (amounts.owed === 0n) return 'none';
+  return amounts.now > 0n ? 'now' : 'later';
+}
+
 /**
- * One token of the claim: what the claim pays of it now, a Claim button for it alone, and a note for the
- * part held back, and why. Nothing for a token the network signed no more of than was claimed.
- * `onClaimable` says whether a claim pays some of it now. After the claim `refreshFor` (a claim moves
- * the balances, the cycle's total and the contract's funds), it is read again and `onRead` says so.
+ * One token of the claim. Paying some of it now: that amount, a Claim button for it alone, and a note
+ * for the part held back, and why. Paying none of it now: what is owed, and when it can be claimed.
+ * Nothing for a token the network signed no more of than was claimed. `onState` says which. After the
+ * claim `refreshFor` (a claim moves the balances, the cycle's total and the contract's funds), it is
+ * read again and `onRead` says so.
  */
 function ClaimTokenRow({
   address,
@@ -73,7 +81,7 @@ function ClaimTokenRow({
   signedAmount,
   refreshFor,
   onRead,
-  onClaimable,
+  onState,
   onClaim,
   disabled,
   dictionary,
@@ -83,33 +91,45 @@ function ClaimTokenRow({
   signedAmount: bigint;
   refreshFor?: Hash;
   onRead: (token: Address, claim: Hash) => void;
-  onClaimable: (token: Address, claimable: boolean) => void;
+  onState: (token: Address, state: RowState) => void;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
   const reads = useClaimRowReads(address, token);
-  const claimable = claimNow(reads, signedAmount)?.now;
+  const amounts = claimNow(reads, signedAmount);
+  const state = rowState(amounts);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim
   useEffect(() => {
     if (refreshFor) void reads.refetch().then(() => onRead(token, refreshFor));
   }, [refreshFor]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on each new amount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each new state
   useEffect(() => {
-    if (claimable !== undefined) onClaimable(token, claimable > 0n);
-  }, [claimable]);
+    if (state) onState(token, state);
+  }, [state]);
   const { info, claimCycle, cycleEndsAt } = reads;
-  const amounts = claimNow(reads, signedAmount);
-  if (!amounts || amounts.owed === 0n) return null;
+  if (!amounts || state === 'none') return null;
   const { owed, payout, now, limits } = amounts;
   const format = (amount: bigint) =>
     info ? formatBigIntTokenValue(amount, info.decimals, DYNAMIC_MODULE.ROUNDED_DECIMALS) : '…';
+  const cap = claimCap({ owed, ...limits }) ?? 'limit';
+  if (state === 'later') {
+    return (
+      <Row token={token} symbol={info?.symbol} amount={format(owed)} dim>
+        <RestNote
+          cap={cap}
+          claimCycle={claimCycle}
+          cycleEndsAt={cycleEndsAt}
+          dictionary={dictionary}
+        />
+      </Row>
+    );
+  }
   return (
     <Row
       token={token}
       symbol={info?.symbol}
       amount={format(now)}
-      dim={now === 0n}
       button={
         onClaim ? (
           <Button
@@ -117,7 +137,7 @@ function ClaimTokenRow({
             variant="outline"
             rounded="md"
             size="sm"
-            disabled={disabled || now === 0n}
+            disabled={disabled}
             aria-label={dictionary('dialog.buttons.submitTokenAria', {
               tokenSymbol: info?.symbol ?? '',
             })}
@@ -133,7 +153,7 @@ function ClaimTokenRow({
       {payout !== undefined && payout < owed ? (
         <RestNote
           amount={format(owed - payout)}
-          cap={claimCap({ owed, ...limits }) ?? 'limit'}
+          cap={cap}
           claimCycle={claimCycle}
           cycleEndsAt={cycleEndsAt}
           dictionary={dictionary}
@@ -178,8 +198,9 @@ function Row({
 }
 
 /**
- * Why part of a token is held back and when it can be claimed: once its claim limit resets with the next
- * claim cycle, or once the contract holds the funds. With no known cap it gives the amount alone.
+ * When what a token's claim holds back can be claimed: once its claim limit resets with the next claim
+ * cycle, or once the contract holds the funds. With `amount`, the part held back of a token that pays
+ * some now; without it, all of a token that pays nothing now, whose row shows the amount.
  */
 function RestNote({
   amount,
@@ -188,7 +209,7 @@ function RestNote({
   cycleEndsAt,
   dictionary,
 }: {
-  amount: string;
+  amount?: string;
   cap: 'limit' | 'funds' | null;
   claimCycle?: bigint;
   cycleEndsAt?: Date;
@@ -197,31 +218,29 @@ function RestNote({
   const resetsAt = cap === 'limit' ? (cycleEndsAt ?? null) : null;
   const relative = useRelativeTime(resetsAt, { addSuffix: true });
   const time = useFormatDate(resetsAt, { timeStyle: 'short' });
-  const Icon = cap === 'funds' ? WalletIcon : ClockIcon;
-  return (
-    <span className="flex items-start gap-1.5 text-start text-sm">
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>
-        {resetsAt
-          ? dictionary('dialog.rowRestLimit', {
-              amount,
-              time: time ?? '',
-              relative: relative ?? '',
-              hours: Number(claimCycle) / 3600,
-            })
-          : cap === 'funds'
-            ? dictionary('dialog.rowRestFunds', { amount })
-            : dictionary('dialog.rowRest', { amount })}
-      </span>
-    </span>
-  );
+  const text = () => {
+    if (resetsAt) {
+      const when = { time: time ?? '', relative: relative ?? '', hours: Number(claimCycle) / 3600 };
+      return amount !== undefined
+        ? dictionary('dialog.rowRestLimit', { amount, ...when })
+        : dictionary('dialog.rowLaterLimit', when);
+    }
+    if (cap === 'funds') {
+      return amount !== undefined
+        ? dictionary('dialog.rowRestFunds', { amount })
+        : dictionary('dialog.rowLaterFunds');
+    }
+    return amount !== undefined ? dictionary('dialog.rowRest', { amount }) : null;
+  };
+  return <span className="block text-start text-sm">{text()}</span>;
 }
 
 /**
- * The claim's tokens, a row each: the new token first, then SESH, then the others. `onClaim` gives each
- * row a Claim button for its token alone; a token with nothing owed has no row. After the claim
- * `refreshFor`, every token is read again, then `onRefreshed`. `onClaimableNow` says whether any token
- * pays something now, once every token is read.
+ * The claim's tokens, a row each: under "Claimable Now" those a claim pays some of now, under "Later"
+ * those it pays none of now; in each, the new token first, then SESH, then the others. A heading with no
+ * rows is not shown, and a token with nothing owed has no row. `onClaim` gives each row paying now a
+ * Claim button for its token alone. After the claim `refreshFor`, every token is read again, then
+ * `onRefreshed`. `onClaimableNow` says whether any token pays something now, once every token is read.
  */
 export function ClaimTokenRows({
   address,
@@ -242,11 +261,11 @@ export function ClaimTokenRows({
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
-  const [claimable, setClaimable] = useState<Record<Address, boolean>>({});
-  const onClaimable = (token: Address, now: boolean) =>
-    setClaimable((known) => (known[token] === now ? known : { ...known, [token]: now }));
-  const allKnown = balances.every(({ token }) => token in claimable);
-  const anyNow = balances.some(({ token }) => claimable[token]);
+  const [states, setStates] = useState<Record<Address, RowState>>({});
+  const onState = (token: Address, state: RowState) =>
+    setStates((known) => (known[token] === state ? known : { ...known, [token]: state }));
+  const allKnown = balances.every(({ token }) => token in states);
+  const anyNow = balances.some(({ token }) => states[token] === 'now');
   // biome-ignore lint/correctness/useExhaustiveDependencies: on each change
   useEffect(() => {
     if (allKnown) onClaimableNow(anyNow);
@@ -275,11 +294,28 @@ export function ClaimTokenRows({
       signedAmount={amount}
       refreshFor={refreshFor}
       onRead={onRead}
-      onClaimable={onClaimable}
+      onState={onState}
       onClaim={onClaim}
       disabled={disabled}
       dictionary={dictionary}
     />
   );
-  return <div className="flex flex-col gap-2">{ordered.map(row)}</div>;
+  const inState = (state?: RowState) => ordered.filter(({ token }) => states[token] === state);
+  const now = inState('now');
+  const later = inState('later');
+  const heading = (key: string, text: string) => (
+    <span key={key} className="text-sm [&:not(:first-child)]:mt-2">
+      {text}
+    </span>
+  );
+  // One list, keyed by token, so a row moving between the headings keeps its state.
+  return (
+    <div className="flex flex-col gap-2">
+      {now.length || !later.length ? heading('now', dictionary('dialog.amountClaimable')) : null}
+      {now.map(row)}
+      {later.length ? heading('later', dictionary('dialog.later')) : null}
+      {later.map(row)}
+      {ordered.filter(({ token }) => states[token] !== 'now' && states[token] !== 'later').map(row)}
+    </div>
+  );
 }

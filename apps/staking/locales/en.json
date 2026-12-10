@@ -358,7 +358,10 @@
         },
         "rowRest": "{amount} more later",
         "rowRestLimit": "{amount} more after {time} ({relative}), when the {hours}-hour claim limit resets",
-        "rowRestFunds": "{amount} more once the rewards contract holds the funds"
+        "rowRestFunds": "{amount} more once the rewards contract holds the funds",
+        "later": "Later",
+        "rowLaterLimit": "after {time} ({relative}), when the {hours}-hour claim limit resets",
+        "rowLaterFunds": "once the rewards contract holds the funds"
       },
       "error": "An error occurred while fetching the signature for your unclaimed rewards. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
       "errorButton": "Retry",

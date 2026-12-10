@@ -316,19 +316,16 @@ function ClaimAmounts({
   dictionary: ClaimDict;
 }) {
   return signedBalances ? (
-    <div className="flex flex-col gap-1">
-      <span className="text-sm">{dictionary('dialog.amountClaimable')}</span>
-      <ClaimTokenRows
-        address={address}
-        balances={signedBalances}
-        refreshFor={refreshFor}
-        onRefreshed={onRefreshed}
-        onClaimableNow={onClaimableNow}
-        onClaim={perToken ? onClaim : undefined}
-        disabled={disabled}
-        dictionary={dictionary}
-      />
-    </div>
+    <ClaimTokenRows
+      address={address}
+      balances={signedBalances}
+      refreshFor={refreshFor}
+      onRefreshed={onRefreshed}
+      onClaimableNow={onClaimableNow}
+      onClaim={perToken ? onClaim : undefined}
+      disabled={disabled}
+      dictionary={dictionary}
+    />
   ) : (
     <ActionModuleRow
       label={dictionary('dialog.amountClaimable')}
