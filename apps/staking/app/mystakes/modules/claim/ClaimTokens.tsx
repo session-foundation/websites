@@ -1,5 +1,9 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import { ClaimReceipts, useClaimReceipt } from '@/app/mystakes/modules/claim/ClaimReceipt';
+import {
+  ClaimReceipts,
+  useClaimReceipt,
+  usePaidText,
+} from '@/app/mystakes/modules/claim/ClaimReceipt';
 import { ClaimTokenRows } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
@@ -19,7 +23,7 @@ import { toast } from '@session/ui/lib/toast';
 import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
 import { AlertDialogFooter } from '@session/ui/ui/alert-dialog';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Address, Hash } from 'viem';
 
 /** The claim button's label for screen readers: what it claims, in every token from the hard fork. */
@@ -162,10 +166,19 @@ export function ClaimTokens({
     }
   );
 
+  // What the claim paid, which the claim limits and the contract's funds can hold below what was owed.
+  const paidText = usePaidText(latest);
+  const toasted = useRef<Hash | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim, when its amounts are read
+  useEffect(() => {
+    if (!latest || !paidText || toasted.current === latest.hash) return;
+    toasted.current = latest.hash;
+    toast.success(dictionary('dialog.successToast', { tokenAmount: paidText }));
+  }, [latest?.hash, paidText]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
     if (claimRewardsStatus === PROGRESS_STATUS.SUCCESS) {
-      toast.success(dictionary('dialog.successToast', { tokenAmount: claimedText }));
       void refetch();
       void refetchBalance?.();
     } else if (claimRewardsStatus === PROGRESS_STATUS.ERROR) {

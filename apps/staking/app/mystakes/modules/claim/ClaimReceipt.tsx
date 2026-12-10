@@ -4,7 +4,7 @@ import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
 import { DYNAMIC_MODULE } from '@/lib/constants';
 import { SpecialDataTestId } from '@/testing/data-test-ids';
 import { ServiceNodeRewardsAbi } from '@session/contracts/abis';
-import { useTokenInfo } from '@session/contracts/hooks/StakingTokens';
+import { useTokenInfo, useTokenInfos } from '@session/contracts/hooks/StakingTokens';
 import { CheckIcon } from '@session/ui/icons/CheckIcon';
 import { LinkOutIcon } from '@session/ui/icons/LinkOutIcon';
 import { PROGRESS_STATUS } from '@session/ui/motion/progress';
@@ -58,6 +58,25 @@ export function useClaimReceipt(
   };
 
   return { receipts, latest, onRowsRead };
+}
+
+/**
+ * What a claim paid, as text: each token's amount and symbol, or its fallback text when the events name
+ * no token. Undefined until every token's details are read.
+ */
+export function usePaidText(receipt?: ClaimReceiptData) {
+  const infos = useTokenInfos(receipt?.paid.map(({ token }) => token) ?? []);
+  if (!receipt) return undefined;
+  if (!receipt.paid.length) return receipt.fallbackText;
+  if (infos.some((info) => !info)) return undefined;
+  return receipt.paid
+    .map(({ amount }, i) => {
+      const info = infos[i];
+      return info
+        ? `${formatBigIntTokenValue(amount, info.decimals, DYNAMIC_MODULE.ROUNDED_DECIMALS)} ${info.symbol}`
+        : '';
+    })
+    .join(', ');
 }
 
 function PaidAmount({ token, amount }: { token: Address; amount: bigint }) {
