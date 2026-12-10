@@ -49,7 +49,7 @@ function useClaimRowReads(address: Address, token: Address) {
 
 /**
  * What a token's claim pays now, against what is owed of what the network signed; undefined until the
- * reads are back.
+ * reads, its claim limit's included, are back.
  */
 function claimNow(
   { claimed, claimThreshold, currentClaimTotal, free }: ReturnType<typeof useClaimRowReads>,
@@ -59,7 +59,8 @@ function claimNow(
   const limits = { limit: claimThreshold, claimedThisCycle: currentClaimTotal, freeFunds: free };
   const owed = signedAmount > claimed ? signedAmount - claimed : 0n;
   const payout = claimPayout({ owed, ...limits });
-  return { owed, payout, now: payout ?? owed, limits };
+  if (payout === undefined) return undefined;
+  return { owed, payout, now: payout, limits };
 }
 
 function rowState(amounts: ReturnType<typeof claimNow>): RowState | undefined {
@@ -150,7 +151,7 @@ function ClaimTokenRow({
         ) : null
       }
     >
-      {payout !== undefined && payout < owed ? (
+      {payout < owed ? (
         <RestNote
           amount={format(owed - payout)}
           cap={cap}
@@ -303,6 +304,7 @@ export function ClaimTokenRows({
   const inState = (state?: RowState) => ordered.filter(({ token }) => states[token] === state);
   const now = inState('now');
   const later = inState('later');
+  const nothingLeft = allKnown && !now.length && !later.length;
   const heading = (key: string, text: string) => (
     <span key={key} className="text-sm [&:not(:first-child)]:mt-2">
       {text}
@@ -311,7 +313,10 @@ export function ClaimTokenRows({
   // One list, keyed by token, so a row moving between the headings keeps its state.
   return (
     <div className="flex flex-col gap-2">
-      {now.length || !later.length ? heading('now', dictionary('dialog.amountClaimable')) : null}
+      {nothingLeft ? heading('none', dictionary('dialog.nothingLeft')) : null}
+      {now.length || (!later.length && !nothingLeft)
+        ? heading('now', dictionary('dialog.amountClaimable'))
+        : null}
       {now.map(row)}
       {later.length ? heading('later', dictionary('dialog.later')) : null}
       {later.map(row)}
