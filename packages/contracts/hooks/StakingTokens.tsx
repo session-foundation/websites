@@ -3,7 +3,7 @@
 import type { Ed25519PublicKey } from '@session/util-crypto/keys';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { type Address, zeroAddress } from 'viem';
 import { readContract } from 'wagmi/actions';
 import { SENTAbi, ServiceNodeRewardsAbi } from '../abis';
@@ -296,7 +296,17 @@ export function useStakingTokenBalance(token?: StakingToken) {
   };
 }
 
-/** The connected wallet's balance of a staking token. */
+const TOKEN_BALANCES_CHANGED = 'session:token-balances-changed';
+
+/**
+ * Tells every `useTokenBalance` read to read again, after a transaction that moved the wallet's tokens.
+ * An event rather than a query invalidation: the app and wagmi can hold different react-query copies.
+ */
+export function announceTokenBalancesChanged() {
+  window.dispatchEvent(new Event(TOKEN_BALANCES_CHANGED));
+}
+
+/** The connected wallet's balance of a staking token, read again on `announceTokenBalancesChanged`. */
 export function useTokenBalance(token?: Address) {
   const { address } = useWallet();
   const stakingChainId = useStakingChainId();
@@ -308,6 +318,14 @@ export function useTokenBalance(token?: Address) {
     addressOverride: token ?? null,
     enabled: !!address && !!token,
   });
+  const latestRefetch = useRef(refetch);
+  latestRefetch.current = refetch;
+  useEffect(() => {
+    if (!address || !token) return;
+    const readAgain = () => void latestRefetch.current();
+    window.addEventListener(TOKEN_BALANCES_CHANGED, readAgain);
+    return () => window.removeEventListener(TOKEN_BALANCES_CHANGED, readAgain);
+  }, [address, token]);
   return { balance: data, status, refetch };
 }
 

@@ -58,6 +58,8 @@ export function claimRewardsArgsFromSignature(
  */
 export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
   const [enabled, setEnabled] = useState<boolean>(false);
+  // Bumped on each click, so a claim retried after a failure, or for another token, is sent again.
+  const [request, setRequest] = useState(0);
   const [skipUpdateBalance, setSkipUpdateBalance] = useState<boolean>(false);
   // The token a claim of one token is for; null claims every token.
   const [claimToken, setClaimToken] = useState<Address | null>(null);
@@ -114,7 +116,9 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
   const updateBalanceAndClaimRewards = (args: ClaimRewardsArgs, token?: Address) => {
     setClaimToken(token ?? null);
     setEnabled(true);
-    if (!skipUpdateBalance) {
+    setRequest((n) => n + 1);
+    // A balance update that went through stays on chain: a retry only claims again.
+    if (!skipUpdateBalance && updateBalanceTransactionStatus !== 'success') {
       updateBalance(args);
     }
   };
@@ -163,13 +167,13 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     [claimSimulateError, claimWriteError, claimTransactionError, dict, dictGeneral]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on success
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each request, and once its balance update is through
   useEffect(() => {
     if (enabled && (skipUpdateBalance || updateBalanceTransactionStatus === 'success')) {
       if (claimToken) claimOne.claimTokenRewards(claimToken);
       else claimAll.claimRewards();
     }
-  }, [enabled, skipUpdateBalance, updateBalanceTransactionStatus]);
+  }, [request, updateBalanceTransactionStatus]);
 
   useEffect(() => {
     // If the gas estimation fails with the RecipientRewardsTooLow error, we can skip the update balance step

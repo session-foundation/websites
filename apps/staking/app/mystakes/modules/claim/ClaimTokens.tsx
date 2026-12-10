@@ -16,7 +16,11 @@ import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { useStakingTokens, useTokenInfo } from '@session/contracts/hooks/StakingTokens';
+import {
+  announceTokenBalancesChanged,
+  useStakingTokens,
+  useTokenInfo,
+} from '@session/contracts/hooks/StakingTokens';
 import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import type { BlsRewardsSignatureResponse } from '@session/staking-api-js/schema';
 import { toast } from '@session/ui/lib/toast';
@@ -39,6 +43,13 @@ const claimButtonAria = (
 
 const isInProgressOrDone = (status: PROGRESS_STATUS) =>
   status === PROGRESS_STATUS.SUCCESS || status === PROGRESS_STATUS.PENDING;
+
+/** Once the balance update is through, the claim's own status decides: a failed claim can be retried. */
+const isClaimBusyOrDone = (
+  skipUpdateBalance: boolean,
+  balance: PROGRESS_STATUS,
+  claim: PROGRESS_STATUS
+) => isInProgressOrDone(skipUpdateBalance || balance === PROGRESS_STATUS.SUCCESS ? claim : balance);
 
 /**
  * What a network signature lets `address` claim: the signed balances of every token (from the hard
@@ -152,14 +163,13 @@ export function ClaimTokens({
   const isButtonDisabled =
     !claimRewardsArgs ||
     nothingNow ||
-    isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
+    isClaimBusyOrDone(skipUpdateBalance, updateRewardsBalanceStatus, claimRewardsStatus);
 
   // The next claim waits for the rows to be read again: until then they show what was there before it.
   const { receipts, latest, onRowsRead } = useClaimReceipt(
     claimRewardsStatus,
     claimReceipt,
     claimedText,
-    !!signedBalances?.length,
     () => {
       setOverrideFormattedUnclaimed(null);
       resetClaim();
@@ -179,6 +189,7 @@ export function ClaimTokens({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
     if (claimRewardsStatus === PROGRESS_STATUS.SUCCESS) {
+      announceTokenBalancesChanged();
       void refetch();
       void refetchBalance?.();
     } else if (claimRewardsStatus === PROGRESS_STATUS.ERROR) {

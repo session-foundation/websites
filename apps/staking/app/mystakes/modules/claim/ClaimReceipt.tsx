@@ -32,14 +32,15 @@ function claimReceiptData(receipt: TransactionReceipt, fallbackText: string): Cl
 }
 
 /**
- * The receipts of the claims made since the dialog opened, newest first, each once it is through. `onUnlock` readies the next claim, once the rows (if
- * `hasRows`) say with `onRowsRead` that they were read again after it.
+ * The receipts of the claims made since the dialog opened, newest first, each once it is through.
+ * `onUnlock` readies the next claim once the token rows say with `onRowsRead` that they were read again
+ * after it. Before the upgrade there are no rows, and a claim stays done: nothing is left to claim until
+ * the network signs a new amount.
  */
 export function useClaimReceipt(
   status: PROGRESS_STATUS,
   transaction: TransactionReceipt | undefined,
   fallbackText: string,
-  hasRows: boolean,
   onUnlock: () => void
 ) {
   const [receipts, setReceipts] = useState<Array<ClaimReceiptData>>([]);
@@ -50,7 +51,6 @@ export function useClaimReceipt(
     if (status !== PROGRESS_STATUS.SUCCESS || !transaction) return;
     if (latest?.hash === transaction.transactionHash) return;
     setReceipts((earlier) => [claimReceiptData(transaction, fallbackText), ...earlier]);
-    if (!hasRows) onUnlock();
   }, [status, transaction]);
 
   const onRowsRead = (claim: Hash) => {
