@@ -13,7 +13,13 @@ import { WizardSectionDescription } from '@/components/Wizard';
 import useClaimRewards, { claimRewardsArgsFromSignature } from '@/hooks/useClaimRewards';
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
-import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
+import {
+  DYNAMIC_MODULE,
+  HANDRAIL_THRESHOLDS,
+  SIGNIFICANT_FIGURES,
+  TICKER,
+  URL,
+} from '@/lib/constants';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import { sumKnown } from '@session/contracts/fees';
@@ -43,11 +49,14 @@ const claimButtonAria = (
   fee: string | null | undefined
 ) => {
   if (multiToken) {
-    return dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 });
+    return dictionary('dialog.buttons.submitAllAria', {
+      tokenAmount,
+      gasAmount: fee ?? `0 ${TICKER.ETH}`,
+    });
   }
   return claimed
     ? dictionary('dialog.nothingLeft')
-    : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? 0 });
+    : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? `0 ${TICKER.ETH}` });
 };
 
 const isInProgressOrDone = (status: PROGRESS_STATUS) =>
