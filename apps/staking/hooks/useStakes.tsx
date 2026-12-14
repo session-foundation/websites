@@ -1,6 +1,7 @@
 import { STAKE_STATE, parseStakeState } from '@/components/StakedNode/state';
 import { parseStakes } from '@/hooks/parseStakes';
 import type { useContractNodes } from '@/hooks/useContractNodes';
+import { isNodeStateAwaited, useAwaitedNodeStates } from '@/lib/awaited-node-states';
 import { BACKEND, BLOCK_TIME_MS, PREFERENCE, SESSION_NODE, STAKING_CHAIN } from '@/lib/constants';
 import logger from '@/lib/logger';
 import { getStakedNodes } from '@/lib/queries/getStakedNodes';
@@ -27,6 +28,7 @@ export function useAddressStakes(
   const { getItem } = usePreferences();
   const enabled = !!address;
   const autoRefresh = !getItem<boolean>(PREFERENCE.DISABLE_BACKEND_AUTO_REFRESH);
+  const awaitedStates = useAwaitedNodeStates();
 
   const { data: arbBlock } = useBlockNumber({
     chainId: STAKING_CHAIN.id,
@@ -43,9 +45,13 @@ export function useAddressStakes(
       },
       {
         enabled,
-        refetchInterval: autoRefresh
-          ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000
-          : undefined,
+        refetchInterval: (query) => {
+          const stakes = query.state.data?.stakes ?? [];
+          if (awaitedStates.some((entry) => isNodeStateAwaited(entry, stakes))) {
+            return BACKEND.NODE_AWAITED_STATE_POLL_SECONDS * 1000;
+          }
+          return autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : false;
+        },
       }
     );
 

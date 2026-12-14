@@ -1,8 +1,10 @@
 import { ErrorMessage } from '@/components/ErrorMessage';
 import NodeActionModuleInfo from '@/components/StakedNode/NodeActionModuleInfo';
 import { NodeExitButton } from '@/components/StakedNode/NodeExitButton';
+import { STAKE_EVENT_STATE } from '@/components/StakedNode/state';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import useExitNode from '@/hooks/useExitNode';
+import { awaitNodeState } from '@/lib/awaited-node-states';
 import { SOCIALS } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
@@ -22,7 +24,7 @@ import {
 import { useMount } from '@session/util-react/hooks/useMount';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 export function NodeExitButtonDialog({
   node,
@@ -140,6 +142,11 @@ function NodeExitContractWriteDialog({
     status,
     errorMessage,
   } = useExitNode(removeBlsPublicKeyWithSignatureArgs);
+
+  useEffect(() => {
+    if (status === PROGRESS_STATUS.SUCCESS)
+      awaitNodeState(node.contract_id, STAKE_EVENT_STATE.EXITED);
+  }, [status, node.contract_id]);
 
   const handleClick = () => {
     if (simulateEnabled) {
