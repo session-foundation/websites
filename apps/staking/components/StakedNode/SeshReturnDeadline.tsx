@@ -18,9 +18,10 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 
 /**
- * On a SESH node that has left: how long it may still come back in SESH. Only the operator the contract
- * keeps the window for can register it again in SESH, so only that wallet gets the link; any other sees
- * that its operator can. Nothing once that window has passed, or before the upgrade.
+ * On a SESH node that has left: how long it may still come back in SESH. The link to register it again
+ * goes to its operator, who has its registration, and to the rewards address the contract keeps the
+ * window for (the operator's beneficiary, which can be another wallet); anyone else who staked on it
+ * reads that its operator can. Nothing once that window has passed, or before the upgrade.
  */
 export function SeshReturnDeadline({ stake }: { stake: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.leftSesh');
@@ -52,8 +53,11 @@ export function SeshReturnDeadline({ stake }: { stake: Stake }) {
     remaining: remaining ?? '',
     deadline: formatDate(deadline, { dateStyle: 'medium', timeStyle: 'short' }),
   };
+  const active = activeAddress?.toLowerCase();
   const canRegister =
-    !!activeAddress && grandfathered.beneficiary?.toLowerCase() === activeAddress.toLowerCase();
+    !!active &&
+    (stake.operator_address.toLowerCase() === active ||
+      grandfathered.beneficiary?.toLowerCase() === active);
 
   return (
     <span className="text-sm text-warning" data-testid={SpecialDataTestId.Sesh_Return_Deadline}>
