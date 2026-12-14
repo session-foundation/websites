@@ -37,4 +37,26 @@ describe('readContributionContractToken', () => {
   test('is null for a contract with neither getter', async () => {
     expect(await readContributionContractToken(contractWith({}), SESH)).toBeNull();
   });
+
+  test('ignores a failed SESH() read when TOKEN() answers', async () => {
+    const read = (name: 'TOKEN' | 'SESH') =>
+      name === 'TOKEN' ? Promise.resolve(FOLD as `0x${string}`) : Promise.reject(new Error('request failed'));
+    expect(await readContributionContractToken(read, SESH)).toBe(FOLD);
+  });
+
+  test('fails when the TOKEN() read fails for another reason than a missing getter', async () => {
+    const read = (name: 'TOKEN' | 'SESH') =>
+      name === 'TOKEN' ? Promise.reject(new Error('request failed')) : Promise.resolve(FOLD as `0x${string}`);
+    await expect(readContributionContractToken(read, SESH)).rejects.toThrow('request failed');
+  });
+
+  test('sends both reads before either answers', async () => {
+    const asked: string[] = [];
+    const read = (name: 'TOKEN' | 'SESH') => {
+      asked.push(name);
+      return new Promise<`0x${string}`>(() => {});
+    };
+    void readContributionContractToken(read, SESH);
+    expect(asked.sort()).toEqual(['SESH', 'TOKEN']);
+  });
 });
