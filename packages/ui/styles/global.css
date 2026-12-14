@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* Preflight hides every [hidden]; until-found must stay in the layout for find in page to search it. */
+  [hidden='until-found'] {
+    display: revert;
+  }
+
   :root {
     /* Session Colours */
     --session-black: #0a0a0a;

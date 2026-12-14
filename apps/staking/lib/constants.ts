@@ -358,6 +358,8 @@ export enum BACKEND {
   L2_BACKGROUND_UPDATE_INTERVAL_SECONDS = 30,
   /** 2 minutes */
   NODE_TARGET_UPDATE_INTERVAL_SECONDS = 2 * 60,
+  /** 5 seconds: while a node's exit request or exit is on its way to the backend */
+  NODE_AWAITED_STATE_POLL_SECONDS = 5,
   /** 2 seconds */
   MULTI_REGISTRATION_SN_POLL_INTERVAL_MS = 2 * 1000,
 }

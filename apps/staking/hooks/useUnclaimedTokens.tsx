@@ -6,6 +6,7 @@ import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import { bigIntMax } from '@session/util-crypto/maths';
 import { safeTrySync } from '@session/util-js/try';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 import type { Address } from 'viem';
@@ -30,22 +31,12 @@ export const useUnclaimedTokens = (params?: { addressOverride?: Address }) => {
     data,
     status: statusUnclaimed,
     refetch: refetchUnclaimed,
-  } = useStakingBackendQueryWithParams(
-    getRewardsInfo,
-    {
-      address: address!,
-    },
-    {
-      enabled,
-      refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
-    }
-  );
+  } = useStakingBackendQueryWithParams(getRewardsInfo, address ? { address } : skipToken, {
+    enabled,
+    refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
+  });
 
-  const {
-    claimed,
-    refetch: refetchClaimed,
-    status: statusClaimed,
-  } = useGetRecipients({ address: address! });
+  const { claimed, refetch: refetchClaimed, status: statusClaimed } = useGetRecipients({ address });
 
   const unclaimedRewards = useMemo(() => {
     if (!data || claimed === undefined) return undefined;

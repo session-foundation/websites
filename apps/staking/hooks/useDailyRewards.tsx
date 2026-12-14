@@ -5,6 +5,7 @@ import { getDailyRewards } from '@/lib/queries/getDailyRewards';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { addresses } from '@session/contracts';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 import type { Address } from 'viem';
@@ -20,9 +21,7 @@ export const useDailyRewards = (params?: { addressOverride?: Address }) => {
 
   const { data, status, refetch } = useStakingBackendQueryWithParams(
     getDailyRewards,
-    {
-      address: address!,
-    },
+    address ? { address } : skipToken,
     {
       enabled,
       refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,

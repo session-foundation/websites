@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Address, ContractFunctionArgs, ContractFunctionName } from 'viem';
 import type { ContractAbis } from '../abis';
 import type { ContractName } from '../constants';
+import { feeOf } from '../fees';
 import { useContractWriteGasQuery } from './useContractWriteGasQuery';
 import type { WriteContractStatus } from './useContractWriteQuery';
 import { useGasPrice } from './useGasPrice';
@@ -16,11 +17,14 @@ export const useEstimateContractFee = <
   args,
   functionName,
   addressOverride,
+  enabled,
 }: {
   contract: T;
   args?: Args;
   functionName: FName;
   addressOverride?: Address | null;
+  /** False holds the estimate back, for a call whose arguments aren't known yet. */
+  enabled?: boolean;
 }) => {
   const { gasPrice, error: gasPriceError, status: gasPriceStatus } = useGasPrice();
 
@@ -34,12 +38,10 @@ export const useEstimateContractFee = <
     functionName,
     args,
     addressOverride,
+    enabled,
   });
 
-  const fee = useMemo(
-    () => (gasAmount && gasPrice ? gasAmount * gasPrice : null),
-    [gasAmount, gasPrice]
-  );
+  const fee = useMemo(() => feeOf(gasAmount, gasPrice), [gasAmount, gasPrice]);
 
   const error = gasPriceError || gasAmountError;
 

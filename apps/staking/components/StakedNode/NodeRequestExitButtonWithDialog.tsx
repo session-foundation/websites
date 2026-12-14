@@ -3,9 +3,11 @@ import {
   type ImplementedNodeCardActionButtonProps,
   NodeCardActionButton,
 } from '@/components/StakedNode/NodeCardActionButton';
+import { STAKE_EVENT_STATE } from '@/components/StakedNode/state';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
 import useRequestNodeExit from '@/hooks/useRequestNodeExit';
+import { awaitNodeState } from '@/lib/awaited-node-states';
 import { SESSION_NODE_TIME, SOCIALS } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
@@ -33,7 +35,7 @@ import { Button } from '@session/ui/ui/button';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { type ReactNode, forwardRef, useState } from 'react';
+import { type ReactNode, forwardRef, useEffect, useState } from 'react';
 
 enum EXIT_REQUEST_STATE {
   ALERT = 0,
@@ -207,6 +209,11 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
   } = useRequestNodeExit({
     contractId: node.contract_id,
   });
+
+  useEffect(() => {
+    if (status === PROGRESS_STATUS.SUCCESS)
+      awaitNodeState(node.contract_id, STAKE_EVENT_STATE.EXIT_REQUESTED);
+  }, [status, node.contract_id]);
 
   const handleClick = () => {
     if (simulateEnabled) {

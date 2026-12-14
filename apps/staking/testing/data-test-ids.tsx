@@ -24,6 +24,7 @@ export enum ButtonDataTestId {
   Agree_TOS = 'button:agree-tos',
   Claim_Tokens_Open_Dialog = 'button:claim-tokens-open-dialog',
   Claim_Tokens_Submit = 'button:claim-tokens-submit',
+  Claim_Token_Submit = 'button:claim-token-submit',
   Hide_Prepared_Registration = 'button:hide-prepared-registration',
   Staked_Node_Request_Exit = 'button:staked-node-request-exit',
   Staked_Node_Exit = 'button:staked-node-exit',
@@ -186,6 +187,7 @@ export enum CheckboxDataTestId {
 }
 
 export enum SpecialDataTestId {
+  Token_Amounts_More = 'special:token-amounts-more',
   Closed_By_Upgrade_Banner = 'special:closed-by-upgrade-banner',
   Closed_By_Upgrade_No_New_Stake = 'special:closed-by-upgrade-no-new-stake',
   Sesh_Window_Ended_No_New_Stake = 'special:sesh-window-ended-no-new-stake',
@@ -202,6 +204,8 @@ export enum SpecialDataTestId {
   Registration_Blocked_By_Other_Operator = 'special:registration-blocked-by-other-operator',
   My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',
   Mainnet_Link = 'special:mainnet-link',
+  Claim_Receipt = 'special:claim-receipt',
+  Claim_Nothing_Left = 'special:claim-nothing-left',
 }
 
 export enum ModuleDataTestId {

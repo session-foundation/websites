@@ -13,7 +13,7 @@ import {
   type SessionStakingClient,
   createSessionStakingClient,
 } from '@session/staking-api-js/client';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 
@@ -99,19 +99,23 @@ export function useStakingBackendSuspenseQueryWithParams<Q extends StakingBacken
   });
 }
 
+/** `params` as skipToken holds the query back, for parameters not known yet such as a wallet's address. */
 export function useStakingBackendQueryWithParams<Q extends StakingBackendQueryWithParams>(
   query: Q,
-  params: Parameters<Q>[1],
+  params: Parameters<Q>[1] | typeof skipToken,
   queryOptions?: QueryOptions<Q>
 ) {
   const stakingBackendClient = useStakingBackendBrowserClient();
   return useQuery<Awaited<ReturnType<Q>>['data']>({
     ...getStakingBackendQueryWithParamsArgs(query, params),
     ...queryOptions,
-    queryFn: async () => {
-      const res = await query(stakingBackendClient, params);
-      debugLogRequest(res);
-      return res.data;
-    },
+    queryFn:
+      params === skipToken
+        ? skipToken
+        : async () => {
+            const res = await query(stakingBackendClient, params);
+            debugLogRequest(res);
+            return res.data;
+          },
   });
 }

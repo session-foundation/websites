@@ -8,8 +8,8 @@ import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { addresses } from '@session/contracts';
 import { useClaimCycleDetails } from '@session/contracts/hooks/ServiceNodeRewards';
 import { rewardsInfoSchema } from '@session/staking-api-js/schema';
-import { bigIntToNumber } from '@session/util-crypto/maths';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 import type { Address } from 'viem';
@@ -28,22 +28,17 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     data,
     status,
     refetch: refetchRewardsInfo,
-  } = useStakingBackendQueryWithParams(
-    getRewardsInfo,
-    {
-      address: address!,
-    },
-    {
-      enabled,
-      refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
-    }
-  );
+  } = useStakingBackendQueryWithParams(getRewardsInfo, address ? { address } : skipToken, {
+    enabled,
+    refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
+  });
 
   // These balances are SESH's, so the claim limit read with them is SESH's too.
   const {
     claimThreshold,
     claimCycle,
     currentClaimTotal,
+    cycleEndsAt,
     status: claimCycleStatus,
     refetch: refetchClaimCycleDetails,
   } = useClaimCycleDetails({ enabled, token: addresses.Token[STAKING_CHAIN.id] });
@@ -98,10 +93,7 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
         }
 
         isClaimOverLimit = true;
-        const now = Math.trunc(Date.now() / 1000);
-        const cc = bigIntToNumber(claimCycle, 0);
-
-        networkClaimPeriodEnd = (Math.trunc(now / cc) + 1) * cc * 1000;
+        networkClaimPeriodEnd = cycleEndsAt?.getTime() ?? null;
       }
     }
 
@@ -114,6 +106,7 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     claimThreshold,
     claimCycle,
     currentClaimTotal,
+    cycleEndsAt,
     claimCycleStatus,
     parsedData,
     forceClaimOverThreshold,

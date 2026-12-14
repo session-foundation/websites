@@ -58,7 +58,7 @@ const CopyToClipboardButton = forwardRef<HTMLButtonElement, CopyToClipboardButto
         rounded="md"
         size="collapse"
         type="button"
-        className={cn('select-all p-0', className)}
+        className={cn('p-0', className)}
         ref={ref}
         {...props}
         data-testid={props['data-testid']}

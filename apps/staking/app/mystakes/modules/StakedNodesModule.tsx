@@ -37,6 +37,7 @@ import {
 } from '@session/ui/components/ModuleGrid';
 import { CogIcon } from '@session/ui/icons/CogIcon';
 import { XIcon } from '@session/ui/icons/XIcon';
+import { cn } from '@session/ui/lib/utils';
 import { Button } from '@session/ui/ui/button';
 import { Switch } from '@session/ui/ui/switch';
 import type { EthereumAddress } from '@session/util-crypto/keys';
@@ -316,15 +317,20 @@ export default function StakedNodesModule() {
       <ModuleGridHeader>
         <ModuleGridTitle className="mx-2 sm:mx-4">{dictionary('title')}</ModuleGridTitle>
         <div className="flex flex-row items-center gap-1 align-middle sm:me-4 sm:gap-2">
-          <StakingTokenFilter value={tokenFilter} onChange={setTokenFilter} />
+          {/* A phone's header has no room for both: the settings take the filter's place while open. */}
+          <div className={cn('flex', inSettings && 'hidden md:flex')}>
+            <StakingTokenFilter value={tokenFilter} onChange={setTokenFilter} />
+          </div>
           {inSettings ? (
-            <>
-              <div className="flex flex-row gap-2">
-                Simple
-                <Switch checked={stateMode === 'detailed'} onCheckedChange={handleChange} />
-                Detailed
-              </div>
-            </>
+            <div className="flex flex-row items-center gap-2">
+              Simple
+              <Switch
+                checked={stateMode === 'detailed'}
+                onCheckedChange={handleChange}
+                aria-label="Detailed view"
+              />
+              Detailed
+            </div>
           ) : null}
           <Button
             variant="ghost"

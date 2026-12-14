@@ -89,7 +89,7 @@ export const PubKey = forwardRef<HTMLDivElement, PubKeyProps>((props, ref) => {
     </div>
 
   return (
-    <span ref={ref} className={cn('group flex select-all items-center', className)} {...rest}>
+    <span ref={ref} className={cn('group flex items-center', className)} {...rest}>
       {!isExpanded ? (
         <Tooltip tooltipContent={tooltipContent} triggerProps={{ disabled: expandOnHover }} contentProps={{ side }} >
           <span

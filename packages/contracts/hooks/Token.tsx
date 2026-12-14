@@ -238,11 +238,12 @@ export function useProxyApprovalFeeEstimate({
   contractAddress,
   amount,
   tokenAddress,
-}: { contractAddress: Address; amount: bigint; tokenAddress: Address }) {
+}: { contractAddress: Address | null; amount: bigint; tokenAddress: Address }) {
   return useEstimateContractFee({
     contract: 'Token',
     functionName: 'approve',
-    args: [contractAddress, amount],
+    args: contractAddress ? [contractAddress, amount] : undefined,
+    enabled: !!contractAddress,
     addressOverride: tokenAddress,
   });
 }

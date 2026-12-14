@@ -570,10 +570,14 @@ function StakeNodeCardButton({
     if (stakeRequestingExit) {
       return (
         <Tooltip
-          tooltipContent={dictionary.rich('exit.disabledButtonTooltipContent', {
-            relativeTime: requestedUnlockTime ?? notFoundString,
-            date: formattedReqUnlockDate ?? notFoundString,
-          })}
+          tooltipContent={
+            requestedUnlockDate
+              ? dictionary.rich('exit.disabledButtonTooltipContent', {
+                  relativeTime: requestedUnlockTime ?? notFoundString,
+                  date: formattedReqUnlockDate ?? notFoundString,
+                })
+              : dictionary('exitUnlockTimerProcessingDescription')
+          }
         >
           <NodeExitButton disabled forceExpanded={forceExpanded} />
         </Tooltip>

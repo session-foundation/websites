@@ -3,6 +3,7 @@ import { useGatedToken } from '@/components/StakingTokenGate';
 import { WizardSectionDescription } from '@/components/Wizard';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
+import { sumKnown } from '@session/contracts/fees';
 import { useContributeFundsFeeEstimate } from '@session/contracts/hooks/ServiceNodeContribution';
 import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import { useAllowanceQuery, useProxyApprovalFeeEstimate } from '@session/contracts/hooks/Token';
@@ -76,14 +77,8 @@ export function ContributeFundsFeeActionModuleRow({
   const gasPrice = gasPriceContributeFunds;
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee:
-      feeProxyApproval || feeContributeFunds
-        ? (feeProxyApproval ?? 0n) + (feeContributeFunds ?? 0n)
-        : null,
-    gasAmount:
-      gasAmountProxyApproval || gasAmountContributeFunds
-        ? (gasAmountProxyApproval ?? 0n) + (gasAmountContributeFunds ?? 0n)
-        : null,
+    fee: sumKnown(feeProxyApproval, feeContributeFunds),
+    gasAmount: sumKnown(gasAmountProxyApproval, gasAmountContributeFunds),
     gasPrice,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });

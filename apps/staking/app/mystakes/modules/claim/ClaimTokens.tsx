@@ -1,5 +1,10 @@
 import type { ClaimDict } from '@/app/mystakes/modules/ClaimTokensModule';
-import { ClaimTokenBalances } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
+import {
+  ClaimReceipts,
+  useClaimReceipt,
+  usePaidText,
+} from '@/app/mystakes/modules/claim/ClaimReceipt';
+import { ClaimTokenRows } from '@/app/mystakes/modules/claim/ClaimTokenBalances';
 import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import { useFormattedTokenAmounts } from '@/components/TokenAmounts';
@@ -9,30 +14,51 @@ import useClaimRewards, { claimRewardsArgsFromSignature } from '@/hooks/useClaim
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { useStakingTokens } from '@session/contracts/hooks/StakingTokens';
+import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import { sumKnown } from '@session/contracts/fees';
+import {
+  announceTokenBalancesChanged,
+  useStakingTokens,
+  useTokenInfo,
+} from '@session/contracts/hooks/StakingTokens';
 import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import type { BlsRewardsSignatureResponse } from '@session/staking-api-js/schema';
 import { toast } from '@session/ui/lib/toast';
 import { PROGRESS_STATUS, Progress } from '@session/ui/motion/progress';
 import { AlertDialogFooter } from '@session/ui/ui/alert-dialog';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
-import type { Address } from 'viem';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Address, Hash } from 'viem';
 
-/** The claim button's label for screen readers: what it claims, in every token from the hard fork. */
+/**
+ * The claim button's label for screen readers: what it claims, in every token from the hard fork. Before
+ * the hard fork, once a claim is through (`claimed`), nothing is left for it to claim.
+ */
 const claimButtonAria = (
   dictionary: ClaimDict,
   multiToken: boolean,
+  claimed: boolean,
   tokenAmount: string,
   fee: string | null | undefined
-) =>
-  multiToken
-    ? dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 })
+) => {
+  if (multiToken) {
+    return dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 });
+  }
+  return claimed
+    ? dictionary('dialog.nothingLeft')
     : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? 0 });
+};
 
 const isInProgressOrDone = (status: PROGRESS_STATUS) =>
   status === PROGRESS_STATUS.SUCCESS || status === PROGRESS_STATUS.PENDING;
+
+/** Once the balance update is through, the claim's own status decides: a failed claim can be retried. */
+const isClaimBusyOrDone = (
+  skipUpdateBalance: boolean,
+  balance: PROGRESS_STATUS,
+  claim: PROGRESS_STATUS
+) => isInProgressOrDone(skipUpdateBalance || balance === PROGRESS_STATUS.SUCCESS ? claim : balance);
 
 /**
  * What a network signature lets `address` claim: the signed balances of every token (from the hard
@@ -94,11 +120,17 @@ export function ClaimTokens({
     updateBalanceGasAmountEstimate,
     updateRewardsBalanceStatus,
     claimRewardsStatus,
-    enabled,
+    inProgress,
     skipUpdateBalance,
     updateRewardsBalanceErrorMessage,
     claimRewardsErrorMessage,
+    claimToken,
+    claimReceipt,
+    resetClaim,
   } = useClaimRewards(claimRewardsArgs ?? undefined);
+  // A vesting contract claims every token at once: no claim of one token there.
+  const vestingContractAddress = useActiveVestingContractAddress();
+  const claimedText = useClaimedText(claimToken, unclaimedRewardsAmount);
 
   const { feeFormatted: feeEstimateClaim, formula: feeFormulaClaim } = useNetworkFeeFormula({
     fee: claimFee,
@@ -115,11 +147,8 @@ export function ClaimTokens({
   });
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee: updateBalanceFee || claimFee ? (updateBalanceFee ?? 0n) + (claimFee ?? 0n) : null,
-    gasAmount:
-      updateBalanceGasAmountEstimate || claimGasAmountEstimate
-        ? (updateBalanceGasAmountEstimate ?? 0n) + (claimGasAmountEstimate ?? 0n)
-        : null,
+    fee: sumKnown(updateBalanceFee, claimFee),
+    gasAmount: sumKnown(updateBalanceGasAmountEstimate, claimGasAmountEstimate),
     gasPrice: updateBalanceGasPrice ?? claimGasPrice ?? null,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });
@@ -128,21 +157,45 @@ export function ClaimTokens({
 
   const gasHighShowTooltip = !!(gasPrice && gasPrice > HANDRAIL_THRESHOLDS.GAS_PRICE);
 
-  const handleClick = () => {
+  const handleClick = (token?: Address) => {
     if (claimRewardsArgs) {
       setOverrideFormattedUnclaimed(formattedUnclaimed);
-      updateBalanceAndClaimRewards(claimRewardsArgs);
+      updateBalanceAndClaimRewards(claimRewardsArgs, token);
     }
   };
 
+  // Every token is read and none pays anything now: a claim would cost its fee for nothing.
+  const [nothingNow, setNothingNow] = useState(false);
   const isButtonDisabled =
     !claimRewardsArgs ||
-    isInProgressOrDone(skipUpdateBalance ? claimRewardsStatus : updateRewardsBalanceStatus);
+    nothingNow ||
+    isClaimBusyOrDone(skipUpdateBalance, updateRewardsBalanceStatus, claimRewardsStatus);
+
+  // The next claim waits for the rows to be read again: until then they show what was there before it.
+  const { receipts, latest, onRowsRead } = useClaimReceipt(
+    claimRewardsStatus,
+    claimReceipt,
+    claimedText,
+    () => {
+      setOverrideFormattedUnclaimed(null);
+      resetClaim();
+    }
+  );
+
+  // What the claim paid, which the claim limits and the contract's funds can hold below what was owed.
+  const paidText = usePaidText(latest);
+  const toasted = useRef<Hash | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per claim, when its amounts are read
+  useEffect(() => {
+    if (!latest || !paidText || toasted.current === latest.hash) return;
+    toasted.current = latest.hash;
+    toast.success(dictionary('dialog.successToast', { tokenAmount: paidText }));
+  }, [latest?.hash, paidText]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only trigger on status changes
   useEffect(() => {
     if (claimRewardsStatus === PROGRESS_STATUS.SUCCESS) {
-      toast.success(dictionary('dialog.successToast', { tokenAmount: unclaimedRewardsAmount }));
+      announceTokenBalancesChanged();
       void refetch();
       void refetchBalance?.();
     } else if (claimRewardsStatus === PROGRESS_STATUS.ERROR) {
@@ -154,18 +207,20 @@ export function ClaimTokens({
   return (
     <>
       <div className="flex flex-col gap-4">
-        <ActionModuleRow
-          label={dictionary('dialog.amountClaimable')}
-          tooltip={dictionary('dialog.amountClaimableTooltip')}
-        >
-          <ClaimAmount
-            address={address}
-            signedBalances={signedBalances}
-            formattedAmount={unclaimedRewardsAmount}
-            claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
-            dictionary={dictionary}
-          />
-        </ActionModuleRow>
+        <ClaimReceipts receipts={receipts} dictionary={dictionary} />
+        <ClaimAmounts
+          address={address}
+          signedBalances={signedBalances}
+          formattedAmount={unclaimedRewardsAmount}
+          refreshFor={latest?.hash}
+          onRefreshed={onRowsRead}
+          onClaimableNow={(claimable) => setNothingNow(!claimable)}
+          onClaim={handleClick}
+          perToken={!vestingContractAddress}
+          claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
+          disabled={isButtonDisabled}
+          dictionary={dictionary}
+        />
         <ActionModuleFeeAccordionRow
           label={dictionaryFee('networkFee')}
           tooltip={
@@ -216,17 +271,18 @@ export function ClaimTokens({
           aria-label={claimButtonAria(
             dictionary,
             !!signedBalances,
+            claimRewardsStatus === PROGRESS_STATUS.SUCCESS,
             unclaimedRewardsAmount,
             feeEstimate
           )}
           className="w-full"
           data-testid={ButtonDataTestId.Claim_Tokens_Submit}
           disabled={isButtonDisabled}
-          onClick={handleClick}
+          onClick={() => handleClick()}
         >
           {dictionary(signedBalances ? 'dialog.buttons.submitAll' : 'dialog.buttons.submit')}
         </WalletInteractionButtonWithLocales>
-        {enabled ? (
+        {inProgress ? (
           <Progress
             steps={[
               {
@@ -241,13 +297,13 @@ export function ClaimTokens({
               {
                 text: {
                   [PROGRESS_STATUS.IDLE]: dictionary('stage.claim.idle', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.PENDING]: dictionary('stage.claim.pending', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.SUCCESS]: dictionary('stage.claim.success', {
-                    tokenAmount: unclaimedRewardsAmount,
+                    tokenAmount: claimedText,
                   }),
                   [PROGRESS_STATUS.ERROR]: claimRewardsErrorMessage,
                 },
@@ -261,29 +317,67 @@ export function ClaimTokens({
   );
 }
 
-/** Each signed token's amount (from the hard fork), or the one SESH amount before it. */
-function ClaimAmount({
+/** What a claim is for, in its progress and its toast: one token's symbol, or every token's amount. */
+function useClaimedText(claimToken: Address | null, everyToken: string) {
+  const info = useTokenInfo(claimToken);
+  return claimToken ? (info?.symbol ?? '') : everyToken;
+}
+
+/**
+ * Each signed token's row (from the hard fork), with a claim for it alone, or the one SESH amount before
+ * it. Before the hard fork a claim (`claimed`) takes all of it: nothing is left until the network signs
+ * a new amount.
+ */
+function ClaimAmounts({
   address,
   signedBalances,
   formattedAmount,
+  refreshFor,
+  onRefreshed,
+  onClaimableNow,
+  onClaim,
+  perToken,
   claimed,
+  disabled,
   dictionary,
 }: {
   address: Address;
   signedBalances?: Array<{ token: Address; amount: bigint }>;
   formattedAmount: string;
+  refreshFor?: Hash;
+  onRefreshed: (claim: Hash) => void;
+  onClaimableNow: (claimable: boolean) => void;
+  onClaim: (token: Address) => void;
+  perToken: boolean;
   claimed: boolean;
+  disabled: boolean;
   dictionary: ClaimDict;
 }) {
+  if (!signedBalances && claimed) {
+    return (
+      <span className="text-sm" data-testid={SpecialDataTestId.Claim_Nothing_Left}>
+        {dictionary('dialog.nothingLeft')}
+      </span>
+    );
+  }
   return signedBalances ? (
-    <ClaimTokenBalances
+    <ClaimTokenRows
       address={address}
       balances={signedBalances}
-      claimed={claimed}
+      refreshFor={refreshFor}
+      onRefreshed={onRefreshed}
+      onClaimableNow={onClaimableNow}
+      onClaim={perToken ? onClaim : undefined}
+      disabled={disabled}
       dictionary={dictionary}
     />
   ) : (
-    formattedAmount
+    <ActionModuleRow
+      label={dictionary('dialog.amountClaimable')}
+      tooltip={dictionary('dialog.amountClaimableTooltip')}
+    >
+      {formattedAmount}
+    </ActionModuleRow>
   );
 }
 

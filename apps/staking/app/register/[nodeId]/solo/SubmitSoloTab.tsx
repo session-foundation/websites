@@ -23,6 +23,7 @@ import { formatLocalizedRelativeTimeToNowClient, useFormatDate } from '@/lib/loc
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { addresses, isValidChainId } from '@session/contracts';
+import { sumKnown } from '@session/contracts/fees';
 import {
   type RegisterNodeContributor,
   type UseAddBlsPubKeyParams,
@@ -45,7 +46,6 @@ import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import { useMemo, useState } from 'react';
 import type { Address } from 'viem';
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: This is a complex component
 export function SubmitSoloTab() {
   const [params, setParams] = useState<UseRegisterNodeParams | null>(null);
 
@@ -99,7 +99,7 @@ export function SubmitSoloTab() {
     gasAmount: gasAmountProxyApproval,
     gasPrice: gasPriceProxyApproval,
   } = useProxyApprovalFeeEstimate({
-    contractAddress: contractAddress!,
+    contractAddress,
     amount: requirement,
     tokenAddress: stakingToken.address,
   });
@@ -166,14 +166,8 @@ export function SubmitSoloTab() {
   const gasPrice = gasPriceAddBlsPubKey ?? gasPriceProxyApproval;
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee:
-      feeProxyApproval || feeAddBlsPubKey
-        ? (feeProxyApproval ?? 0n) + (feeAddBlsPubKey ?? 0n)
-        : null,
-    gasAmount:
-      gasAmountProxyApproval || gasAmountAddBlsPubKey
-        ? (gasAmountProxyApproval ?? 0n) + (gasAmountAddBlsPubKey ?? 0n)
-        : null,
+    fee: sumKnown(feeProxyApproval, feeAddBlsPubKey),
+    gasAmount: sumKnown(gasAmountProxyApproval, gasAmountAddBlsPubKey),
     gasPrice,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });

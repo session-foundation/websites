@@ -39,13 +39,17 @@ export const NodeExitUnlockTimerNotification = ({
 
   return (
     <Tooltip
-      tooltipContent={dictionary.rich(
-        isDeregistered ? 'deregisteredTimerDescription' : 'exitUnlockTimerDescription',
-        {
-          relativeTime,
-          date: formattedDate ?? notFoundString,
-        }
-      )}
+      tooltipContent={
+        !date && !isDeregistered
+          ? dictionary('exitUnlockTimerProcessingDescription')
+          : dictionary.rich(
+              isDeregistered ? 'deregisteredTimerDescription' : 'exitUnlockTimerDescription',
+              {
+                relativeTime,
+                date: formattedDate ?? notFoundString,
+              }
+            )
+      }
     >
       <BaseNodeNotificationText level="warning" className={className}>
         {relativeTime

@@ -4,6 +4,7 @@ import { OperatorRemoveStake } from '@/app/stake/[address]/OperatorRemoveStake';
 import { StakeInfo, type StakeInfoProps } from '@/app/stake/[address]/StakeInfo';
 import { StakerRemoveStake } from '@/app/stake/[address]/StakerRemoveStake';
 import type { ErrorBoxProps } from '@/components/Error/ErrorBox';
+import { useIsClosedByUpgrade } from '@/components/StakedNode/ClosedByUpgrade';
 import { useGatedToken } from '@/components/StakingTokenGate';
 import { useIsPastSeshWindow } from '@/hooks/useIsPastSeshWindow';
 import { useUser } from '@/providers/user-provider';
@@ -40,7 +41,9 @@ export function ManageStake({
   );
   const isFinalized = contract.status === CONTRIBUTION_CONTRACT_STATUS.Finalized;
   const token = useGatedToken();
-  const pastSeshWindow = useIsPastSeshWindow(contract, token);
+  // A contract the upgrade closed is past any window too, and has its own notice and confirmation.
+  const closedByUpgrade = useIsClosedByUpgrade(contract);
+  const pastSeshWindow = useIsPastSeshWindow(contract, token) && !closedByUpgrade;
   const closedDictionary = useTranslations('nodeCard.closedByUpgrade');
 
   const haveOtherContributorsContributed = contract.contributors.length > 1;
@@ -152,6 +155,7 @@ export function ManageStake({
           isOperator ? (
             <OperatorRemoveStake
               contract={contract}
+              explained={pastSeshWindow}
               setIsSubmitting={setIsSubmitting}
               refetch={refetch}
             />

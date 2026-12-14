@@ -50,6 +50,8 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
       onClick?.(event);
       if (isDetailedView || event.defaultPrevented || dismissedTooltip.current) return;
       const target = event.target as HTMLElement;
+      // React bubbles a portal's clicks through its owner: a dialog opened from the card is not the card.
+      if (!event.currentTarget.contains(target)) return;
       if (
         target.closest(
           'a, button, input, label, select, textarea, [role="button"], [aria-haspopup], [data-copies-on-click], [data-radix-popper-content-wrapper]'
@@ -66,7 +68,13 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
         {...props}
         onPointerDownCapture={noteTooltipDismissal}
         onClick={toggleOnCardClick}
-        className={cn(className, !isDetailedView && 'cursor-pointer')}
+        // `stake-card` is what `card-expanded:` looks for: `peer-checked` reaches siblings only.
+        className={cn(
+          'stake-card',
+          isDetailedView && 'detailed-card',
+          className,
+          !isDetailedView && 'cursor-pointer'
+        )}
         data-testid={props['data-testid']}
       >
         {!isDetailedView ? (

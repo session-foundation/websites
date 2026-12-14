@@ -12,10 +12,13 @@ export function OperatorRemoveStake({
   contract,
   setIsSubmitting,
   refetch,
+  explained,
 }: {
   contract: ContributionContract;
   setIsSubmitting: Dispatch<SetStateAction<boolean>>;
   refetch: () => void;
+  /** The page already says what removing the stake does: no confirmation step. */
+  explained?: boolean;
 }) {
   const dictionary = useTranslations('actionModules.staking.manage');
   const [isRemoveStake, setIsRemoveStake] = useState(false);
@@ -25,7 +28,8 @@ export function OperatorRemoveStake({
 
   const handleRemoveStake = () => {
     setIsSubmitting(true);
-    setUserConfirmingRemoveStake(true);
+    if (explained) setIsRemoveStake(true);
+    else setUserConfirmingRemoveStake(true);
   };
 
   return (
