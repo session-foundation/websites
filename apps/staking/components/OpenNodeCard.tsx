@@ -25,7 +25,6 @@ import {
   useContractStakingToken,
 } from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
-import { LoadingText } from '@session/ui/components/loading-text';
 import { ContactIcon } from '@session/ui/icons/ContactIcon';
 import { SessionTokenIcon } from '@session/ui/icons/SessionTokenIcon';
 import { cn } from '@session/ui/lib/utils';
@@ -102,7 +101,7 @@ const OpenNodeCard = forwardRef<
     : undefined;
   // Until the contract's token is known its amounts can't be scaled, so they show as loading.
   const amount = (value: (k: NonNullable<typeof known>) => bigint, decimals?: number) =>
-    known ? formatTokenBigInt(value(known), known.token, decimals) : <LoadingText />;
+    known ? formatTokenBigInt(value(known), known.token, decimals) : <AmountSkeleton />;
 
   const connectedWalletNonContributedReservedStakeAmount =
     (!contributor && reservedContributor?.reserved) || 0;
@@ -250,3 +249,10 @@ function SeshDeadlineItem({
 }
 
 export { OpenNodeCard };
+
+/** Holds an amount's place on its line, about as wide as "1,333.33 SESH", so nothing moves when it loads. */
+function AmountSkeleton() {
+  return (
+    <span className="inline-block h-[0.9em] w-[10ch] animate-pulse rounded-md bg-muted align-[-0.1em]" />
+  );
+}
