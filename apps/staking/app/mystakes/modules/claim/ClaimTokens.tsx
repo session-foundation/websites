@@ -16,6 +16,7 @@ import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import { sumKnown } from '@session/contracts/fees';
 import {
   announceTokenBalancesChanged,
   useStakingTokens,
@@ -146,11 +147,8 @@ export function ClaimTokens({
   });
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee: updateBalanceFee || claimFee ? (updateBalanceFee ?? 0n) + (claimFee ?? 0n) : null,
-    gasAmount:
-      updateBalanceGasAmountEstimate || claimGasAmountEstimate
-        ? (updateBalanceGasAmountEstimate ?? 0n) + (claimGasAmountEstimate ?? 0n)
-        : null,
+    fee: sumKnown(updateBalanceFee, claimFee),
+    gasAmount: sumKnown(updateBalanceGasAmountEstimate, claimGasAmountEstimate),
     gasPrice: updateBalanceGasPrice ?? claimGasPrice ?? null,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });
