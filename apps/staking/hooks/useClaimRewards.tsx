@@ -12,7 +12,7 @@ import {
 import type { BlsRewardsSignature } from '@session/staking-api-js/schema';
 import { PROGRESS_STATUS } from '@session/ui/motion/progress';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Address, TransactionReceipt } from 'viem';
 
 import {
@@ -167,13 +167,17 @@ export default function useClaimRewards(defaultArgs?: ClaimRewardsArgs) {
     [claimSimulateError, claimWriteError, claimTransactionError, dict, dictGeneral]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on each request, and once its balance update is through
+  // The update can be found unneeded after the click, and found so again once it went through: one claim per click.
+  const claimedRequest = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each request, once its balance update is through or skipped
   useEffect(() => {
+    if (claimedRequest.current === request) return;
     if (enabled && (skipUpdateBalance || updateBalanceTransactionStatus === 'success')) {
+      claimedRequest.current = request;
       if (claimToken) claimOne.claimTokenRewards(claimToken);
       else claimAll.claimRewards();
     }
-  }, [request, updateBalanceTransactionStatus]);
+  }, [request, skipUpdateBalance, updateBalanceTransactionStatus]);
 
   useEffect(() => {
     // If the gas estimation fails with the RecipientRewardsTooLow error, we can skip the update balance step
