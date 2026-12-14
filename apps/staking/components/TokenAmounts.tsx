@@ -8,6 +8,7 @@ import {
   useStakingTokens,
   useTokenInfo,
   useTokenInfos,
+  useTokenInfosSettled,
 } from '@session/contracts/hooks/StakingTokens';
 import { LoadingText } from '@session/ui/components/loading-text';
 import { cn } from '@session/ui/lib/utils';
@@ -76,7 +77,7 @@ export function TokenAmountList({
   const nonZero = ordered.filter(({ amount }) => amount > 0n);
   // All zero: the zero of the first token given, as the caller orders them (SESH for a SESH wallet).
   const all = nonZero.length ? nonZero : amounts.slice(0, 1);
-  const infos = useTokenInfos(all.map(({ token }) => token));
+  const { infos, settled } = useTokenInfosSettled(all.map(({ token }) => token));
   const texts = all.map(({ amount }, i) => {
     const info = infos[i];
     return info ? formatTokenBigInt(amount, info, decimals) : '…';
@@ -84,8 +85,7 @@ export function TokenAmountList({
   const shown = all.slice(0, LISTED_TOKENS);
   // Before the new token is known it ranks with the others, below SESH: its row would move up later.
   const onlySesh = all.every(({ token }) => token.toLowerCase() === sesh?.address.toLowerCase());
-  const ready =
-    infos.every((info) => info !== undefined) && (onlySesh || !isLoadingOrder || isOrderError);
+  const ready = settled && (onlySesh || !isLoadingOrder || isOrderError);
   if (!ready) return <LoadingText />;
   const more = all.length - shown.length;
   // Every row takes the size of the longest, so the rows read as one list.

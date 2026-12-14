@@ -127,11 +127,7 @@ export function useStakingTokens() {
 
 export type TokenInfo = { symbol: string; decimals: number };
 
-/**
- * Each token's symbol and decimals, in the order of `tokens`: SESH's from its constants, any other
- * token's read from its contract. Undefined while a token's are loading.
- */
-export function useTokenInfos(tokens: Array<Address>): Array<TokenInfo | undefined> {
+function useTokenInfoQueries(tokens: Array<Address>) {
   const { config } = useWallet();
   const stakingChainId = useStakingChainId();
   const sesh = addresses.Token[stakingChainId].toLowerCase();
@@ -154,7 +150,27 @@ export function useTokenInfos(tokens: Array<Address>): Array<TokenInfo | undefin
       staleTime: Number.POSITIVE_INFINITY,
     })),
   });
-  return results.map(({ data }) => data);
+  return results;
+}
+
+/**
+ * Each token's symbol and decimals, in the order of `tokens`: SESH's from its constants, any other
+ * token's read from its contract. Undefined while a token's are loading, or if their read failed.
+ */
+export function useTokenInfos(tokens: Array<Address>): Array<TokenInfo | undefined> {
+  return useTokenInfoQueries(tokens).map(({ data }) => data);
+}
+
+/**
+ * {@link useTokenInfos}, and whether every read has answered or failed: a failed read leaves its token
+ * without info for good, so waiting on it would wait forever.
+ */
+export function useTokenInfosSettled(tokens: Array<Address>) {
+  const results = useTokenInfoQueries(tokens);
+  return {
+    infos: results.map(({ data }) => data),
+    settled: results.every(({ status }) => status !== 'pending'),
+  };
 }
 
 /** A token's symbol and decimals (see {@link useTokenInfos}). */
