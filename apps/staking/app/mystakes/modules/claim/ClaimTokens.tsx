@@ -108,7 +108,15 @@ export function ClaimTokens({
   const [overrideFormattedUnclaimed, setOverrideFormattedUnclaimed] = useState<string | null>(null);
   const { refetch, signedBalances, awaitingUpgrade, formattedUnclaimed, claimRewardsArgs } =
     useClaimFromSignature(address, claimData);
-  const unclaimedRewardsAmount = overrideFormattedUnclaimed ?? formattedUnclaimed;
+  // What the rows say a claim of all pays now: the backend's totals lag a claim and include what can't
+  // be paid yet.
+  const [claimableNow, setClaimableNow] = useState<Array<{ token: Address; amount: bigint }>>([]);
+  const formattedClaimableNow = useFormattedTokenAmounts(
+    claimableNow,
+    DYNAMIC_MODULE.ROUNDED_DECIMALS
+  );
+  const claimAllText = (signedBalances && formattedClaimableNow) || formattedUnclaimed;
+  const unclaimedRewardsAmount = overrideFormattedUnclaimed ?? claimAllText;
 
   const {
     updateBalanceAndClaimRewards,
@@ -159,7 +167,7 @@ export function ClaimTokens({
 
   const handleClick = (token?: Address) => {
     if (claimRewardsArgs) {
-      setOverrideFormattedUnclaimed(formattedUnclaimed);
+      setOverrideFormattedUnclaimed(claimAllText);
       updateBalanceAndClaimRewards(claimRewardsArgs, token);
     }
   };
@@ -214,7 +222,10 @@ export function ClaimTokens({
           formattedAmount={unclaimedRewardsAmount}
           refreshFor={latest?.hash}
           onRefreshed={onRowsRead}
-          onClaimableNow={(claimable) => setNothingNow(!claimable)}
+          onClaimableNow={(now) => {
+            setClaimableNow(now);
+            setNothingNow(!now.length);
+          }}
           onClaim={handleClick}
           perToken={!vestingContractAddress}
           claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
@@ -346,7 +357,7 @@ function ClaimAmounts({
   formattedAmount: string;
   refreshFor?: Hash;
   onRefreshed: (claim: Hash) => void;
-  onClaimableNow: (claimable: boolean) => void;
+  onClaimableNow: (now: Array<{ token: Address; amount: bigint }>) => void;
   onClaim: (token: Address) => void;
   perToken: boolean;
   claimed: boolean;
