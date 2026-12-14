@@ -12,6 +12,7 @@ import { bigIntToNumber } from '@session/util-crypto/maths';
 import { areEd25519KeysEqual, areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { safeTrySyncWithFallback } from '@session/util-js/try';
 import { useBlockNumber } from '@session/wallet/hooks/useBlockNumber';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 
@@ -38,22 +39,16 @@ export function useAddressStakes(
   });
 
   const { data, isLoading, isFetching, refetch, isError, error, status } =
-    useStakingBackendQueryWithParams(
-      getStakedNodes,
-      {
-        address: address!,
+    useStakingBackendQueryWithParams(getStakedNodes, address ? { address } : skipToken, {
+      enabled,
+      refetchInterval: (query) => {
+        const stakes = query.state.data?.stakes ?? [];
+        if (awaitedStates.some((entry) => isNodeStateAwaited(entry, stakes))) {
+          return BACKEND.NODE_AWAITED_STATE_POLL_SECONDS * 1000;
+        }
+        return autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : false;
       },
-      {
-        enabled,
-        refetchInterval: (query) => {
-          const stakes = query.state.data?.stakes ?? [];
-          if (awaitedStates.some((entry) => isNodeStateAwaited(entry, stakes))) {
-            return BACKEND.NODE_AWAITED_STATE_POLL_SECONDS * 1000;
-          }
-          return autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : false;
-        },
-      }
-    );
+    });
 
   if (isError) {
     console.error(error);

@@ -406,11 +406,11 @@ export function useRemoveBLSPublicKeyWithSignature({
   };
 }
 
-export function useGetRecipients({ address }: { address: Address }) {
+export function useGetRecipients({ address }: { address: Address | undefined }) {
   const { data: recipients, ...rest } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
     functionName: 'recipients',
-    args: [address],
+    args: address ? [address] : undefined,
     enabled: !!address,
   });
 
