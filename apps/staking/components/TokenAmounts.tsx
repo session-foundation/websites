@@ -1,5 +1,6 @@
 'use client';
 
+import { AmountSkeleton } from '@/components/AmountSkeleton';
 import { TokenLabel } from '@/components/TokenLabel';
 import type { TokenBalances } from '@/lib/network-balances';
 import { SpecialDataTestId } from '@/testing/data-test-ids';
@@ -48,7 +49,8 @@ const LISTED_TOKENS = 2;
  * of which only the first {@link LISTED_TOKENS} are listed and the rest open from a "+N" button. Zero
  * amounts are left out, unless every amount is zero: then the first token given shows its zero. Two rows
  * take a slightly smaller size than a card's single figure. The "+N" pill is 32px tall; its touch area
- * reaches 44px.
+ * reaches 44px. Until every token's symbol and decimals and the order are known, the rows are skeletons:
+ * they appear together, in their final order.
  */
 export function TokenAmountList({
   amounts,
@@ -60,7 +62,7 @@ export function TokenAmountList({
   className?: string;
 }) {
   const dict = useTranslations('general');
-  const { sesh, newToken } = useStakingTokens();
+  const { sesh, newToken, isLoading: isLoadingOrder, isError: isOrderError } = useStakingTokens();
   const ordered = useMemo(() => {
     const rank = ({ token }: TokenAmount) => {
       const address = token.toLowerCase();
@@ -80,6 +82,10 @@ export function TokenAmountList({
     return info ? formatTokenBigInt(amount, info, decimals) : '…';
   });
   const shown = all.slice(0, LISTED_TOKENS);
+  // Before the new token is known it ranks with the others, below SESH: its row would move up later.
+  const onlySesh = all.every(({ token }) => token.toLowerCase() === sesh?.address.toLowerCase());
+  const ready =
+    infos.every((info) => info !== undefined) && (onlySesh || !isLoadingOrder || isOrderError);
   const more = all.length - shown.length;
   // Every row takes the size of the longest, so the rows read as one list.
   const fontSize = fitToCard(
@@ -95,7 +101,7 @@ export function TokenAmountList({
           className="whitespace-nowrap"
           style={shown.length > 1 ? { fontSize, lineHeight: 1.15 } : { fontSize }}
         >
-          {texts[i]}
+          {ready ? texts[i] : <AmountSkeleton className="w-[6em]" />}
         </span>
       ))}
       {more > 0 ? (
