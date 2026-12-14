@@ -1,14 +1,15 @@
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useMemo } from 'react';
-import { http, type Chain, createPublicClient } from 'viem';
+import { publicActions } from 'viem';
 
-const initPublicClient = (chain: Chain) =>
-  createPublicClient({
-    chain,
-    transport: http(),
-  });
-
+/**
+ * The connected chain's client, on the RPC the portal is configured with. From the wallet's own config:
+ * this package's copy of wagmi has no provider of its own above it.
+ */
 export function usePublicWeb3Client() {
-  const { chain } = useWallet();
-  return useMemo(() => (chain ? initPublicClient(chain) : null), [chain]);
+  const { chain, config } = useWallet();
+  return useMemo(
+    () => (chain ? config.getClient({ chainId: chain.id }).extend(publicActions) : null),
+    [chain, config]
+  );
 }
