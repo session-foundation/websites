@@ -50,6 +50,8 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
       onClick?.(event);
       if (isDetailedView || event.defaultPrevented || dismissedTooltip.current) return;
       const target = event.target as HTMLElement;
+      // React bubbles a portal's clicks through its owner: a dialog opened from the card is not the card.
+      if (!event.currentTarget.contains(target)) return;
       if (
         target.closest(
           'a, button, input, label, select, textarea, [role="button"], [aria-haspopup], [data-copies-on-click], [data-radix-popper-content-wrapper]'
