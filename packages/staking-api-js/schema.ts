@@ -185,7 +185,6 @@ export const contributionContractResponseSchema = z.object({
   network: networkInfoSchema,
   t: z.number(),
   contracts: z.array(contributionContractNotReadySchema),
-  added_bls_keys: addedBlsKeysSchema,
 });
 
 export type ContributionContractResponse = z.infer<typeof contributionContractResponseSchema>;
@@ -489,7 +488,6 @@ export const stakesResponseSchema = z.object({
   contracts: z.array(contributionContractNotReadySchema),
   stakes: z.array(stakeSchema),
   vesting: z.array(vestingContractSchema),
-  added_bls_keys: addedBlsKeysSchema,
   t: z.number(),
 });
 
