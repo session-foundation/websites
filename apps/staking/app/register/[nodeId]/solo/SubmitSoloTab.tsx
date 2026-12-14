@@ -99,7 +99,7 @@ export function SubmitSoloTab() {
     gasAmount: gasAmountProxyApproval,
     gasPrice: gasPriceProxyApproval,
   } = useProxyApprovalFeeEstimate({
-    contractAddress: contractAddress!,
+    contractAddress,
     amount: requirement,
     tokenAddress: stakingToken.address,
   });
