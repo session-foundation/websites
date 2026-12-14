@@ -47,6 +47,8 @@ export const NodeCardActionButton = forwardRef<HTMLSpanElement, NodeCardActionBu
         className={cn(
           'end-6 bottom-4 flex items-end min-[500px]:absolute',
           props.forceExpanded ? '[&_button]:h-7 peer-checked:[&_button]:h-9' : '',
+          // A detailed card's details fill its last line: there, the button goes after them, not over them.
+          'min-[500px]:[.detailed-card_&]:static [.detailed-card_&]:ms-auto',
           className
         )}
         size="buttonSm"

@@ -69,7 +69,12 @@ const StakeCard = forwardRef<HTMLDivElement, StakeCardProps>(
         onPointerDownCapture={noteTooltipDismissal}
         onClick={toggleOnCardClick}
         // `stake-card` is what `card-expanded:` looks for: `peer-checked` reaches siblings only.
-        className={cn('stake-card', className, !isDetailedView && 'cursor-pointer')}
+        className={cn(
+          'stake-card',
+          isDetailedView && 'detailed-card',
+          className,
+          !isDetailedView && 'cursor-pointer'
+        )}
         data-testid={props['data-testid']}
       >
         {!isDetailedView ? (
