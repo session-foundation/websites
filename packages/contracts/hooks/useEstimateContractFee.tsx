@@ -17,11 +17,14 @@ export const useEstimateContractFee = <
   args,
   functionName,
   addressOverride,
+  enabled,
 }: {
   contract: T;
   args?: Args;
   functionName: FName;
   addressOverride?: Address | null;
+  /** False holds the estimate back, for a call whose arguments aren't known yet. */
+  enabled?: boolean;
 }) => {
   const { gasPrice, error: gasPriceError, status: gasPriceStatus } = useGasPrice();
 
@@ -35,6 +38,7 @@ export const useEstimateContractFee = <
     functionName,
     args,
     addressOverride,
+    enabled,
   });
 
   const fee = useMemo(() => feeOf(gasAmount, gasPrice), [gasAmount, gasPrice]);

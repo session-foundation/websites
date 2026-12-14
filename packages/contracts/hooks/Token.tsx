@@ -242,8 +242,8 @@ export function useProxyApprovalFeeEstimate({
   return useEstimateContractFee({
     contract: 'Token',
     functionName: 'approve',
-    // An undefined argument holds the estimate back until the address is known.
-    args: [contractAddress ?? undefined, amount] as [Address, bigint],
+    args: contractAddress ? [contractAddress, amount] : undefined,
+    enabled: !!contractAddress,
     addressOverride: tokenAddress,
   });
 }

@@ -17,11 +17,14 @@ export function useContractWriteGasQuery<
   functionName,
   args,
   addressOverride,
+  enabled = true,
 }: {
   contract: T;
   args?: Args;
   functionName: FName;
   addressOverride?: Address | null;
+  /** False holds the estimate back, for a call whose arguments aren't known yet. */
+  enabled?: boolean;
 }) {
   const { chain, chainId, address: connectedAddress } = useWallet();
   const [overrideContractArgs, setOverrideContractArgs] = useState<Args | undefined>();
@@ -46,6 +49,7 @@ export function useContractWriteGasQuery<
   );
 
   const canRun = !!(
+    enabled &&
     address &&
     functionName &&
     publicClient &&
