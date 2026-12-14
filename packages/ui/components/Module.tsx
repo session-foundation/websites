@@ -7,6 +7,12 @@ import { Button, type ButtonProps } from './ui/button';
 import { Tooltip } from './ui/tooltip';
 import './Module.css';
 
+/** The hero image, darkened where the text sits so white figures stay readable over its light streaks. */
+const HERO_BACKGROUND_IMAGE =
+  'linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.15) 75%), url(/images/module-hero.png)';
+/** The shade over the image blends normally: under the card's bg-blend-lighten a dark layer would change nothing. */
+const HERO_BACKGROUND_BLEND = 'normal, lighten';
+
 export const outerModuleVariants = cva(
   'overflow-hidden rounded-2xl p-px bg-blend-lighten shadow-md transition-all ease-in-out',
   {
@@ -87,7 +93,8 @@ const Module = forwardRef<HTMLDivElement, ModuleProps>(
             containerType: 'inline-size',
             ...(variant === 'hero'
               ? {
-                  background: 'url(/images/module-hero.png)',
+                  backgroundImage: HERO_BACKGROUND_IMAGE,
+                  backgroundBlendMode: HERO_BACKGROUND_BLEND,
                   backgroundPositionX: '35%',
                   backgroundPositionY: '35%',
                   backgroundSize: '150%',
@@ -128,7 +135,8 @@ const ButtonModule = forwardRef<HTMLButtonElement, ButtonModuleProps>(
         style={
           variant === 'hero'
             ? {
-                background: 'url(/images/module-hero.png)',
+                backgroundImage: HERO_BACKGROUND_IMAGE,
+                backgroundBlendMode: HERO_BACKGROUND_BLEND,
                 backgroundPositionX: '35%',
                 backgroundPositionY: '35%',
                 backgroundSize: '135%',
