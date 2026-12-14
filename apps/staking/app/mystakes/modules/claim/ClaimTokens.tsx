@@ -110,12 +110,16 @@ export function ClaimTokens({
     useClaimFromSignature(address, claimData);
   // What the rows say a claim of all pays now: the backend's totals lag a claim and include what can't
   // be paid yet.
-  const [claimableNow, setClaimableNow] = useState<Array<{ token: Address; amount: bigint }>>([]);
+  // Null until every row is read; an empty list means nothing pays now.
+  const [claimableNow, setClaimableNow] = useState<Array<{
+    token: Address;
+    amount: bigint;
+  }> | null>(null);
   const formattedClaimableNow = useFormattedTokenAmounts(
-    claimableNow,
+    claimableNow ?? [],
     DYNAMIC_MODULE.ROUNDED_DECIMALS
   );
-  const claimAllText = (signedBalances && formattedClaimableNow) || formattedUnclaimed;
+  const claimAllText = signedBalances && claimableNow ? formattedClaimableNow : formattedUnclaimed;
   const unclaimedRewardsAmount = overrideFormattedUnclaimed ?? claimAllText;
 
   const {
