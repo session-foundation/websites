@@ -1182,14 +1182,29 @@
             "submit": "Return {tokenSymbol}",
             "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}",
             "submitAll": "Return",
-            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount} {gasTokenSymbol}"
+            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount} {gasTokenSymbol}",
+            "submitToken": "Return",
+            "submitTokenAria": "Return {tokenSymbol} only"
           },
           "alert": {
             "gasFetchFailedUpdateBalance": "Failed to fetch fee estimate for updating returned stakes amount. Fee estimate may be inaccurate.",
             "gasFetchFailedClaimRewards": "Failed to fetch fee estimate for returning stakes. Fee estimate may be inaccurate.",
             "highGas": "The price of gas is higher than usual."
           },
-          "successToast": "Returned {tokenAmount} to your vesting contract on Arbitrum"
+          "successToast": "Returned {tokenAmount} to your vesting contract on Arbitrum",
+          "noSignedAmount": "The network signed no amount to return. Try again in a few minutes.",
+          "upgradePending": "Returning stakes is paused for the network upgrade. Nothing is lost: return them once the upgrade is done.",
+          "receipt": {
+            "claimed": "Returned <amounts></amounts>",
+            "transaction": "View transaction"
+          },
+          "nothingLeft": "Nothing left to return",
+          "later": "Later",
+          "rowLaterLimit": "after {time} ({relative}), when the {hours}-hour claim limit resets",
+          "rowLaterFunds": "once the contract holds the funds",
+          "rowRest": "{amount} more later",
+          "rowRestLimit": "{amount} more after {time} ({relative}), when the {hours}-hour claim limit resets",
+          "rowRestFunds": "{amount} more once the contract holds the funds"
         },
         "error": "An error occurred while fetching the signature for your unreturned stakes. Please try again. If the problem persists, submit a ticket in the <discord-link>Session Token Discord</discord-link> for assistance.",
         "errorButton": "Retry",
