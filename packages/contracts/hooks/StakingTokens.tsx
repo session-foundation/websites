@@ -322,9 +322,13 @@ export function announceTokenBalancesChanged() {
   window.dispatchEvent(new Event(TOKEN_BALANCES_CHANGED));
 }
 
-/** The connected wallet's balance of a staking token, read again on `announceTokenBalancesChanged`. */
-export function useTokenBalance(token?: Address) {
-  const { address } = useWallet();
+/**
+ * `holder`'s balance of a staking token, the connected wallet's by default, read again on
+ * `announceTokenBalancesChanged`.
+ */
+export function useTokenBalance(token?: Address, holder?: Address) {
+  const { address: walletAddress } = useWallet();
+  const address = holder ?? walletAddress;
   const stakingChainId = useStakingChainId();
   const { data, status, refetch } = useContractReadQuery({
     contract: 'Token',
