@@ -8,7 +8,9 @@ import {
   useStakingTokens,
   useTokenInfo,
   useTokenInfos,
+  useTokenInfosSettled,
 } from '@session/contracts/hooks/StakingTokens';
+import { LoadingText } from '@session/ui/components/loading-text';
 import { cn } from '@session/ui/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@session/ui/ui/popover';
 import { formatBigIntTokenValue } from '@session/util-crypto/maths';
@@ -48,7 +50,8 @@ const LISTED_TOKENS = 2;
  * of which only the first {@link LISTED_TOKENS} are listed and the rest open from a "+N" button. Zero
  * amounts are left out, unless every amount is zero: then the first token given shows its zero. Two rows
  * take a slightly smaller size than a card's single figure. The "+N" pill is 32px tall; its touch area
- * reaches 44px.
+ * reaches 44px. Until every token's symbol and decimals and the order are known, it shows the card's
+ * loading dots: the rows appear together, in their final order.
  */
 export function TokenAmountList({
   amounts,
@@ -60,7 +63,7 @@ export function TokenAmountList({
   className?: string;
 }) {
   const dict = useTranslations('general');
-  const { sesh, newToken } = useStakingTokens();
+  const { sesh, newToken, isLoading: isLoadingOrder, isError: isOrderError } = useStakingTokens();
   const ordered = useMemo(() => {
     const rank = ({ token }: TokenAmount) => {
       const address = token.toLowerCase();
@@ -74,12 +77,16 @@ export function TokenAmountList({
   const nonZero = ordered.filter(({ amount }) => amount > 0n);
   // All zero: the zero of the first token given, as the caller orders them (SESH for a SESH wallet).
   const all = nonZero.length ? nonZero : amounts.slice(0, 1);
-  const infos = useTokenInfos(all.map(({ token }) => token));
+  const { infos, settled } = useTokenInfosSettled(all.map(({ token }) => token));
   const texts = all.map(({ amount }, i) => {
     const info = infos[i];
     return info ? formatTokenBigInt(amount, info, decimals) : '…';
   });
   const shown = all.slice(0, LISTED_TOKENS);
+  // Before the new token is known it ranks with the others, below SESH: its row would move up later.
+  const onlySesh = all.every(({ token }) => token.toLowerCase() === sesh?.address.toLowerCase());
+  const ready = settled && (onlySesh || !isLoadingOrder || isOrderError);
+  if (!ready) return <LoadingText />;
   const more = all.length - shown.length;
   // Every row takes the size of the longest, so the rows read as one list.
   const fontSize = fitToCard(

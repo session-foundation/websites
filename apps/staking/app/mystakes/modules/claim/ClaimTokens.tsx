@@ -13,7 +13,13 @@ import { WizardSectionDescription } from '@/components/Wizard';
 import useClaimRewards, { claimRewardsArgsFromSignature } from '@/hooks/useClaimRewards';
 import { useNetworkBalances } from '@/hooks/useNetworkBalances';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
-import { DYNAMIC_MODULE, HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
+import {
+  DYNAMIC_MODULE,
+  HANDRAIL_THRESHOLDS,
+  SIGNIFICANT_FIGURES,
+  TICKER,
+  URL,
+} from '@/lib/constants';
 import { useActiveVestingContractAddress } from '@/providers/vesting-provider';
 import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import { sumKnown } from '@session/contracts/fees';
@@ -43,11 +49,14 @@ const claimButtonAria = (
   fee: string | null | undefined
 ) => {
   if (multiToken) {
-    return dictionary('dialog.buttons.submitAllAria', { tokenAmount, gasAmount: fee ?? 0 });
+    return dictionary('dialog.buttons.submitAllAria', {
+      tokenAmount,
+      gasAmount: fee ?? `0 ${TICKER.ETH}`,
+    });
   }
   return claimed
     ? dictionary('dialog.nothingLeft')
-    : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? 0 });
+    : dictionary('dialog.buttons.submitAria', { tokenAmount, gasAmount: fee ?? `0 ${TICKER.ETH}` });
 };
 
 const isInProgressOrDone = (status: PROGRESS_STATUS) =>
@@ -108,7 +117,19 @@ export function ClaimTokens({
   const [overrideFormattedUnclaimed, setOverrideFormattedUnclaimed] = useState<string | null>(null);
   const { refetch, signedBalances, awaitingUpgrade, formattedUnclaimed, claimRewardsArgs } =
     useClaimFromSignature(address, claimData);
-  const unclaimedRewardsAmount = overrideFormattedUnclaimed ?? formattedUnclaimed;
+  // What the rows say a claim of all pays now: the backend's totals lag a claim and include what can't
+  // be paid yet.
+  // Null until every row is read; an empty list means nothing pays now.
+  const [claimableNow, setClaimableNow] = useState<Array<{
+    token: Address;
+    amount: bigint;
+  }> | null>(null);
+  const formattedClaimableNow = useFormattedTokenAmounts(
+    claimableNow ?? [],
+    DYNAMIC_MODULE.ROUNDED_DECIMALS
+  );
+  const claimAllText = signedBalances && claimableNow ? formattedClaimableNow : formattedUnclaimed;
+  const unclaimedRewardsAmount = overrideFormattedUnclaimed ?? claimAllText;
 
   const {
     updateBalanceAndClaimRewards,
@@ -159,7 +180,7 @@ export function ClaimTokens({
 
   const handleClick = (token?: Address) => {
     if (claimRewardsArgs) {
-      setOverrideFormattedUnclaimed(formattedUnclaimed);
+      setOverrideFormattedUnclaimed(claimAllText);
       updateBalanceAndClaimRewards(claimRewardsArgs, token);
     }
   };
@@ -214,7 +235,10 @@ export function ClaimTokens({
           formattedAmount={unclaimedRewardsAmount}
           refreshFor={latest?.hash}
           onRefreshed={onRowsRead}
-          onClaimableNow={(claimable) => setNothingNow(!claimable)}
+          onClaimableNow={(now) => {
+            setClaimableNow(now);
+            setNothingNow(!now.length);
+          }}
           onClaim={handleClick}
           perToken={!vestingContractAddress}
           claimed={claimRewardsStatus === PROGRESS_STATUS.SUCCESS}
@@ -346,7 +370,7 @@ function ClaimAmounts({
   formattedAmount: string;
   refreshFor?: Hash;
   onRefreshed: (claim: Hash) => void;
-  onClaimableNow: (claimable: boolean) => void;
+  onClaimableNow: (now: Array<{ token: Address; amount: bigint }>) => void;
   onClaim: (token: Address) => void;
   perToken: boolean;
   claimed: boolean;

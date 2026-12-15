@@ -338,9 +338,9 @@
         "amountClaimableTooltip": "What this claim pays you now, in each token. Anything held back is listed below, with when it can be claimed.",
         "buttons": {
           "submit": "Claim {tokenSymbol}",
-          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount} {gasTokenSymbol}",
+          "submitAria": "Claim {tokenSymbol} with a claim gas fee of {gasAmount}",
           "submitAll": "Claim all",
-          "submitAllAria": "Claim {tokenAmount} with a claim gas fee of {gasAmount} {gasTokenSymbol}",
+          "submitAllAria": "Claim {tokenAmount} with a claim gas fee of {gasAmount}",
           "submitToken": "Claim",
           "submitTokenAria": "Claim {tokenSymbol} only"
         },
@@ -1181,9 +1181,9 @@
           "amountClaimableTooltip": "Amount of unstaked {tokenSymbol} able to be returned to your vesting contract.",
           "buttons": {
             "submit": "Return {tokenSymbol}",
-            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount} {gasTokenSymbol}",
+            "submitAria": "Return {tokenSymbol} with a gas fee of {gasAmount}",
             "submitAll": "Return",
-            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount} {gasTokenSymbol}",
+            "submitAllAria": "Return {tokenAmount} with a gas fee of {gasAmount}",
             "submitToken": "Return",
             "submitTokenAria": "Return {tokenSymbol} only"
           },

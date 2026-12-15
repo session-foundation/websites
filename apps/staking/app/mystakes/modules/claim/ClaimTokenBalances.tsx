@@ -72,7 +72,8 @@ function rowState(amounts: ReturnType<typeof claimNow>): RowState | undefined {
 /**
  * One token of the claim. Paying some of it now: that amount, a Claim button for it alone, and a note
  * for the part held back, and why. Paying none of it now: what is owed, and when it can be claimed.
- * Nothing for a token the network signed no more of than was claimed. `onState` says which. After the
+ * Nothing for a token the network signed no more of than was claimed. `onState` says which, with what
+ * it pays now. After the
  * claim `refreshFor` (a claim moves the balances, the cycle's total and the contract's funds), it is
  * read again and `onRead` says so.
  */
@@ -92,7 +93,7 @@ function ClaimTokenRow({
   signedAmount: bigint;
   refreshFor?: Hash;
   onRead: (token: Address, claim: Hash) => void;
-  onState: (token: Address, state: RowState) => void;
+  onState: (token: Address, state: RowState, now: bigint) => void;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
@@ -106,8 +107,8 @@ function ClaimTokenRow({
   }, [refreshFor]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on each new state
   useEffect(() => {
-    if (state) onState(token, state);
-  }, [state]);
+    if (state) onState(token, state, amounts?.now ?? 0n);
+  }, [state, amounts?.now]);
   const { info, claimCycle, cycleEndsAt } = reads;
   if (!amounts || state === 'none') return null;
   const { owed, payout, now, limits } = amounts;
@@ -241,7 +242,8 @@ function RestNote({
  * those it pays none of now; in each, the new token first, then SESH, then the others. A heading with no
  * rows is not shown, and a token with nothing owed has no row. `onClaim` gives each row paying now a
  * Claim button for its token alone. After the claim `refreshFor`, every token is read again, then
- * `onRefreshed`. `onClaimableNow` says whether any token pays something now, once every token is read.
+ * `onRefreshed`. Once every token is read, `onClaimableNow` gives what a claim of all would pay now, in
+ * the rows' order.
  */
 export function ClaimTokenRows({
   address,
@@ -257,20 +259,21 @@ export function ClaimTokenRows({
   balances: Array<Balance>;
   refreshFor?: Hash;
   onRefreshed: (claim: Hash) => void;
-  onClaimableNow: (claimable: boolean) => void;
+  onClaimableNow: (now: Array<Balance>) => void;
   onClaim?: (token: Address) => void;
   disabled: boolean;
   dictionary: ClaimDict;
 }) {
-  const [states, setStates] = useState<Record<Address, RowState>>({});
-  const onState = (token: Address, state: RowState) =>
-    setStates((known) => (known[token] === state ? known : { ...known, [token]: state }));
-  const allKnown = balances.every(({ token }) => token in states);
-  const anyNow = balances.some(({ token }) => states[token] === 'now');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on each change
-  useEffect(() => {
-    if (allKnown) onClaimableNow(anyNow);
-  }, [allKnown, anyNow]);
+  const [rows, setRows] = useState<Record<Address, { state: RowState; now: bigint }>>({});
+  const onState = (token: Address, state: RowState, now: bigint) =>
+    setRows((known) =>
+      known[token]?.state === state && known[token]?.now === now
+        ? known
+        : { ...known, [token]: { state, now } }
+    );
+  const states = Object.fromEntries(
+    Object.entries(rows).map(([token, { state }]) => [token, state])
+  ) as Record<Address, RowState>;
   const read = useRef<{ claim?: Hash; tokens: Set<Address> }>({ tokens: new Set() });
   const onRead = (token: Address, claim: Hash) => {
     if (read.current.claim !== claim) read.current = { claim, tokens: new Set() };
@@ -303,6 +306,13 @@ export function ClaimTokenRows({
   );
   const inState = (state?: RowState) => ordered.filter(({ token }) => states[token] === state);
   const now = inState('now');
+  const allKnown = balances.every(({ token }) => token in states);
+  const claimableNow = now.map(({ token }) => ({ token, amount: rows[token]?.now ?? 0n }));
+  const claimableNowKey = claimableNow.map(({ token, amount }) => `${token}:${amount}`).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each change of what pays now
+  useEffect(() => {
+    if (allKnown) onClaimableNow(claimableNow);
+  }, [allKnown, claimableNowKey]);
   const later = inState('later');
   const nothingLeft = allKnown && !now.length && !later.length;
   const heading = (key: string, text: string) => (

@@ -5,6 +5,7 @@ import {
   getContributionRangeForWallet,
   getReservedContributorNonContributed,
 } from '@/app/stake/[address]/StakeInfo';
+import { AmountSkeleton } from '@/components/AmountSkeleton';
 import {
   InfoNodeCard,
   NodeItem,
@@ -25,7 +26,6 @@ import {
   useContractStakingToken,
 } from '@session/contracts/hooks/StakingTokens';
 import type { ContributionContract } from '@session/staking-api-js/schema';
-import { LoadingText } from '@session/ui/components/loading-text';
 import { ContactIcon } from '@session/ui/icons/ContactIcon';
 import { SessionTokenIcon } from '@session/ui/icons/SessionTokenIcon';
 import { cn } from '@session/ui/lib/utils';
@@ -102,7 +102,7 @@ const OpenNodeCard = forwardRef<
     : undefined;
   // Until the contract's token is known its amounts can't be scaled, so they show as loading.
   const amount = (value: (k: NonNullable<typeof known>) => bigint, decimals?: number) =>
-    known ? formatTokenBigInt(value(known), known.token, decimals) : <LoadingText />;
+    known ? formatTokenBigInt(value(known), known.token, decimals) : <AmountSkeleton />;
 
   const connectedWalletNonContributedReservedStakeAmount =
     (!contributor && reservedContributor?.reserved) || 0;
