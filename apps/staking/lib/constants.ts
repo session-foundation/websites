@@ -231,6 +231,9 @@ export const HANDRAIL_THRESHOLD_MAINNET = {
   GAS_PRICE: MEDIAN_GAS_PRICE_ARBITRUM_ONE_2024,
 };
 
+/** Whole SESH the current wallet or vesting contract holds before Stake Now lists SESH contracts. */
+export const SESH_CONTRACTS_MIN_BALANCE = 100;
+
 export const HANDRAIL_THRESHOLDS = NEXT_PUBLIC_TESTNET
   ? HANDRAIL_THRESHOLD_TESTNET
   : HANDRAIL_THRESHOLD_MAINNET;
