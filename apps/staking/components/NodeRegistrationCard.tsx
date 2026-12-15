@@ -136,7 +136,7 @@ function SeshWindow({ pubKey }: { pubKey: Registration['pubkey_ed25519'] }) {
   }
 
   return (
-    <NodeItem className="text-warning">
+    <NodeItem className="text-warning whitespace-normal">
       <span data-testid={SpecialDataTestId.Registration_Card_Sesh_Window}>
         {dictionary('seshWindow', {
           symbol: sesh.symbol,
