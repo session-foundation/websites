@@ -62,6 +62,7 @@
     "networkFee": "Network Fee",
     "networkFeeTooltip": "The estimated amount of {gasTokenSymbol} it will cost to process this transaction on the {mainNetworkChain} network. {linkOut}",
     "missingFees": "Unable to fetch fee estimates for all transactions. Fee estimate may be inaccurate.",
+    "estimatedAfterApproval": "Estimated after the approval",
     "gasHigh": "The price of gas is higher than usual on {mainNetworkChain} due to high demand. {linkOut}"
   },
   "maths": {

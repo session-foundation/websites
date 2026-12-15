@@ -110,6 +110,8 @@ export function ContributeFundsFeeActionModuleRow({
         {
           label: dictSubmit('contributeFundsCost'),
           fee: feeFormattedContributeFunds,
+          // Its estimate runs the call, which takes the stake: it fails until the approval is mined.
+          missingEstimateText: needsApproval ? dictFee('estimatedAfterApproval') : undefined,
           tooltip: formulaContributeFunds,
         },
       ]}

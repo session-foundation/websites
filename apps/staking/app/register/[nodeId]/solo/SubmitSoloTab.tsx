@@ -330,6 +330,8 @@ export function SubmitSoloTab() {
             {
               label: dictSubmit('addBlsPubKeyCost'),
               fee: feeFormattedAddBlsPubKey,
+              // Its estimate runs the call, which takes the stake: it fails until the approval is mined.
+              missingEstimateText: needsApproval ? dictFee('estimatedAfterApproval') : undefined,
               tooltip: formulaAddBlsPubKey,
             },
           ]}
