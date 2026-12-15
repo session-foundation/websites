@@ -1035,7 +1035,7 @@
       "exitRequestorTooltip": "You requested the exit of this node",
       "exitRequestorTooltipOther": "This contributor requested the exit of this node",
       "leftSesh": {
-        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}), from the Register page."
+        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline})."
       }
     },
     "closedByUpgrade": {
