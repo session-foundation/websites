@@ -199,6 +199,7 @@ export enum SpecialDataTestId {
   Sesh_Return_Deadline = 'special:sesh-return-deadline',
   Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
   Get_New_Token_Note = 'special:get-new-token-note',
+  Wallet_Sheet_Also_Held = 'special:wallet-sheet-also-held',
   Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
   Registration_Card_Sesh_Window = 'special:registration-card-sesh-window',
   Registration_Contract = 'special:registration-contract',

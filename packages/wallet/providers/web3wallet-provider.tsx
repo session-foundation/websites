@@ -24,7 +24,7 @@ import {
 } from '@web3sheet/core';
 import type { DynamicTokenRowProps } from '@web3sheet/core/hooks/useWallet';
 import type { Web3WalletComponentLibrary } from '@web3sheet/ui/lib/library';
-import { type ReactNode, forwardRef, useState } from 'react';
+import { type ReactNode, createContext, forwardRef, useContext, useMemo, useState } from 'react';
 import { http, type Address, type Chain } from 'viem';
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'viem/chains';
 
@@ -256,21 +256,64 @@ export type Web3WalletProviderProps = Omit<WalletProviderProps, 'config'> & {
   children: ReactNode;
 };
 
+/** A token the wallet sheet shows first on the staking chain, in place of the configured one. */
+export type WalletSheetPrimaryToken = {
+  address: Address;
+  name: string;
+  symbol: string;
+  /** Without one the sheet offers no button to add the token to the wallet. */
+  iconSrc?: string;
+};
+
+const SetPrimaryTokenContext = createContext<(token: WalletSheetPrimaryToken | null) => void>(
+  () => undefined
+);
+
+/** Sets the token the wallet sheet's balance shows, null for the configured one. */
+export const useSetWalletSheetPrimaryToken = () => useContext(SetPrimaryTokenContext);
+
+/** The sheet's balance is the first listed token on the wallet's chain, so the primary one goes first. */
+function withPrimaryToken(
+  config: ReturnType<typeof createConfig>,
+  token: WalletSheetPrimaryToken | null
+) {
+  const stakingRow = config.tokens?.[0];
+  if (!token || !stakingRow) return config;
+  const primaryRow: DynamicTokenRowProps = {
+    name: token.name,
+    iconSrc: token.iconSrc ?? '',
+    tokenAddress: token.address,
+    symbolOverride: token.symbol,
+    showAddTokenButton: !!token.iconSrc,
+    network: stakingRow.network,
+    children: stakingRow.children,
+  };
+  return { ...config, tokens: [primaryRow, ...(config.tokens ?? [])] };
+}
+
 export function Web3WalletProvider({
   children,
   wagmiCookie,
   settingsPreferenceStorage,
   walletSheetConfig,
 }: Web3WalletProviderProps) {
-  const [config] = useState(createConfig(walletSheetConfig));
+  // Created once: the wagmi config inside must keep its identity.
+  const [baseConfig] = useState(() => createConfig(walletSheetConfig));
+  const [primaryToken, setPrimaryToken] = useState<WalletSheetPrimaryToken | null>(null);
+  const config = useMemo(
+    () => withPrimaryToken(baseConfig, primaryToken),
+    [baseConfig, primaryToken]
+  );
 
   return (
-    <WalletProvider
-      settingsPreferenceStorage={settingsPreferenceStorage}
-      config={config}
-      wagmiCookie={wagmiCookie}
-    >
-      <QueryProvider>{children}</QueryProvider>
-    </WalletProvider>
+    <SetPrimaryTokenContext.Provider value={setPrimaryToken}>
+      <WalletProvider
+        settingsPreferenceStorage={settingsPreferenceStorage}
+        config={config}
+        wagmiCookie={wagmiCookie}
+      >
+        <QueryProvider>{children}</QueryProvider>
+      </WalletProvider>
+    </SetPrimaryTokenContext.Provider>
   );
 }
