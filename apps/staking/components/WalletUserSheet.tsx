@@ -10,14 +10,16 @@ import {
   useStakingTokens,
   useTokenBalance,
 } from '@session/contracts/hooks/StakingTokens';
+import { useStakingChainId } from '@session/contracts/hooks/useStakingChainId';
 import WalletUserSheetUI from '@session/wallet/components/WalletUserSheet';
+import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useSetWalletSheetPrimaryToken } from '@session/wallet/providers/web3wallet-provider';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 
 /**
  * Once the network takes the new token, the sheet's balance is that token, as in the header. Returns
- * the wallet's SESH balance to show beside it then, if it holds any.
+ * the wallet's SESH balance to show beside it then, if it holds any and is on the staking chain.
  */
 function useNewTokenSheetBalance() {
   const { sesh, newToken } = useStakingTokens();
@@ -39,8 +41,14 @@ function useNewTokenSheetBalance() {
     return () => setPrimaryToken(null);
   }, [newTokenAddress, newTokenSymbol, setPrimaryToken]);
 
+  // The sheet shows the new token only on the staking chain; elsewhere its balance is another row.
+  const { chainId } = useWallet();
+  const stakingChainId = useStakingChainId();
+  const onStakingChain = chainId === stakingChainId;
   const { balance: seshBalance } = useTokenBalance(showNewToken ? sesh?.address : undefined);
-  return showNewToken && sesh && seshBalance ? formatTokenBigInt(seshBalance, sesh) : null;
+  return showNewToken && onStakingChain && sesh && seshBalance
+    ? formatTokenBigInt(seshBalance, sesh)
+    : null;
 }
 
 function AlsoHeldLine({ amount }: { amount: string }) {
