@@ -29,7 +29,13 @@ function useNewTokenSheetBalance() {
 
   useEffect(() => {
     if (!newTokenAddress || !newTokenSymbol) return;
-    setPrimaryToken({ address: newTokenAddress, name: newTokenSymbol, symbol: newTokenSymbol });
+    setPrimaryToken({
+      address: newTokenAddress,
+      name: newTokenSymbol,
+      symbol: newTokenSymbol,
+      // Absolute: the wallet app fetches it itself when the token is added to it.
+      iconSrc: `${window.location.origin}/images/fold_logo.svg`,
+    });
     return () => setPrimaryToken(null);
   }, [newTokenAddress, newTokenSymbol, setPrimaryToken]);
 

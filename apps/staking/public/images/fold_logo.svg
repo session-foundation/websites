@@ -1,0 +1,13 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="64" cy="64" r="64" fill="#D9FCE8"/>
+  <g transform="translate(23.2 28.4) scale(0.8)">
+    <path d="M98.46 7.23828L77.25 28.4583L66.64 17.8483L56.03 7.23828L45.43 17.8483L34.82 7.23828L24.21 17.8483L13.61 28.4583L3 39.0583V81.4883L24.21 60.2783L34.82 70.8783L45.43 81.4883L56.03 70.8783L66.64 81.4883L77.25 70.8783L87.85 60.2783L98.46 49.6683V7.23828Z" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M24.21 60.2786L3 39.0586" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M45.4297 17.8516L87.8497 60.2816" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M77.25 28.4609L98.46 49.6709" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M56.0294 70.8809L13.6094 28.4609" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M77.2509 70.8816L24.2109 17.8516" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M45.4309 17.8516L24.2109 39.0616" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M56.0312 70.8819L77.2513 49.6719" stroke="#3A5E3C" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+</svg>
