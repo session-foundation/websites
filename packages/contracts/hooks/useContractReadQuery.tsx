@@ -34,6 +34,7 @@ export type ContractReadQueryFetchOptions = {
   /** Set enabled to true to enable automatic fetching when the query mounts or changes query keys. To manually fetch the query, use the readContract method returned from the useContractReadQuery instance. Defaults to false. */
   enabled?: boolean;
   gcTime?: number;
+  staleTime?: number;
 };
 
 export function useContractReadQuery<
@@ -49,6 +50,7 @@ export function useContractReadQuery<
   chainIdOverride,
   args,
   gcTime,
+  staleTime,
   addressOverride,
 }: {
   contract: T;
@@ -79,6 +81,7 @@ export function useContractReadQuery<
       enabled,
       refetchOnWindowFocus: false,
       gcTime,
+      staleTime,
     },
   });
 
