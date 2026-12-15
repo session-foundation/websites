@@ -2,6 +2,7 @@
 
 import useRelativeTime from '@/hooks/useRelativeTime';
 import { formatDate } from '@/lib/locale-client';
+import { useUser } from '@/providers/user-provider';
 import { SpecialDataTestId } from '@/testing/data-test-ids';
 import {
   GRANDFATHERED_STAKED,
@@ -13,15 +14,17 @@ import {
 } from '@session/contracts/hooks/StakingTokens';
 import type { Stake } from '@session/staking-api-js/schema';
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useMemo } from 'react';
 
 /**
- * On a SESH node that has left: how long it may still come back in SESH, with a link to register it
- * again. Nothing once that window has passed, or before the upgrade.
+ * On a SESH node that has left: how long it may still come back in SESH, for its operator and for the
+ * rewards address the contract keeps the window for (the operator's beneficiary, which can be another
+ * wallet). Only they can register it again; nothing for anyone else, once that window has passed, or
+ * before the upgrade.
  */
 export function SeshReturnDeadline({ stake }: { stake: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.leftSesh');
+  const { activeAddress } = useUser();
   const { token } = useStakingToken(stake.staking_token);
   const { newToken } = useStakingTokens();
   const isSeshAfterUpgrade = !!newToken && token?.lane === STAKING_LANE.SESH;
@@ -44,21 +47,21 @@ export function SeshReturnDeadline({ stake }: { stake: Stake }) {
     return null;
   }
 
+  const values = {
+    symbol: token.symbol,
+    remaining: remaining ?? '',
+    deadline: formatDate(deadline, { dateStyle: 'medium', timeStyle: 'short' }),
+  };
+  const active = activeAddress?.toLowerCase();
+  const canRegister =
+    !!active &&
+    (stake.operator_address.toLowerCase() === active ||
+      grandfathered.beneficiary?.toLowerCase() === active);
+  if (!canRegister) return null;
+
   return (
     <span className="text-sm text-warning" data-testid={SpecialDataTestId.Sesh_Return_Deadline}>
-      {dictionary.rich('canReturn', {
-        symbol: token.symbol,
-        remaining: remaining ?? '',
-        deadline: formatDate(deadline, { dateStyle: 'medium', timeStyle: 'short' }),
-        link: (chunks) => (
-          <Link
-            href={`/register/${stake.service_node_pubkey}`}
-            className="text-session-green underline"
-          >
-            {chunks}
-          </Link>
-        ),
-      })}
+      {dictionary('canReturn', values)}
     </span>
   );
 }

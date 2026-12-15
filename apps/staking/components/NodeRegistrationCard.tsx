@@ -2,7 +2,14 @@
 
 import { InfoNodeCard, NodeItem, NodeItemLabel, NodeItemValue } from '@/components/InfoNodeCard';
 import useRelativeTime from '@/hooks/useRelativeTime';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { formatDate } from '@/lib/locale-client';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import {
+  GRANDFATHERED_STAKED,
+  isGrandfatheredAt,
+  useGrandfathered,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import type { Registration } from '@session/staking-api-js/schema';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -103,9 +110,42 @@ const NodeRegistrationCard = forwardRef<
         </NodeItemLabel>
         <NodeItemValue>{preparedTimer}</NodeItemValue>
       </NodeItem>
+      <SeshWindow pubKey={pubKey} />
     </InfoNodeCard>
   );
 });
+
+/** After the upgrade, a node that left SESH can be registered in SESH again until its window ends. */
+function SeshWindow({ pubKey }: { pubKey: Registration['pubkey_ed25519'] }) {
+  const dictionary = useTranslations('nodeCard.pending');
+  const { sesh, newToken } = useStakingTokens();
+  const grandfathered = useGrandfathered(pubKey, { enabled: !!newToken });
+  const expiry = grandfathered.expiry === GRANDFATHERED_STAKED ? undefined : grandfathered.expiry;
+  const deadline = useMemo(
+    () => (expiry !== undefined ? new Date(Number(expiry) * 1000) : null),
+    [expiry]
+  );
+
+  if (
+    !deadline ||
+    !sesh ||
+    !newToken ||
+    !isGrandfatheredAt(grandfathered, Math.trunc(Date.now() / 1000))
+  ) {
+    return null;
+  }
+
+  return (
+    <NodeItem className="text-warning">
+      <span data-testid={SpecialDataTestId.Registration_Card_Sesh_Window}>
+        {dictionary('seshWindow', {
+          symbol: sesh.symbol,
+          deadline: formatDate(deadline, { dateStyle: 'medium', timeStyle: 'short' }),
+        })}
+      </span>
+    </NodeItem>
+  );
+}
 
 NodeRegistrationCard.displayName = 'NodeRegistrationCard';
 

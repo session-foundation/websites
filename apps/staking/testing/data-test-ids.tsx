@@ -200,6 +200,7 @@ export enum SpecialDataTestId {
   Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
   Get_New_Token_Note = 'special:get-new-token-note',
   Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
+  Registration_Card_Sesh_Window = 'special:registration-card-sesh-window',
   Registration_Contract = 'special:registration-contract',
   Registration_Blocked_By_Other_Operator = 'special:registration-blocked-by-other-operator',
   My_Stakes_No_Stakes_For_Token = 'special:my-stakes-no-stakes-for-token',

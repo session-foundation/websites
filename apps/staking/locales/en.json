@@ -886,7 +886,8 @@
       "registerButton": {
         "text": "View",
         "ariaLabel": "View the node registration details in the side panel"
-      }
+      },
+      "seshWindow": "Can be registered in {symbol} until {deadline}"
     },
     "staked": {
       "operator": "Operator",
@@ -1034,7 +1035,7 @@
       "exitRequestorTooltip": "You requested the exit of this node",
       "exitRequestorTooltipOther": "This contributor requested the exit of this node",
       "leftSesh": {
-        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}). <link>Register again</link>"
+        "canReturn": "Can return in {symbol} for {remaining} more (until {deadline}), from the Register page."
       }
     },
     "closedByUpgrade": {
