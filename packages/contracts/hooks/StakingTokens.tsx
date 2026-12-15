@@ -289,7 +289,10 @@ export function useContractsFromBeforeUpgrade(contracts: Array<Address>) {
   return useMemo(() => new Set(fromBefore), [key]);
 }
 
-/** How long a SESH node that left may come back in SESH, in seconds (21 days on mainnet). */
+/**
+ * How long a SESH node that left may come back in SESH, in seconds (21 days on mainnet). Read once
+ * and kept: only the contract's owner changes it.
+ */
 export function useGrandfatherWindow({ enabled }: { enabled?: boolean } = {}) {
   const stakingChainId = useStakingChainId();
   const { data } = useContractReadQuery({
@@ -297,6 +300,8 @@ export function useGrandfatherWindow({ enabled }: { enabled?: boolean } = {}) {
     functionName: 'grandfatherWindow',
     chainIdOverride: stakingChainId,
     enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
   });
   return data;
 }

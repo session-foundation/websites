@@ -72,6 +72,8 @@ export function NodeRequestExitButtonWithDialog({
   const dictionary = useTranslations('nodeCard.staked.requestExit');
   const { enabled: isNodeExitRequestDisabled, isLoading: isRemoteFlagLoading } =
     useRemoteFeatureFlagQuery(REMOTE_FEATURE_FLAG.DISABLE_REQUEST_NODE_EXIT);
+  // Read with the button, so the dialog's SESH note has it when it opens.
+  useGrandfatherWindow({ enabled: useIsSeshAfterUpgrade(node) });
 
   return (
     <AlertDialog>
@@ -273,13 +275,20 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
 }
 
 /** For a SESH node after the upgrade: it may come back in SESH only within the grandfathering window. */
+/** Whether the node stakes SESH after the upgrade: one that can come back in SESH once it leaves. */
+function useIsSeshAfterUpgrade(node: Stake) {
+  const { token } = useStakingToken(node.staking_token);
+  const { newToken } = useStakingTokens();
+  return !!newToken && token?.lane === STAKING_LANE.SESH;
+}
+
 function SeshReturnNotice({ node }: { node: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.requestExit.dialog');
   const { token } = useStakingToken(node.staking_token);
   const { newToken } = useStakingTokens();
-  const isSesh = !!newToken && token?.lane === STAKING_LANE.SESH;
+  const isSesh = useIsSeshAfterUpgrade(node);
   const windowSeconds = useGrandfatherWindow({ enabled: isSesh });
-  if (!isSesh || !token || windowSeconds === undefined) return null;
+  if (!isSesh || !token || !newToken || windowSeconds === undefined) return null;
   return (
     <p
       className="mt-3 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
