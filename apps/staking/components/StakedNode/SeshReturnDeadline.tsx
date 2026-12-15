@@ -14,14 +14,13 @@ import {
 } from '@session/contracts/hooks/StakingTokens';
 import type { Stake } from '@session/staking-api-js/schema';
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useMemo } from 'react';
 
 /**
- * On a SESH node that has left: how long it may still come back in SESH. The link to register it again
- * goes to its operator, who has its registration, and to the rewards address the contract keeps the
- * window for (the operator's beneficiary, which can be another wallet); anyone else who staked on it
- * reads that its operator can. Nothing once that window has passed, or before the upgrade.
+ * On a SESH node that has left: how long it may still come back in SESH, for its operator and for the
+ * rewards address the contract keeps the window for (the operator's beneficiary, which can be another
+ * wallet). Only they can register it again; nothing for anyone else, once that window has passed, or
+ * before the upgrade.
  */
 export function SeshReturnDeadline({ stake }: { stake: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.leftSesh');
@@ -58,22 +57,11 @@ export function SeshReturnDeadline({ stake }: { stake: Stake }) {
     !!active &&
     (stake.operator_address.toLowerCase() === active ||
       grandfathered.beneficiary?.toLowerCase() === active);
+  if (!canRegister) return null;
 
   return (
     <span className="text-sm text-warning" data-testid={SpecialDataTestId.Sesh_Return_Deadline}>
-      {canRegister
-        ? dictionary.rich('canReturn', {
-            ...values,
-            link: (chunks) => (
-              <Link
-                href={`/register/${stake.service_node_pubkey}`}
-                className="text-session-green underline"
-              >
-                {chunks}
-              </Link>
-            ),
-          })
-        : dictionary('operatorCanReturn', values)}
+      {dictionary('canReturn', values)}
     </span>
   );
 }
