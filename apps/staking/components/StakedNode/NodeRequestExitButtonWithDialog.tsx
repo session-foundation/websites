@@ -274,7 +274,6 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
   );
 }
 
-/** For a SESH node after the upgrade: it may come back in SESH only within the grandfathering window. */
 /** Whether the node stakes SESH after the upgrade: one that can come back in SESH once it leaves. */
 function useIsSeshAfterUpgrade(node: Stake) {
   const { token } = useStakingToken(node.staking_token);
@@ -282,6 +281,7 @@ function useIsSeshAfterUpgrade(node: Stake) {
   return !!newToken && token?.lane === STAKING_LANE.SESH;
 }
 
+/** For a SESH node after the upgrade: it may come back in SESH only within the grandfathering window. */
 function SeshReturnNotice({ node }: { node: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.requestExit.dialog');
   const { token } = useStakingToken(node.staking_token);
