@@ -110,15 +110,17 @@ export default function OpenNodes() {
 
   // After the upgrade, SESH contracts are listed only to a wallet or vesting contract holding enough
   // SESH to stake in one; a stake or a slot it already has in a contract still lists that contract.
-  const { balance: seshBalance } = useTokenBalance(
+  const { balance: seshBalance, status: seshBalanceStatus } = useTokenBalance(
     stakingTokens.newToken ? stakingTokens.sesh?.address : undefined,
     activeAddress
   );
+  // A balance that can't be read lists them: hiding them would look like nothing to stake in.
   const holdsEnoughSesh = useMemo(() => {
     const { sesh } = stakingTokens;
+    if (activeAddress && seshBalanceStatus === 'error') return true;
     if (!sesh || seshBalance === undefined) return false;
     return seshBalance >= parseUnits(String(SESH_CONTRACTS_MIN_BALANCE), sesh.decimals);
-  }, [stakingTokens, seshBalance]);
+  }, [stakingTokens, seshBalance, seshBalanceStatus, activeAddress]);
   const hiddenForSeshBalance = useCallback(
     (contract: { address: string }) => {
       if (!stakingTokens.newToken || holdsEnoughSesh) return false;
