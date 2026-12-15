@@ -55,7 +55,8 @@ function AlsoHeldLine({ amount }: { amount: string }) {
   const dict = useTranslations('wallet.sheet');
   return (
     <div
-      className="flex justify-between gap-2 border-session-text/20 border-t pt-3 text-base"
+      // Below md the sheet ends at the screen's bottom, where the status bar sits over it.
+      className="mb-10 flex justify-between gap-2 border-session-text/20 border-t pt-3 text-base md:mb-0"
       data-testid={SpecialDataTestId.Wallet_Sheet_Also_Held}
     >
       <span className="text-session-text/70">{dict('alsoHeld')}</span>
