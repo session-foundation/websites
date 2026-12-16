@@ -101,6 +101,9 @@
     "getToken": "Get {tokenSymbol}"
   },
   "wallet": {
+    "sheet": {
+      "alsoHeld": "Also held"
+    },
     "modalButton": {
       "connect": "Connect Wallet",
       "connected": "Open Wallet",
