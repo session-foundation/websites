@@ -1,3 +1,4 @@
+import AnnouncementBanner from '@/components/Banner/AnnouncementBanner';
 import { AppBannerClient } from '@/components/Banner/AppBannerClient';
 import RemoteBanner from '@/components/Banner/RemoteBanner';
 import TestnetBanner from '@/components/Banner/TestnetBanner';
@@ -14,6 +15,7 @@ export function AppBannerServer({
       serverBanners={
         <>
           {NEXT_PUBLIC_TESTNET ? <TestnetBanner /> : null}
+          <AnnouncementBanner />
           <RemoteBanner enabledFlags={enabledFlags} />
         </>
       }
