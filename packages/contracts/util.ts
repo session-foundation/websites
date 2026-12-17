@@ -223,9 +223,52 @@ export const encodeED25519Signature = (hex: string) => {
   return { sigs0, sigs1 };
 };
 
+export const BLS381_KEY_BYTES = 96;
+export const BLS381_SIGNATURE_BYTES = 192;
+
+const HEX_DIGITS = /^[0-9a-fA-F]*$/;
+
+/** `hex` (with or without `0x`) of exactly `bytes` bytes, as its contiguous 32-byte words. */
+function encodeBytes32Words(hex: string, bytes: number, what: string): Array<Hex> {
+  const digits = hex.startsWith('0x') || hex.startsWith('0X') ? hex.slice(2) : hex;
+  if (digits.length !== bytes * 2 || !HEX_DIGITS.test(digits)) {
+    throw new Error(`${what} must be ${bytes} bytes of hex, got ${digits.length / 2}`);
+  }
+  return Array.from(
+    { length: bytes / 32 },
+    (_, i) => `0x${digits.slice(i * 64, (i + 1) * 64).toLowerCase()}` as Hex
+  );
+}
+
+/**
+ * A BLS12-381 public key, its 96 bytes as X then Y (48 bytes each, big-endian), as the contracts'
+ * `bytes32[3]`: the same 96 bytes cut into 32-byte words, so a coordinate straddles two words.
+ */
+export const encodeBls381PubKey = (hex: string) =>
+  encodeBytes32Words(hex, BLS381_KEY_BYTES, 'BLS12-381 public key') as unknown as readonly [
+    Hex,
+    Hex,
+    Hex,
+  ];
+
+/**
+ * A BLS12-381 signature, its 192 bytes as X.c1, X.c0, Y.c1, Y.c0 (48 bytes each), as the contracts'
+ * `bytes32[6]`, cut into 32-byte words as {@link encodeBls381PubKey} does.
+ */
+export const encodeBls381Signature = (hex: string) =>
+  encodeBytes32Words(hex, BLS381_SIGNATURE_BYTES, 'BLS12-381 signature') as unknown as readonly [
+    Hex,
+    Hex,
+    Hex,
+    Hex,
+    Hex,
+    Hex,
+  ];
+
 /**
  * The `balances` argument of `updateRewardsBalances`: each signed balance as its 20-byte token followed
- * by its 32-byte amount, concatenated in the order the network signed them.
+ * by its 32-byte amount, concatenated in the order the network signed them (ascending by token, which
+ * the contract requires).
  */
 export const encodeRewardsBalances = (balances: Array<{ token: Address; amount: bigint }>): Hex =>
   concatHex(
