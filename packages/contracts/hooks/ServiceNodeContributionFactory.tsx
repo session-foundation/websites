@@ -54,6 +54,8 @@ function useCreateOpenNodeCalls({
     const manualFinalize = !autoStart;
     const functionName =
       lane === STAKING_LANE.NEW_TOKEN ? ('deployFOLD' as const) : ('deploySESH' as const);
+    // Until the switch is read, neither form is known to be the one the factory takes
+    if (bls381Active === undefined) return { bls381Active, functionName };
     if (bls381Active) {
       if (!bls381) return { bls381Active, functionName };
       const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } =
@@ -109,7 +111,7 @@ export function useCreateOpenNode(params: UseCreateOpenNodeParams): UseCreateOpe
     contract: 'ServiceNodeContributionFactoryLegacy',
     functionName: 'deploy',
     args: calls.legacyArgs,
-    enabled: !calls.bls381Active,
+    enabled: calls.bls381Active === false,
   });
   const upgraded = useContractWriteQuery({
     contract: 'ServiceNodeContributionFactory',
@@ -132,7 +134,7 @@ export function useCreateOpenNodeFeeEstimate(params: UseCreateOpenNodeParams) {
     contract: 'ServiceNodeContributionFactoryLegacy',
     functionName: 'deploy',
     args: calls.legacyArgs,
-    enabled: !calls.bls381Active,
+    enabled: calls.bls381Active === false,
   });
   const upgraded = useEstimateContractFee({
     contract: 'ServiceNodeContributionFactory',

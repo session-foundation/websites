@@ -372,6 +372,9 @@ function useAddBlsPubKeyCall({
 }: UseAddBlsPubKeyParams) {
   const { bls381Active } = useBls381Active();
   return useMemo(() => {
+    // Until the switch is read, neither form is known to be the one the contract takes
+    if (bls381Active === undefined)
+      return { functionName: 'addBLSPublicKey' as const, args: undefined };
     if (bls381Active) {
       const functionName =
         lane === STAKING_LANE.NEW_TOKEN
