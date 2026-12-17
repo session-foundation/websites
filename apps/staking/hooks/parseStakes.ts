@@ -149,7 +149,7 @@ export function parseStakes({
 
   for (const stake of stakes) {
     if (parseStakeEventState(stake) === STAKE_EVENT_STATE.ACTIVE) {
-      runningAddedStakesBlsKeysSet.add(stake.pubkey_bls);
+      if (stake.pubkey_bls) runningAddedStakesBlsKeysSet.add(stake.pubkey_bls);
       runningAddedStakesEd25519KeysSet.add(stake.service_node_pubkey);
     }
   }

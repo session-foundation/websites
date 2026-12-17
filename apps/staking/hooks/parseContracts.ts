@@ -92,7 +92,9 @@ export function sortContractByDeployBlockDesc(contracts: Array<ContributionContr
   for (const contract of contracts) {
     DEBUG_ASSERT(() => isEventArraySorted(contract.events), 'Contract events are not pre-sorted');
     const deployEventBlock = contract.events.find(
-      (event) => event.name === ARBITRUM_EVENT.NewServiceNodeContributionContract
+      (event) =>
+        event.name === ARBITRUM_EVENT.NewServiceNodeContributionContract ||
+        event.name === ARBITRUM_EVENT.NewServiceNodeContributionContractV2
     )?.block;
     if (deployEventBlock) {
       deployBlockMap.set(contract.address, deployEventBlock);
@@ -148,9 +150,10 @@ export function parseContracts({
     const { pubkey_bls, service_node_pubkey, status, events, contributors } = contract;
 
     const alreadyAddedBlsKey =
-      addedContractBlsKeys.has(pubkey_bls) ||
-      runningAddedStakesBlsKeysSet.has(pubkey_bls) ||
-      contractBlsKeys.has(pubkey_bls);
+      !!pubkey_bls &&
+      (addedContractBlsKeys.has(pubkey_bls) ||
+        runningAddedStakesBlsKeysSet.has(pubkey_bls) ||
+        contractBlsKeys.has(pubkey_bls));
     const alreadyAddedEd25519Key =
       addedContractEd25519Keys.has(service_node_pubkey) ||
       runningAddedStakesEd25519KeysSet.has(service_node_pubkey) ||
@@ -184,7 +187,7 @@ export function parseContracts({
           `Contract was finalized at block ${lastFinalized.block}, this is within the minimum lifespan (${nodeMinLifespanArbBlocks}), showing: ${service_node_pubkey}`
         );
         joiningContracts.push(contract);
-        addedContractBlsKeys.add(pubkey_bls);
+        if (pubkey_bls) addedContractBlsKeys.add(pubkey_bls);
         continue;
       } else {
         logger.debug(
@@ -196,13 +199,13 @@ export function parseContracts({
 
     if (contract.status === CONTRIBUTION_CONTRACT_STATUS.WaitForOperatorContrib) {
       awaitingOperatorContracts.push(contract);
-      addedContractBlsKeys.add(pubkey_bls);
+      if (pubkey_bls) addedContractBlsKeys.add(pubkey_bls);
       addedContractEd25519Keys.add(service_node_pubkey);
       continue;
     }
 
     visibleContracts.push(contract);
-    addedContractBlsKeys.add(pubkey_bls);
+    if (pubkey_bls) addedContractBlsKeys.add(pubkey_bls);
     addedContractEd25519Keys.add(service_node_pubkey);
   }
   hiddenContractsWithStakes.sort((a, b) => sortContracts(a, b, address));

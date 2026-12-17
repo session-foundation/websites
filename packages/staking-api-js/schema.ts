@@ -49,6 +49,11 @@ export const networkInfoSchema = z.object({
   staking_requirement: z.coerce.bigint(),
   /** Version of the node the backend is running */
   version: z.string(),
+  /**
+   * Whether oxend has confirmed the rewards contract's switch to BLS12-381, so the backend signs claims
+   * and exits with BLS12-381. Absent from backends before the switch's release.
+   */
+  bls381_active: z.boolean().optional(),
 });
 
 export type NetworkInfo = z.infer<typeof networkInfoSchema>;
@@ -162,8 +167,11 @@ export const contributionContractNotReadySchema = contributionContractBaseSchema
   fee: z.number().nullable(),
   /** If true, the contract must be manually finalized by the operator before it will join the network */
   manual_finalize: z.coerce.boolean(),
-  /** Nullable because it's set ~250ms after the contract is created */
-  pubkey_bls: blsPublicKeySchema.nullable(),
+  /**
+   * BN254 public key of the contract's node. Null for ~250ms after the contract is created, and for good
+   * on a contract of the BLS12-381 contracts
+   */
+  pubkey_bls: blsPublicKeySchema.nullish(),
 });
 
 export const contributionContractSchema = contributionContractBaseSchema.extend({
@@ -174,8 +182,8 @@ export const contributionContractSchema = contributionContractBaseSchema.extend(
   fee: z.number(),
   /** If true, the contract must be manually finalized by the operator before it will join the network */
   manual_finalize: z.coerce.boolean(),
-  /** Bls public key of the contract's node */
-  pubkey_bls: blsPublicKeySchema,
+  /** BN254 public key of the contract's node: null for a contract of the BLS12-381 contracts */
+  pubkey_bls: blsPublicKeySchema.nullish(),
 });
 
 export type ContributionContractNotReady = z.infer<typeof contributionContractNotReadySchema>;
@@ -246,7 +254,7 @@ export type VestingContract = z.infer<typeof vestingContractSchema>;
 export const nodeRegistrationSchema = z.object({
   /** Ethereum address of the node operator */
   operator: ethereumAddressSchema,
-  /** BLS public key of the node */
+  /** BN254 public key of the node: every oxend release still prepares one with a registration */
   pubkey_bls: blsPublicKeySchema,
   /** Ed25519 public key of the node. This is the node's "SN key" */
   pubkey_ed25519: ed25519PublicKeySchema,
@@ -316,7 +324,8 @@ export const blsRewardsResponseSchema = z.object({
 export type BlsRewardsResponse = z.infer<typeof blsRewardsResponseSchema>;
 
 export const blsRewardsSignatureSchema = z.object({
-  aggregate_pubkey: z.string(),
+  /** The signers' aggregate key, which no contract call takes */
+  aggregate_pubkey: z.string().optional(),
   /** The lifetime amount that the address can submit to the smart contract (the claimed amount
    *  allowed will be this minus any previously claimed amounts). Before the hard fork only. */
   amount: z.coerce.bigint().optional(),
@@ -326,11 +335,13 @@ export const blsRewardsSignatureSchema = z.object({
     .optional(),
   /** The appchain blockchain height that the rewards have been calculated for */
   height: z.number(),
-  /** The message that has been signed by the network */
-  msg_to_sign: z.string(),
+  /** The message that has been signed by the network, before the switch to BLS12-381 */
+  msg_to_sign: z.string().optional(),
+  /** The message that has been signed by the network, after the switch to BLS12-381 */
+  message: z.string().optional(),
   /** Non signer contract ids (The nodes that didn't sign the rewards amount) */
   non_signer_indices: nonSignerIndicesSchema,
-  /** Aggregate BLS signature for the rewards amount */
+  /** Aggregate BLS signature for the rewards amount: BN254 (128 bytes) with `amount`, BLS12-381 (192 bytes) with `balances` */
   signature: z.string(),
 });
 
@@ -369,10 +380,14 @@ export type DailyRewardsResponse = z.infer<typeof dailyRewardsResponseSchema>;
 //////////////////////////////////////////////////////////////
 
 export const blsExitSignatureSchema = z.object({
-  /** The bls pubkey of the node to exit/liquidate */
-  bls_pubkey: blsPublicKeySchema,
-  /** The message that has been signed by the network */
-  msg_to_sign: z.string(),
+  /** The BN254 pubkey of the node to exit/liquidate: only before the switch to BLS12-381 */
+  bls_pubkey: blsPublicKeySchema.nullish(),
+  /** The Ed25519 pubkey of the node to exit/liquidate: only after the switch to BLS12-381 */
+  pubkey: z.string().optional(),
+  /** The message that has been signed by the network, before the switch to BLS12-381 */
+  msg_to_sign: z.string().optional(),
+  /** The message that has been signed by the network, after the switch to BLS12-381 */
+  message: z.string().optional(),
   /** Non signer contract ids (The nodes that didn't sign the exit) */
   non_signer_indices: nonSignerIndicesSchema,
   /** Exit BLS signature */
@@ -393,7 +408,7 @@ export type BlsExitSignatureResponse = z.infer<typeof blsExitSignatureResponseSc
 
 export const exitLiquidationListItemSchema = z.object({
   info: z.object({
-    bls_public_key: blsPublicKeySchema,
+    bls_public_key: blsPublicKeySchema.nullish(),
   }),
   height: z.number(),
   liquidation_height: z.number(),
@@ -456,8 +471,10 @@ export const stakeSchema = z.object({
   operator_address: ethereumAddressSchema,
   operator_fee: z.number(),
   // payable: z.coerce.boolean(),
-  /** BLS public key of the node */
-  pubkey_bls: blsPublicKeySchema,
+  /** BN254 public key of the node: absent for a node registered after the switch to BLS12-381 */
+  pubkey_bls: blsPublicKeySchema.nullish(),
+  /** BLS12-381 public key of the node (96 bytes), once oxend has one for it */
+  pubkey_bls381: z.string().nullish(),
   /** Ed25519 public key of the node */
   pubkey_ed25519: ed25519PublicKeySchema,
   // public_ip: z.string().nullable(),
@@ -513,8 +530,10 @@ export const hardForkInfoResponseSchema = z.object({
 export type HardForkInfoResponse = z.infer<typeof hardForkInfoResponseSchema>;
 
 export const contractNodeStatusSchema = z.object({
-  /** BLS public key of the node */
-  bls: blsPublicKeySchema,
+  /** BN254 public key of the node: null for a node registered after the switch to BLS12-381 */
+  bls: blsPublicKeySchema.nullable(),
+  /** BLS12-381 public key of the node (96 bytes): null for a node registered before the switch */
+  bls381: z.string().nullish(),
   /** Ed25519 public key of the node. This is the node's "SN key" */
   ed25519: ed25519PublicKeySchema,
   /** If the node is actively in the contract. */

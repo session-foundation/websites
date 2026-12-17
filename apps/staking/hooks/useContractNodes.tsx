@@ -23,7 +23,7 @@ export function useContractNodes() {
     if (data) {
       for (const [contractId, { bls, ed25519, in: nodeIn }] of Object.entries(data.nodes)) {
         if (nodeIn) {
-          blsSet.add(bls);
+          if (bls) blsSet.add(bls);
           ed25519Set.add(ed25519);
           contractIdSet.add(Number(contractId));
         }

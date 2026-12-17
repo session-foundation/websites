@@ -15,7 +15,12 @@ export type StakeContributorsProps = {
 export function StakeContributors({ stake, userAddress, forceExpand }: StakeContributorsProps) {
   const { token } = useStakingToken(stake.staking_token);
   const exitRequestEvent = useMemo(
-    () => stake.events.find((event) => event.name === ARBITRUM_EVENT.ServiceNodeExitRequest),
+    () =>
+      stake.events.find(
+        (event) =>
+          event.name === ARBITRUM_EVENT.ServiceNodeExitRequest ||
+          event.name === ARBITRUM_EVENT.ServiceNodeExitRequestV2
+      ),
     [stake]
   );
 

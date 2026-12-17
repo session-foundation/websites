@@ -24,14 +24,14 @@ export function parseOpenContracts(
 
   const contractsFiltered: Array<ContributionContract> = [];
   for (const contract of _contracts) {
-    if (added.has(contract.pubkey_bls)) {
+    if (added.has(contract.service_node_pubkey)) {
       logger.debug(
-        `Open contract has duplicate pubkey, already added, hiding: ${contract.pubkey_bls}`
+        `Open contract has duplicate pubkey, already added, hiding: ${contract.service_node_pubkey}`
       );
       continue;
     }
 
-    if (blsSet.has(contract.pubkey_bls)) {
+    if (contract.pubkey_bls && blsSet.has(contract.pubkey_bls)) {
       logger.debug(
         `Open contract has duplicate bls pubkey (${contract.pubkey_bls}), hiding: ${contract.service_node_pubkey}`
       );
@@ -46,11 +46,11 @@ export function parseOpenContracts(
     }
 
     if (contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib) {
-      logger.debug(`Open contract is visible: ${contract.pubkey_bls}`);
+      logger.debug(`Open contract is visible: ${contract.service_node_pubkey}`);
       contractsFiltered.push(contract);
-      added.add(contract.pubkey_bls);
+      added.add(contract.service_node_pubkey);
     }
-    logger.debug(`Open contract is hidden: ${contract.pubkey_bls}`);
+    logger.debug(`Open contract is hidden: ${contract.service_node_pubkey}`);
   }
 
   return contractsFiltered.sort((a, b) => sortContracts(a, b, address));

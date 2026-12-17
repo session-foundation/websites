@@ -256,6 +256,7 @@ export function SubmitMultiTab() {
           trailingChars={4}
         />
       </ActionModuleRow>
+      {/* TODO(bls381-ui): after the switch the node registers with `props.bls381.pubKey`, not this BN254 key: which to show? */}
       <ActionModuleRow
         label={dictSessionNode('blsKey')}
         tooltip={dictSessionNode('blsKeyDescription')}

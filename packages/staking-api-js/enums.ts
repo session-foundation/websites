@@ -36,6 +36,8 @@ export enum ARBITRUM_EVENT {
   //////////////////////////////////////////////////////////////
   /** New contribution contract. Emitted by the ServiceNodeContributionFactory contract */
   NewServiceNodeContributionContract = 'NewServiceNodeContributionContract',
+  /** New contribution contract, with its token, operator and admin. Emitted by the upgraded factory */
+  NewServiceNodeContributionContractV2 = 'NewServiceNodeContributionContractV2',
   //////////////////////////////////////////////////////////////
   //               ServiceNodeContribution Events             //
   //////////////////////////////////////////////////////////////
@@ -57,6 +59,8 @@ export enum ARBITRUM_EVENT {
   UpdateFee = 'UpdateFee',
   /** The contract's pubkeys have been updated. Emitted by the ServiceNodeContribution contract */
   UpdatePubkeys = 'UpdatePubkeys',
+  /** {@link UpdatePubkeys} with a BLS12-381 key. Emitted by contracts of the upgraded factory */
+  UpdatePubkeysV2 = 'UpdatePubkeysV2',
   /** The contract's reserved contributors have been updated. Emitted by the ServiceNodeContribution contract */
   UpdateReservedContributors = 'UpdateReservedContributors',
   /** The contract has been reset. Emitted by the ServiceNodeContribution contract */
@@ -81,6 +85,12 @@ export enum ARBITRUM_EVENT {
   ServiceNodeExit = 'ServiceNodeExit',
   /** A service node has been liquidated. Emitted by the ServiceNodeRewards contract */
   ServiceNodeLiquidated = 'ServiceNodeLiquidated',
+  /** {@link ServiceNodeExitRequest} after the switch to BLS12-381, naming the node by its keys */
+  ServiceNodeExitRequestV2 = 'ServiceNodeExitRequestV2',
+  /** {@link ServiceNodeExit} after the switch to BLS12-381 */
+  ServiceNodeExitV2 = 'ServiceNodeExitV2',
+  /** {@link ServiceNodeLiquidated} after the switch to BLS12-381 */
+  ServiceNodeLiquidatedV2 = 'ServiceNodeLiquidatedV2',
   /** Rewards have been claimed. Emitted by the ServiceNodeRewards contract */
   RewardsClaimed = 'RewardsClaimed',
   /** The staking requirement has been updated. Emitted by the ServiceNodeRewards contract */
