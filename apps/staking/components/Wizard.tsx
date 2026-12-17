@@ -22,12 +22,17 @@ export function WizardTitle({
   title: ReactNode;
   backButton?: BackButtonProps;
 }) {
+  const showBack = backButton && !backButton.hide;
   return (
     <Typography
       variant="h2"
-      className="relative mb-8 w-full font-medium text-lg text-session-text md:text-xl"
+      className={cn(
+        'relative mb-8 w-full font-medium text-lg text-session-text md:text-xl',
+        // A size container, so the back button can drop its label in a narrow card.
+        showBack && 'flex items-center gap-4 text-start [container-type:inline-size]'
+      )}
     >
-      {backButton && !backButton.hide ? (
+      {showBack ? (
         <Button
           size="collapse"
           variant="ghost"
@@ -35,13 +40,15 @@ export function WizardTitle({
           disabled={backButton.disabled ?? false}
           data-testid={backButton.dataTestId}
           aria-label={backButton.aria}
-          className="-translate-y-1/2 absolute top-1/2 left-0 h-7 gap-1 px-1"
+          className="h-7 shrink-0 gap-1 px-1"
         >
           <ArrowDownIcon className="h-3 w-3 rotate-90 fill-session-text" />
-          <span className="hidden text-sm sm:inline-block">{backButton.text}</span>
+          <span className="hidden text-sm sm:inline-block [@container(max-width:320px)]:hidden">
+            {backButton.text}
+          </span>
         </Button>
       ) : null}
-      {title}
+      {showBack ? <span>{title}</span> : title}
     </Typography>
   );
 }

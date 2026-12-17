@@ -19,14 +19,12 @@ export const NodeReadyForExitNotification = ({
   const dictionary = useTranslations('nodeCard.staked');
   const dictionaryGeneral = useTranslations('general');
   const soonString = dictionaryGeneral('soon');
-  const nowString = dictionaryGeneral('now');
 
   const timeString = useRelativeTime(date, { addSuffix: false });
   const isLiquidationSoon = useMemo(() => isDateSoonOrPast(date), [date]);
-  const relativeTimeNoSuffix = useMemo(
-    () => (!isLiquidationSoon ? timeString : soonString) || nowString,
-    [isLiquidationSoon, timeString, soonString, nowString]
-  );
+  const relativeTimeNoSuffix = !isLiquidationSoon ? timeString : soonString;
+  // The backend sends the liquidation height some time after the node is ready to exit.
+  const isTimeUnknown = !isLiquidationSoon && !relativeTimeNoSuffix;
 
   return (
     <Tooltip
@@ -38,7 +36,9 @@ export const NodeReadyForExitNotification = ({
               ? 'liquidationDescription'
               : isLiquidationSoon
                 ? 'exitTimerDescriptionNow'
-                : 'exitTimerDescription',
+                : isTimeUnknown
+                  ? 'exitTimerDescriptionUnknown'
+                  : 'exitTimerDescription',
             {
               relativeTimeNoSuffix,
               linkOut: '',
@@ -54,7 +54,9 @@ export const NodeReadyForExitNotification = ({
       >
         {isLiquidationSoon
           ? dictionary.rich('exitTimerNotificationNow')
-          : dictionary.rich('exitTimerNotification', { relativeTimeNoSuffix })}
+          : isTimeUnknown
+            ? dictionary.rich('exitTimerNotificationUnknown')
+            : dictionary.rich('exitTimerNotification', { relativeTimeNoSuffix })}
       </BaseNodeNotificationText>
     </Tooltip>
   );

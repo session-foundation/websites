@@ -95,13 +95,20 @@ export const arbitrumEventSchema = z.object({
    *  argument, if the event is not emitted from a singleton contract it will be the contract's address, otherwise it
    *  will be something indexable or important. TODO (chore): document main_arg for each contract and event name */
   main_arg: z.string().nullable(),
-  /** Event name */
-  name: z.nativeEnum(ARBITRUM_EVENT),
+  /** Event name. One this client doesn't know stays as text: rejecting it would fail the whole response. */
+  name: z.nativeEnum(ARBITRUM_EVENT).or(z.string()),
   /** Hash of the transaction this event was emitted in */
   tx: z.string(),
 });
 
 export type ArbitrumEvent = z.infer<typeof arbitrumEventSchema>;
+
+const KNOWN_EVENT_NAMES = new Set<string>(Object.values(ARBITRUM_EVENT));
+
+/** The names among `events` that this client doesn't know, each once. */
+export const unknownEventNames = (events: Array<Pick<ArbitrumEvent, 'name'>>) => [
+  ...new Set(events.map(({ name }) => name).filter((name) => !KNOWN_EVENT_NAMES.has(name))),
+];
 
 //////////////////////////////////////////////////////////////
 //                                                          //
@@ -178,7 +185,6 @@ export const contributionContractResponseSchema = z.object({
   network: networkInfoSchema,
   t: z.number(),
   contracts: z.array(contributionContractNotReadySchema),
-  added_bls_keys: addedBlsKeysSchema,
 });
 
 export type ContributionContractResponse = z.infer<typeof contributionContractResponseSchema>;
@@ -191,6 +197,17 @@ export const contributionContractByKeyResponseSchema = z.object({
 
 export type ContributionContractByKeyResponse = z.infer<
   typeof contributionContractByKeyResponseSchema
+>;
+
+/** The contracts a wallet operates or contributes to. */
+export const contributionContractsForWalletResponseSchema = z.object({
+  network: networkInfoSchema,
+  contracts: z.array(contributionContractNotReadySchema),
+  t: z.number(),
+});
+
+export type ContributionContractsForWalletResponse = z.infer<
+  typeof contributionContractsForWalletResponseSchema
 >;
 
 //////////////////////////////////////////////////////////////
@@ -275,12 +292,17 @@ export const rewardsInfoSchema = z.object({
   claimed_stakes: z.coerce.bigint(),
   /** Amount of tokens that have been claimed from the rewards that have been earned from the nodes this address has staked into. */
   claimed_rewards: z.coerce.bigint(),
+  /** The token these amounts are in. Absent from backends before the upgrade: SESH. */
+  token: ethereumAddressSchema.nullish(),
 });
 
 export type BlsRewardsInfo = z.infer<typeof rewardsInfoSchema>;
 
 export const blsRewardsResponseSchema = z.object({
+  /** SESH's rewards */
   rewards: rewardsInfoSchema,
+  /** Every token's rewards, by token address. Absent from backends before the upgrade. */
+  rewards_by_token: z.record(z.string(), rewardsInfoSchema).optional(),
   network: networkInfoSchema,
   t: z.number(),
 });
@@ -290,8 +312,12 @@ export type BlsRewardsResponse = z.infer<typeof blsRewardsResponseSchema>;
 export const blsRewardsSignatureSchema = z.object({
   aggregate_pubkey: z.string(),
   /** The lifetime amount that the address can submit to the smart contract (the claimed amount
-   *  allowed will be this minus any previously claimed amounts)*/
-  amount: z.coerce.bigint(),
+   *  allowed will be this minus any previously claimed amounts). Before the hard fork only. */
+  amount: z.coerce.bigint().optional(),
+  /** From the hard fork: each token's lifetime amount, in the order the network signed them. */
+  balances: z
+    .array(z.object({ token: ethereumAddressSchema, amount: z.coerce.bigint() }))
+    .optional(),
   /** The appchain blockchain height that the rewards have been calculated for */
   height: z.number(),
   /** The message that has been signed by the network */
@@ -322,7 +348,10 @@ export type DailyRewardInfo = z.infer<typeof dailyRewardInfo>;
 
 export const dailyRewardsResponseSchema = z.object({
   network: networkInfoSchema,
+  /** SESH's snapshots */
   rewards: z.array(dailyRewardInfo),
+  /** Every token's snapshots, by token address. Absent from backends before the upgrade. */
+  rewards_by_token: z.record(z.string(), z.array(dailyRewardInfo)).optional(),
 });
 
 export type DailyRewardsResponse = z.infer<typeof dailyRewardsResponseSchema>;
@@ -440,6 +469,8 @@ export const stakeSchema = z.object({
   service_node_version: z.array(z.number()).nullable(),
   /** Total stake amount required for the node at registration time */
   staking_requirement: z.coerce.bigint(),
+  /** The token the node is staked in. Absent from backends before the upgrade: those nodes stake SESH. */
+  staking_token: ethereumAddressSchema.nullish(),
   // state_height: z.number(),
   // storage_lmq_port: z.number().nullable(),
   // storage_port: z.number().nullable(),
@@ -457,7 +488,6 @@ export const stakesResponseSchema = z.object({
   contracts: z.array(contributionContractNotReadySchema),
   stakes: z.array(stakeSchema),
   vesting: z.array(vestingContractSchema),
-  added_bls_keys: addedBlsKeysSchema,
   t: z.number(),
 });
 

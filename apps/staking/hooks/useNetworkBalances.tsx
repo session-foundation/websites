@@ -1,13 +1,15 @@
-import { BACKEND, HANDRAIL_THRESHOLD, PREFERENCE } from '@/lib/constants';
+import { BACKEND, HANDRAIL_THRESHOLD, PREFERENCE, STAKING_CHAIN } from '@/lib/constants';
 import { FEATURE_FLAG } from '@/lib/feature-flags';
 import { useFeatureFlag } from '@/lib/feature-flags-client';
 import logger from '@/lib/logger';
+import { balancesByToken, balancesFromRewardsInfo } from '@/lib/network-balances';
 import { getRewardsInfo } from '@/lib/queries/getRewardsInfo';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
+import { addresses } from '@session/contracts';
 import { useClaimCycleDetails } from '@session/contracts/hooks/ServiceNodeRewards';
 import { rewardsInfoSchema } from '@session/staking-api-js/schema';
-import { bigIntToNumber } from '@session/util-crypto/maths';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
 import type { Address } from 'viem';
@@ -26,74 +28,63 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     data,
     status,
     refetch: refetchRewardsInfo,
-  } = useStakingBackendQueryWithParams(
-    getRewardsInfo,
-    {
-      address: address!,
-    },
-    {
-      enabled,
-      refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
-    }
-  );
+  } = useStakingBackendQueryWithParams(getRewardsInfo, address ? { address } : skipToken, {
+    enabled,
+    refetchInterval: autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : undefined,
+  });
 
+  // These balances are SESH's, so the claim limit read with them is SESH's too.
   const {
     claimThreshold,
     claimCycle,
     currentClaimTotal,
+    cycleEndsAt,
     status: claimCycleStatus,
     refetch: refetchClaimCycleDetails,
-  } = useClaimCycleDetails({ enabled });
+  } = useClaimCycleDetails({ enabled, token: addresses.Token[STAKING_CHAIN.id] });
 
   const refetch = async () => {
     return await Promise.allSettled([refetchRewardsInfo(), refetchClaimCycleDetails()]);
   };
 
+  const seshAddress = addresses.Token[STAKING_CHAIN.id];
+
   const parsedData = useMemo(() => {
-    let lifetimeLiquidated = 0n;
-    let lifetimeStaked = 0n;
-    let lifetimeRewards = 0n;
-    let lifetimeUnlockedStakes = 0n;
-    let lockedStakes = 0n;
-    let timeLockedStakes = 0n;
-
-    let claimableStakes = 0n;
-    let claimableRewards = 0n;
-
-    if (data) {
-      const rewards = rewardsInfoSchema.parse(data.rewards);
-      lifetimeLiquidated = rewards.lifetime_liquidated_stakes;
-      lifetimeStaked = rewards.lifetime_locked_stakes;
-      lifetimeRewards = rewards.lifetime_rewards;
-      lifetimeUnlockedStakes = rewards.lifetime_unlocked_stakes;
-      lockedStakes = rewards.locked_stakes;
-      timeLockedStakes = rewards.timelocked_stakes;
-
-      claimableStakes = lifetimeUnlockedStakes - lifetimeLiquidated - rewards.claimed_stakes;
-      claimableRewards = lifetimeRewards - rewards.claimed_rewards;
-    }
-
-    const unclaimed = claimableRewards + claimableStakes;
-
+    const byToken = data ? balancesByToken(data, seshAddress) : [];
+    const sesh = data ? balancesFromRewardsInfo(rewardsInfoSchema.parse(data.rewards)) : undefined;
     return {
-      unclaimed,
-      lifetimeRewards,
-      lifetimeStaked,
-      timeLockedStakes,
-      lockedStakes,
-      claimableRewards,
-      claimableStakes,
+      unclaimed: sesh?.unclaimed ?? 0n,
+      lifetimeRewards: sesh?.lifetimeRewards ?? 0n,
+      lifetimeStaked: sesh?.lifetimeStaked ?? 0n,
+      timeLockedStakes: sesh?.timeLockedStakes ?? 0n,
+      lockedStakes: sesh?.lockedStakes ?? 0n,
+      claimableRewards: sesh?.claimableRewards ?? 0n,
+      claimableStakes: sesh?.claimableStakes ?? 0n,
+      /** Every token's balances, SESH first; the fields above are SESH's */
+      byToken,
     };
-  }, [data]);
+  }, [data, seshAddress]);
 
+  // SESH keeps its minimum claim; other tokens have none.
   const canClaim =
-    status === 'success' && parsedData.unclaimed >= BigInt(HANDRAIL_THRESHOLD.CLAIM_REWARDS_AMOUNT);
+    status === 'success' &&
+    parsedData.byToken.some(({ token, unclaimed }) =>
+      token.toLowerCase() === seshAddress.toLowerCase()
+        ? unclaimed >= BigInt(HANDRAIL_THRESHOLD.CLAIM_REWARDS_AMOUNT)
+        : unclaimed > 0n
+    );
 
   const claimPeriodData = useMemo(() => {
     let isClaimOverLimit = false;
     let networkClaimPeriodEnd: number | null = null;
 
-    if (claimCycleStatus === 'success' && canClaim) {
+    if (
+      claimCycleStatus === 'success' &&
+      canClaim &&
+      currentClaimTotal !== undefined &&
+      claimThreshold !== undefined &&
+      claimCycle !== undefined
+    ) {
       const networkCycleTotalAfterClaim = currentClaimTotal + parsedData.unclaimed;
       if (networkCycleTotalAfterClaim > claimThreshold || forceClaimOverThreshold) {
         if (claimCycle === 0n) {
@@ -102,10 +93,7 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
         }
 
         isClaimOverLimit = true;
-        const now = Math.trunc(Date.now() / 1000);
-        const cc = bigIntToNumber(claimCycle, 0);
-
-        networkClaimPeriodEnd = (Math.trunc(now / cc) + 1) * cc * 1000;
+        networkClaimPeriodEnd = cycleEndsAt?.getTime() ?? null;
       }
     }
 
@@ -118,6 +106,7 @@ export const useNetworkBalances = (params?: { addressOverride?: Address }) => {
     claimThreshold,
     claimCycle,
     currentClaimTotal,
+    cycleEndsAt,
     claimCycleStatus,
     parsedData,
     forceClaimOverThreshold,

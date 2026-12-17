@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 export default {
   darkMode: ['class'],
@@ -169,5 +170,10 @@ export default {
       transitionDuration: ['group-hover'],
     },
   },
-  plugins: [require('tailwindcss-selection-variant'), require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-selection-variant'),
+    require('tailwindcss-animate'),
+    // `card-expanded:` styles anything inside an expanded staked node card: its hidden toggle is checked.
+    plugin(({ addVariant }) => addVariant('card-expanded', '.stake-card:has(> input:checked) &')),
+  ],
 } satisfies Config;

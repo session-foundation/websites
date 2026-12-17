@@ -12,5 +12,9 @@ export default async function ScreenContainer({ children }: { children: ReactNod
     return <Maintenance />;
   }
 
-  return <div className="-mt-header-displacement h-dvh pt-header-displacement">{children}</div>;
+  return (
+    <div className="-mt-header-displacement h-[calc(100dvh-var(--banner-height,0px))] pt-header-displacement">
+      {children}
+    </div>
+  );
 }

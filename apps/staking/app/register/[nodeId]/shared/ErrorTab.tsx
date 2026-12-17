@@ -15,6 +15,8 @@ export const recoverableErrors = new Set([
   'MaxPubkeyAggregationsExceeded',
   /** The connected wallet failed */
   'InternalRpc',
+  /** The grandfathering ran out on the summary: the message says so, and Back leads to the new token */
+  'NotGrandfathered',
 ]);
 
 // NOTE: this is here to keep track of known errors so we can move them to recoverable if needed

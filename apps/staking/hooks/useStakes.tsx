@@ -1,8 +1,8 @@
 import { STAKE_STATE, parseStakeState } from '@/components/StakedNode/state';
 import { parseStakes } from '@/hooks/parseStakes';
 import type { useContractNodes } from '@/hooks/useContractNodes';
-import { BACKEND, BLOCK_TIME_MS, PREFERENCE, SESSION_NODE } from '@/lib/constants';
-import { NEXT_PUBLIC_TESTNET } from '@/lib/env';
+import { isNodeStateAwaited, useAwaitedNodeStates } from '@/lib/awaited-node-states';
+import { BACKEND, BLOCK_TIME_MS, PREFERENCE, SESSION_NODE, STAKING_CHAIN } from '@/lib/constants';
 import logger from '@/lib/logger';
 import { getStakedNodes } from '@/lib/queries/getStakedNodes';
 import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
@@ -12,9 +12,9 @@ import { bigIntToNumber } from '@session/util-crypto/maths';
 import { areEd25519KeysEqual, areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { safeTrySyncWithFallback } from '@session/util-js/try';
 import { useBlockNumber } from '@session/wallet/hooks/useBlockNumber';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { usePreferences } from 'usepref';
-import { arbitrum, arbitrumSepolia } from 'viem/chains';
 
 /**
  * Hook to get the stakes and related data for the connected wallet.
@@ -29,27 +29,26 @@ export function useAddressStakes(
   const { getItem } = usePreferences();
   const enabled = !!address;
   const autoRefresh = !getItem<boolean>(PREFERENCE.DISABLE_BACKEND_AUTO_REFRESH);
+  const awaitedStates = useAwaitedNodeStates();
 
   const { data: arbBlock } = useBlockNumber({
-    chainId: NEXT_PUBLIC_TESTNET ? arbitrumSepolia.id : arbitrum.id,
+    chainId: STAKING_CHAIN.id,
     query: {
       gcTime: BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000,
     },
   });
 
   const { data, isLoading, isFetching, refetch, isError, error, status } =
-    useStakingBackendQueryWithParams(
-      getStakedNodes,
-      {
-        address: address!,
+    useStakingBackendQueryWithParams(getStakedNodes, address ? { address } : skipToken, {
+      enabled,
+      refetchInterval: (query) => {
+        const stakes = query.state.data?.stakes ?? [];
+        if (awaitedStates.some((entry) => isNodeStateAwaited(entry, stakes))) {
+          return BACKEND.NODE_AWAITED_STATE_POLL_SECONDS * 1000;
+        }
+        return autoRefresh ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000 : false;
       },
-      {
-        enabled,
-        refetchInterval: autoRefresh
-          ? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000
-          : undefined,
-      }
-    );
+    });
 
   if (isError) {
     console.error(error);

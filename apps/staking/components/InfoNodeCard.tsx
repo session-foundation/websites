@@ -84,7 +84,8 @@ export const InfoNodeCard = forwardRef<HTMLDivElement, InfoNodeCardProps>(
             </div>
             <NodeCardText
               className={cn(
-                'col-span-10 inline-flex max-h-max flex-row-reverse justify-start gap-2 text-center align-middle font-normal sm:text-start md:mt-0 md:flex-row',
+                // Wraps between items at a phone's width: one line ran off the card.
+                'col-span-10 inline-flex max-h-max flex-row-reverse flex-wrap justify-start gap-x-2 gap-y-0.5 text-center align-middle font-normal sm:text-start md:mt-0 md:flex-row',
                 forceSmall ? 'text-xs md:text-xs' : 'text-xs md:text-base'
               )}
             >
@@ -134,7 +135,7 @@ export function InfoNodeCardSkeleton() {
 }
 
 export const NodeItem = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={className}>{children}</span>
+  <span className={cn('whitespace-nowrap', className)}>{children}</span>
 );
 
 export const NodeItemSeparator = ({ className }: { className?: string }) => (

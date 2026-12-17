@@ -7,6 +7,12 @@ import { Button, type ButtonProps } from './ui/button';
 import { Tooltip } from './ui/tooltip';
 import './Module.css';
 
+/** The hero image, darkened where the text sits so white figures stay readable over its light streaks. */
+const HERO_BACKGROUND_IMAGE =
+  'linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.15) 75%), url(/images/module-hero.png)';
+/** The shade over the image blends normally: under the card's bg-blend-lighten a dark layer would change nothing. */
+const HERO_BACKGROUND_BLEND = 'normal, lighten';
+
 export const outerModuleVariants = cva(
   'overflow-hidden rounded-2xl p-px bg-blend-lighten shadow-md transition-all ease-in-out',
   {
@@ -87,7 +93,8 @@ const Module = forwardRef<HTMLDivElement, ModuleProps>(
             containerType: 'inline-size',
             ...(variant === 'hero'
               ? {
-                  background: 'url(/images/module-hero.png)',
+                  backgroundImage: HERO_BACKGROUND_IMAGE,
+                  backgroundBlendMode: HERO_BACKGROUND_BLEND,
                   backgroundPositionX: '35%',
                   backgroundPositionY: '35%',
                   backgroundSize: '150%',
@@ -128,7 +135,8 @@ const ButtonModule = forwardRef<HTMLButtonElement, ButtonModuleProps>(
         style={
           variant === 'hero'
             ? {
-                background: 'url(/images/module-hero.png)',
+                backgroundImage: HERO_BACKGROUND_IMAGE,
+                backgroundBlendMode: HERO_BACKGROUND_BLEND,
                 backgroundPositionX: '35%',
                 backgroundPositionY: '35%',
                 backgroundSize: '135%',
@@ -186,11 +194,21 @@ const ModuleHeader = forwardRef<HTMLDivElement, ModuleHeaderProps>(
 );
 ModuleHeader.displayName = 'ModuleHeader';
 
-const moduleTitleClassName = 'text-gradient-white-mock truncate leading-none tracking-tight';
+const moduleTitleClassName = 'text-gradient-white-mock leading-tight tracking-tight';
 
 const ModuleTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn(moduleTitleClassName, className)} {...props} />
+  ({ className, children, ...props }, ref) => (
+    <h3
+      ref={ref}
+      // The end margin keeps the title clear of the tooltip icon, 12px inside the module's content box.
+      className={cn(moduleTitleClassName, 'me-5', className)}
+      {...props}
+    >
+      {/* The module sizes its h3, so the shrinking goes on an inner div (a span would take the
+          module's figure size): titles wrap by word, and shrink in tiles too narrow for their
+          longest word at full size (about 4.7em wide). */}
+      <div className="text-[length:min(1em,calc(20cqi-4px))] leading-tight">{children}</div>
+    </h3>
   )
 );
 ModuleTitle.displayName = 'ModuleTitle';

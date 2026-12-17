@@ -58,9 +58,12 @@ export type SENTAllowanceQuery = ContractReadQueryProps & {
 export function useAllowanceQuery({
   contractAddress,
   gcTime,
+  tokenAddress,
 }: {
   contractAddress?: Address | null;
   gcTime?: number;
+  /** The token to read the allowance of; nothing is read while it is not known */
+  tokenAddress: Address | undefined;
 }): SENTAllowanceQuery {
   const { address } = useWallet();
 
@@ -73,8 +76,9 @@ export function useAllowanceQuery({
     contract: 'Token',
     functionName: 'allowance',
     args,
-    enabled: !!args,
+    enabled: !!args && !!tokenAddress,
     gcTime,
+    addressOverride: tokenAddress,
   });
 
   return {
@@ -101,10 +105,13 @@ export function useProxyApproval({
   contractAddress,
   tokenAmount,
   gcTime,
+  tokenAddress,
 }: {
   contractAddress?: Address | null;
   tokenAmount: bigint;
   gcTime?: number;
+  /** The token to approve; nothing is approved while it is not known */
+  tokenAddress: Address | undefined;
 }): UseProxyApprovalReturn {
   const [hasEnoughAllowance, setHasEnoughAllowance] = useState<boolean>(false);
   const [allowanceReadStatusOverride, setAllowanceReadStatusOverride] =
@@ -118,6 +125,7 @@ export function useProxyApproval({
   } = useAllowanceQuery({
     contractAddress,
     gcTime,
+    tokenAddress,
   });
 
   const refetchAllowance = async () => {
@@ -146,6 +154,7 @@ export function useProxyApproval({
   } = useContractWriteQuery({
     contract: 'Token',
     functionName: 'approve',
+    addressOverride: tokenAddress,
   });
 
   const approve = () => {
@@ -163,6 +172,9 @@ export function useProxyApproval({
   const approveWrite = () => {
     if (!contractAddress) {
       throw new Error('No contract address for approveWrite');
+    }
+    if (!tokenAddress) {
+      throw new Error('No token address for approveWrite');
     }
 
     if (tokenAmount > BigInt(0) && allowance >= tokenAmount) {
@@ -225,10 +237,13 @@ export function useProxyApproval({
 export function useProxyApprovalFeeEstimate({
   contractAddress,
   amount,
-}: { contractAddress: Address; amount: bigint }) {
+  tokenAddress,
+}: { contractAddress: Address | null; amount: bigint; tokenAddress: Address }) {
   return useEstimateContractFee({
     contract: 'Token',
     functionName: 'approve',
-    args: [contractAddress, amount],
+    args: contractAddress ? [contractAddress, amount] : undefined,
+    enabled: !!contractAddress,
+    addressOverride: tokenAddress,
   });
 }

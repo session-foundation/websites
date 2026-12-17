@@ -6,6 +6,7 @@ import { useDevicePref } from '@/providers/preferences-provider';
 import { bigIntSortDesc } from '@session/util-crypto/maths';
 import { safeTrySyncWithFallback } from '@session/util-js/try';
 import { useWallet } from '@session/wallet/hooks/useWallet';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { Address } from 'viem';
 
@@ -21,18 +22,12 @@ export function useVestingContracts(overrideAddress?: Address, overrideRefetchIn
   const autoRefresh = useDevicePref(PREFERENCE.DISABLE_BACKEND_AUTO_REFRESH);
 
   const { data, isLoading, isFetching, refetch, isError, status } =
-    useStakingBackendQueryWithParams(
-      getStakedNodes,
-      {
-        address: address!,
-      },
-      {
-        enabled,
-        refetchInterval: autoRefresh
-          ? (overrideRefetchIntervalMs ?? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000)
-          : undefined,
-      }
-    );
+    useStakingBackendQueryWithParams(getStakedNodes, address ? { address } : skipToken, {
+      enabled,
+      refetchInterval: autoRefresh
+        ? (overrideRefetchIntervalMs ?? BACKEND.NODE_TARGET_UPDATE_INTERVAL_SECONDS * 1000)
+        : undefined,
+    });
 
   const contracts = useMemo(() => {
     const [vestingErr, vesting] = safeTrySyncWithFallback(() => data?.vesting ?? [], []);

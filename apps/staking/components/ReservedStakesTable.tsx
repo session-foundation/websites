@@ -3,12 +3,10 @@
 import { ActionModuleTooltip } from '@/components/ActionModule';
 import { NodeOperatorIndicator } from '@/components/StakedNodeCard';
 import type { ReservedContributorStruct } from '@/hooks/useCreateOpenNodeRegistration';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
 import { formatPercentage } from '@/lib/locale-client';
 import { useUser } from '@/providers/user-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
-import { TOKEN } from '@session/contracts';
-import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import { type StakingToken, formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import { EditButton } from '@session/ui/components/EditButton';
 import { PubKey } from '@session/ui/components/PubKey';
 import { RemoveButton } from '@session/ui/components/RemoveButton';
@@ -38,6 +36,7 @@ export function ReservedStakesTable({
   isEditable,
   removeRowOnClick,
   reservedStakes,
+  token,
 }: {
   actionButton?: ReactNode;
   children?: ReactNode;
@@ -46,33 +45,34 @@ export function ReservedStakesTable({
   isEditable?: boolean;
   removeRowOnClick?: (i: number) => void;
   reservedStakes: Array<ReservedContributorStruct>;
+  token: StakingToken;
 }) {
   const dict = useTranslations('actionModules.registration.reserveSlotsInput');
+  const decimals = token.decimals;
+  const fullStake = token.requirement;
+  const formatNoRounding = (amount: bigint) => formatTokenBigInt(amount, token, token.decimals);
   const dictGeneral = useTranslations('general');
   const { activeAddress } = useUser();
 
   const [slotRows, unreservedStake] = useMemo(() => {
     const rows: Array<ReservedStakeRow> = [];
-    let remaining = SESSION_NODE_FULL_STAKE_AMOUNT;
+    let remaining = fullStake;
 
     for (const { amount, addr } of reservedStakes) {
       remaining -= amount;
       rows.push({
         addr,
         amount,
-        percentage:
-          bigIntToNumber(amount, TOKEN.DECIMALS) /
-          bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, TOKEN.DECIMALS),
+        percentage: bigIntToNumber(amount, decimals) / bigIntToNumber(fullStake, decimals),
       });
     }
 
     return [rows, remaining];
-  }, [reservedStakes]);
+  }, [reservedStakes, fullStake, decimals]);
 
-  const remainingStake = formatSENTBigIntNoRounding(unreservedStake);
+  const remainingStake = formatNoRounding(unreservedStake);
   const remainingStakePercent = formatPercentage(
-    bigIntToNumber(unreservedStake, TOKEN.DECIMALS) /
-      bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, TOKEN.DECIMALS),
+    bigIntToNumber(unreservedStake, decimals) / bigIntToNumber(fullStake, decimals),
     { minimumFractionDigits: 0 }
   );
 
@@ -117,7 +117,7 @@ export function ReservedStakesTable({
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-end">{formatSENTBigIntNoRounding(amount)}</TableCell>
+                <TableCell className="text-end">{formatNoRounding(amount)}</TableCell>
                 <TableCell className="text-end">
                   {formatPercentage(percentage, { minimumFractionDigits: 0 })}
                 </TableCell>

@@ -1,4 +1,5 @@
 import { recoverableErrors } from '@/app/register/[nodeId]/shared/ErrorTab';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import {
   formatAndHandleLocalizedContractErrorMessages,
@@ -26,6 +27,7 @@ export function SubmitRemoveFunds({
   const dict = useTranslations('actionModules.staking.manage');
   const dictShared = useTranslations('actionModules.shared');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
 
   const {
     withdrawContribution,
@@ -69,13 +71,14 @@ export function SubmitRemoveFunds({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'withdrawContribution',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: simulateError,
         writeError: writeError,
         transactionError: transactionError,
       }),
-    [simulateError, writeError, transactionError, dict, dictGeneral]
+    [simulateError, writeError, transactionError, dict, dictGeneral, tokenSymbol]
   );
 
   const status = parseContractStatusToProgressStatus(contractCallStatus);
@@ -115,9 +118,9 @@ export function SubmitRemoveFunds({
         steps={[
           {
             text: {
-              [PROGRESS_STATUS.IDLE]: dict('withdrawContribution.idle'),
-              [PROGRESS_STATUS.PENDING]: dict('withdrawContribution.pending'),
-              [PROGRESS_STATUS.SUCCESS]: dict('withdrawContribution.success'),
+              [PROGRESS_STATUS.IDLE]: dict('withdrawContribution.idle', { tokenSymbol }),
+              [PROGRESS_STATUS.PENDING]: dict('withdrawContribution.pending', { tokenSymbol }),
+              [PROGRESS_STATUS.SUCCESS]: dict('withdrawContribution.success', { tokenSymbol }),
               [PROGRESS_STATUS.ERROR]: withdrawFundsErrorMessage,
             },
             status,

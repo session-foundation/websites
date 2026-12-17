@@ -25,21 +25,25 @@ export const formatLocalizedContractErrorMessage = ({
   dictGeneral,
   errorGroupDictKey,
   error,
+  values,
 }: {
   dict: ReturnType<typeof useTranslations>;
   dictGeneral: ReturnType<typeof useTranslations<'general'>>;
   errorGroupDictKey: string;
   error: Error | SimulateContractErrorType | WriteContractErrorType | TransactionExecutionErrorType;
+  /** Values for the messages' placeholders, such as the token a stake is in. */
+  values?: Record<string, string>;
 }) => {
   const parsedName = getContractErrorName(error);
   const dictKey = `${errorGroupDictKey}.errors.${parsedName}`;
 
   /** @ts-expect-error -- the `.has` check makes this fine */
-  let reason = dict.has(dictKey) ? dict(dictKey) : null;
+  let reason = dict.has(dictKey) ? dict(dictKey, values) : null;
 
   if (!reason) {
+    const generalKey = `error.${parsedName}`;
     /** @ts-expect-error -- the `.has` check makes this fine */
-    reason = dictGeneral.has(`error.${parsedName}`) ? dictGeneral(`error.${parsedName}`) : null;
+    reason = dictGeneral.has(generalKey) ? dictGeneral(generalKey, values) : null;
   }
 
   if (!reason) {
@@ -47,7 +51,7 @@ export const formatLocalizedContractErrorMessage = ({
   }
 
   /** @ts-expect-error -- This key should exist, but this logs an error and returns the key if it doesn't */
-  return dict(`${errorGroupDictKey}.errorTemplate`, { reason });
+  return dict(`${errorGroupDictKey}.errorTemplate`, { ...values, reason });
 };
 
 /**
@@ -67,6 +71,7 @@ export const formatAndHandleLocalizedContractErrorMessages = ({
   simulateError,
   writeError,
   transactionError,
+  values,
 }: {
   dict: ReturnType<typeof useTranslations>;
   dictGeneral: ReturnType<typeof useTranslations<'general'>>;
@@ -74,6 +79,7 @@ export const formatAndHandleLocalizedContractErrorMessages = ({
   simulateError?: SimulateContractErrorType | Error | null;
   writeError?: WriteContractErrorType | Error | null;
   transactionError?: TransactionExecutionErrorType | Error | null;
+  values?: Record<string, string>;
 }) => {
   if (simulateError) {
     toast.handleError(simulateError);
@@ -82,6 +88,7 @@ export const formatAndHandleLocalizedContractErrorMessages = ({
       dictGeneral,
       errorGroupDictKey,
       error: simulateError,
+      values,
     });
   }
 
@@ -92,6 +99,7 @@ export const formatAndHandleLocalizedContractErrorMessages = ({
       dictGeneral,
       errorGroupDictKey,
       error: writeError,
+      values,
     });
   }
 
@@ -102,6 +110,7 @@ export const formatAndHandleLocalizedContractErrorMessages = ({
       dictGeneral,
       errorGroupDictKey,
       error: transactionError,
+      values,
     });
   }
   return dictGeneral('unknownError');

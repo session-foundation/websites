@@ -44,7 +44,7 @@ export function VestingInfo({
   const { unclaimed } = useNetworkBalances({ addressOverride: address });
   const formattedUnclaimedRewardsAmount = formatSENTBigInt(
     unclaimed,
-    DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS
+    DYNAMIC_MODULE.ROUNDED_DECIMALS
   );
 
   return (

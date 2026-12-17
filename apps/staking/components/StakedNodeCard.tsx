@@ -15,6 +15,7 @@ import {
 } from '@/components/StakedNode/NodeRequestExitButtonWithDialog';
 import { NodeNotification } from '@/components/StakedNode/Notification/NodeNotification';
 import { NodeVersionUpdateAvailableNotification } from '@/components/StakedNode/Notification/NodeVersionUpdateAvailableNotification';
+import { SeshReturnDeadline } from '@/components/StakedNode/SeshReturnDeadline';
 import {
   type ComponentData,
   StakeCard,
@@ -39,7 +40,7 @@ import {
 } from '@/lib/locale-client';
 import { useUser } from '@/providers/user-provider';
 import { NodeCardDataTestId } from '@/testing/data-test-ids';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { formatTokenBigInt, useStakingToken } from '@session/contracts/hooks/StakingTokens';
 import type { Stake, StakeContributor } from '@session/staking-api-js/schema';
 import type { statusVariants } from '@session/ui/components/StatusIndicator';
 import { KeyRoundIcon } from '@session/ui/icons/KeyRoundIcon';
@@ -273,6 +274,8 @@ const StakedNodeCard = forwardRef<
     [contractId, contractNodes.contractIdSet]
   );
 
+  const { token } = useStakingToken(stake.staking_token);
+
   const { formattedStakedBalance, contributor, beneficiaryAddress, isOperator } = useMemo(() => {
     const contributor = address
       ? contributors.find((contributor) => areEthereumAddressesEqual(contributor.address, address))
@@ -284,12 +287,12 @@ const StakedNodeCard = forwardRef<
         : null;
 
     return {
-      formattedStakedBalance: getTotalStakedAmountForAddressFormatted(contributors, address),
+      formattedStakedBalance: getTotalStakedAmountForAddressFormatted(contributors, address, token),
       contributor,
       beneficiaryAddress,
       isOperator: areEthereumAddressesEqual(operatorAddress, address),
     };
-  }, [contributors, operatorAddress, address]);
+  }, [contributors, operatorAddress, address, token]);
 
   const availableUpdateStatus = useMemo(
     () => (versionArray ? network.checkForUpdate(versionArray) : null),
@@ -470,6 +473,13 @@ const StakedNodeCard = forwardRef<
 
   const componentData: Array<ComponentData> = [
     { id: 'notification', component: notificationComp },
+    {
+      id: 'grandfathering',
+      component:
+        state === STAKE_STATE.EXITED || state === STAKE_STATE.DEREGISTERED ? (
+          <SeshReturnDeadline key="grandfathering" stake={stake} />
+        ) : null,
+    },
     { id: 'contributors', component: contributorsComp },
     { id: 'snKey', component: snKeyComp },
     { id: 'unlockTimer', component: unlockTimerComp },
@@ -494,6 +504,7 @@ const StakedNodeCard = forwardRef<
       data-testid={NodeCardDataTestId.Staked_Node}
       title={state}
       statusIndicatorColor={getNodeStatus(state)}
+      token={token?.address}
       isDetailedView={isDetailedView}
       className={cn(props.className, isDetailedView ? 'gap-x-2' : '')}
     >
@@ -530,6 +541,7 @@ function StakeNodeCardButton({
   });
   const dictionary = useTranslations('nodeCard.staked');
   const dictInfoNotice = useTranslations('infoNotice');
+  const { token } = useStakingToken(stake.staking_token);
   const formattedReqUnlockDate = useFormatDate(requestedUnlockDate, {
     dateStyle: 'full',
     timeStyle: 'short',
@@ -558,10 +570,14 @@ function StakeNodeCardButton({
     if (stakeRequestingExit) {
       return (
         <Tooltip
-          tooltipContent={dictionary.rich('exit.disabledButtonTooltipContent', {
-            relativeTime: requestedUnlockTime ?? notFoundString,
-            date: formattedReqUnlockDate ?? notFoundString,
-          })}
+          tooltipContent={
+            requestedUnlockDate
+              ? dictionary.rich('exit.disabledButtonTooltipContent', {
+                  relativeTime: requestedUnlockTime ?? notFoundString,
+                  date: formattedReqUnlockDate ?? notFoundString,
+                })
+              : dictionary('exitUnlockTimerProcessingDescription')
+          }
         >
           <NodeExitButton disabled forceExpanded={forceExpanded} />
         </Tooltip>
@@ -570,18 +586,20 @@ function StakeNodeCardButton({
 
     const smallContributorAmount =
       stake.staking_requirement / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
-
     if (
       contributor &&
       contributor.amount < smallContributorAmount &&
       smallContributorRequestExitDate
     ) {
+      // The explanation quotes the amount, which needs the node's token.
+      if (!token) return <NodeRequestExitButton disabled forceExpanded={forceExpanded} />;
+      const smallContributorAmountFormatted = formatTokenBigInt(smallContributorAmount, token, 0);
       return (
         <Tooltip
           tooltipContent={
             <WizardSectionDescription
               description={dictInfoNotice.rich('smallContributorExitTooSoon', {
-                amount: formatSENTBigInt(smallContributorAmount, 0),
+                amount: smallContributorAmountFormatted,
                 relativeTime: smallContributorRequestExitTime,
                 smallContributorLeaveRequestDelay: formatLocalizedTimeFromSeconds(
                   SESSION_NODE_TIME_STATIC.SMALL_CONTRIBUTOR_EXIT_REQUEST_WAIT_TIME_SECONDS

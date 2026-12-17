@@ -24,6 +24,8 @@ export function ActionModuleFeeAccordionRow({
     tooltip: ReactNode | null;
     hasExemption?: boolean;
     exemptionReason?: string;
+    /** Shown in place of a missing estimate, when the reason it's missing is known */
+    missingEstimateText?: string;
   }>;
   hasMissingEstimatesTooltipContent: ReactNode;
   gasHighShowTooltip?: boolean;
@@ -41,23 +43,27 @@ export function ActionModuleFeeAccordionRow({
       last={!showDivider}
       accordionContent={
         <div className="flex flex-col gap-1">
-          {fees.map(({ label, fee, tooltip, hasExemption, exemptionReason }) => (
-            <span className="flex justify-between" key={label}>
-              <span className="inline-flex items-center gap-2 text-nowrap align-middle">
-                {label}
-                <ActionModuleTooltip>{tooltip}</ActionModuleTooltip>
+          {fees.map(
+            ({ label, fee, tooltip, hasExemption, exemptionReason, missingEstimateText }) => (
+              <span className="flex justify-between" key={label}>
+                <span className="inline-flex items-center gap-2 text-nowrap align-middle">
+                  {label}
+                  {tooltip ? <ActionModuleTooltip>{tooltip}</ActionModuleTooltip> : null}
+                </span>
+                <span className="inline-flex items-center gap-2 text-nowrap align-middle">
+                  <span className={cn(hasExemption && 'line-through')}>
+                    {fee ?? missingEstimateText ?? '?'}
+                  </span>
+                  {hasExemption ? (
+                    <>
+                      <span>{`0 ${TICKER.ETH}`}</span>
+                      <ActionModuleTooltip>{exemptionReason}</ActionModuleTooltip>
+                    </>
+                  ) : null}
+                </span>
               </span>
-              <span className="inline-flex items-center gap-2 text-nowrap align-middle">
-                <span className={cn(hasExemption && 'line-through')}>{fee ?? '?'}</span>
-                {hasExemption ? (
-                  <>
-                    <span>{`0 ${TICKER.ETH}`}</span>
-                    <ActionModuleTooltip>{exemptionReason}</ActionModuleTooltip>
-                  </>
-                ) : null}
-              </span>
-            </span>
-          ))}
+            )
+          )}
         </div>
       }
     >

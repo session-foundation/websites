@@ -4,8 +4,12 @@ import { OperatorRemoveStake } from '@/app/stake/[address]/OperatorRemoveStake';
 import { StakeInfo, type StakeInfoProps } from '@/app/stake/[address]/StakeInfo';
 import { StakerRemoveStake } from '@/app/stake/[address]/StakerRemoveStake';
 import type { ErrorBoxProps } from '@/components/Error/ErrorBox';
+import { useIsClosedByUpgrade } from '@/components/StakedNode/ClosedByUpgrade';
+import { useGatedToken } from '@/components/StakingTokenGate';
+import { useIsPastSeshWindow } from '@/hooks/useIsPastSeshWindow';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
+import { SpecialDataTestId } from '@/testing/data-test-ids';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
@@ -36,6 +40,11 @@ export function ManageStake({
     [activeAddress, contract.operator_address]
   );
   const isFinalized = contract.status === CONTRIBUTION_CONTRACT_STATUS.Finalized;
+  const token = useGatedToken();
+  // A contract the upgrade closed is past any window too, and has its own notice and confirmation.
+  const closedByUpgrade = useIsClosedByUpgrade(contract);
+  const pastSeshWindow = useIsPastSeshWindow(contract, token) && !closedByUpgrade;
+  const closedDictionary = useTranslations('nodeCard.closedByUpgrade');
 
   const haveOtherContributorsContributed = contract.contributors.length > 1;
 
@@ -54,15 +63,22 @@ export function ManageStake({
   const editableFields = useMemo(() => {
     const fields: StakeInfoProps['editableFields'] = {};
 
-    fields.stakeAmount = !isFinalized
+    fields.stakeAmount = pastSeshWindow
       ? {
-          editOnClick: () =>
-            editField(EditableStakeGroup.Contribution, () => stakeAmountRef.current?.focus()),
-        }
-      : {
           disabled: true,
-          disabledTooltipContent: dictionary('disabledReason.alreadyFinalized'),
-        };
+          disabledTooltipContent: dictionary('disabledReason.seshWindowEnded', {
+            symbol: token.symbol,
+          }),
+        }
+      : !isFinalized
+        ? {
+            editOnClick: () =>
+              editField(EditableStakeGroup.Contribution, () => stakeAmountRef.current?.focus()),
+          }
+        : {
+            disabled: true,
+            disabledTooltipContent: dictionary('disabledReason.alreadyFinalized'),
+          };
 
     fields.rewardsAddress = !isFinalized
       ? {
@@ -95,7 +111,15 @@ export function ManageStake({
     }
 
     return fields;
-  }, [isFinalized, haveOtherContributorsContributed, isOperator, dictionary, editField]);
+  }, [
+    isFinalized,
+    haveOtherContributorsContributed,
+    isOperator,
+    dictionary,
+    editField,
+    pastSeshWindow,
+    token.symbol,
+  ]);
 
   return (
     <StakeInfo
@@ -104,6 +128,16 @@ export function ManageStake({
       editableFields={editableFields}
       ref={containerRef}
     >
+      {pastSeshWindow ? (
+        <div
+          className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+          data-testid={SpecialDataTestId.Sesh_Window_Ended_Manage_Stake}
+        >
+          {closedDictionary(isOperator ? 'seshWindowEndedOperator' : 'seshWindowEndedContributor', {
+            symbol: token.symbol,
+          })}
+        </div>
+      ) : null}
       <ErrorBoundary errorComponent={ErrorStake}>
         {/** There is a race condition if we don't make sure vesting contracts have loaded
          before mounting the component */}
@@ -121,6 +155,7 @@ export function ManageStake({
           isOperator ? (
             <OperatorRemoveStake
               contract={contract}
+              explained={pastSeshWindow}
               setIsSubmitting={setIsSubmitting}
               refetch={refetch}
             />

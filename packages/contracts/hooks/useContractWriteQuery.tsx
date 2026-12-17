@@ -85,6 +85,9 @@ export function useContractWriteQuery<
   const [overrideContractArgs, setOverrideContractArgs] = useState<Args | undefined>();
   const [simulateStatusOverride, setSimulateStatusOverride] =
     useState<GenericContractStatus | null>(null);
+  // Each call to send counts once: a retry finds the earlier simulation cached, unchanged, and still
+  // has to send.
+  const [sendsRequested, setSendsRequested] = useState(0);
 
   const contractArgs = overrideContractArgs ?? args;
 
@@ -164,6 +167,7 @@ export function useContractWriteQuery<
     if (argsOverride) setOverrideContractArgs(argsOverride);
 
     setSimulateEnabled(true);
+    setSendsRequested((n) => n + 1);
 
     void refetchSimulate();
   };
@@ -202,12 +206,12 @@ export function useContractWriteQuery<
     return 'pending';
   }, [simulateEnabled, simulateStatus, writeStatus, transactionStatus]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only want to trigger on success
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only want to trigger on success, once per send
   useEffect(() => {
-    if (simulateStatus === 'success' && data?.request) {
+    if (simulateStatus === 'success' && data?.request && sendsRequested > 0) {
       writeContract(data.request);
     }
-  }, [simulateStatus, data?.request]);
+  }, [simulateStatus, data?.request, sendsRequested]);
 
   return {
     simulateAndWriteContract,

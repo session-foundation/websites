@@ -24,8 +24,8 @@ import {
 } from '@web3sheet/core';
 import type { DynamicTokenRowProps } from '@web3sheet/core/hooks/useWallet';
 import type { Web3WalletComponentLibrary } from '@web3sheet/ui/lib/library';
-import { type ReactNode, forwardRef, useState } from 'react';
-import { http } from 'viem';
+import { type ReactNode, createContext, forwardRef, useContext, useMemo, useState } from 'react';
+import { http, type Address, type Chain } from 'viem';
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'viem/chains';
 
 const TabFullWidthButton = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -171,9 +171,17 @@ const tokenDetailsWOXENEthereum: DynamicTokenRowProps = {
   children: <TokenActionButton href="https://claim.oxen.io">Migrate</TokenActionButton>,
 };
 
+export type DevnetConfig = {
+  chain: Chain;
+  rpcUrl?: string;
+  tokenAddress: Address;
+};
+
 export type ConfigParams = {
   projectId: string;
   testnet?: boolean;
+  /** Replaces the testnet's L2 with a private devnet chain; Ethereum stays on Sepolia. */
+  devnet?: DevnetConfig;
   arbRpcUrl?: string;
   arbRpcBatchCalls?: boolean;
   ethRpcUrl?: string;
@@ -191,18 +199,20 @@ const createConfig = ({
   ethRpcBatchCalls,
   arbRpcBatchCalls,
   testnet,
+  devnet,
   projectId,
 }: ConfigParams) => {
-  const arb = testnet ? arbitrumSepolia : arbitrum;
-  const eth = testnet ? sepolia : mainnet;
+  const isTestnet = testnet || !!devnet;
+  const arb = devnet?.chain ?? (testnet ? arbitrumSepolia : arbitrum);
+  const eth = isTestnet ? sepolia : mainnet;
 
   const transports = {
     [arb.id]: http(
-      arbRpcUrl ?? arb.rpcUrls.default.http[0],
+      (devnet ? devnet.rpcUrl : arbRpcUrl) ?? arb.rpcUrls.default.http[0],
       arbRpcBatchCalls ? batchConfig : undefined
     ),
     [eth.id]: http(
-      ethRpcUrl || (testnet ? eth.rpcUrls.default.http[0] : MAINNET_DEFAULT_RPC_URL),
+      ethRpcUrl || (isTestnet ? eth.rpcUrls.default.http[0] : MAINNET_DEFAULT_RPC_URL),
       ethRpcBatchCalls ? batchConfig : undefined
     ),
   };
@@ -225,9 +235,18 @@ const createConfig = ({
 
   config.componentLibrary = componentLibrary;
 
-  config.tokens = testnet
-    ? [tokenDetailsArbitrumSepolia, tokenDetailsEthereumSepolia]
-    : [tokenDetailsArbitrum, tokenDetailsEthereum, tokenDetailsWOXENEthereum];
+  config.tokens = devnet
+    ? [
+        {
+          ...tokenDetailsArbitrumSepolia,
+          tokenAddress: devnet.tokenAddress,
+          network: { ...tokenDetailsArbitrumSepolia.network, id: arb.id, name: arb.name },
+        },
+        tokenDetailsEthereumSepolia,
+      ]
+    : testnet
+      ? [tokenDetailsArbitrumSepolia, tokenDetailsEthereumSepolia]
+      : [tokenDetailsArbitrum, tokenDetailsEthereum, tokenDetailsWOXENEthereum];
 
   return config;
 };
@@ -237,21 +256,64 @@ export type Web3WalletProviderProps = Omit<WalletProviderProps, 'config'> & {
   children: ReactNode;
 };
 
+/** A token the wallet sheet shows first on the staking chain, in place of the configured one. */
+export type WalletSheetPrimaryToken = {
+  address: Address;
+  name: string;
+  symbol: string;
+  /** Without one the sheet offers no button to add the token to the wallet. */
+  iconSrc?: string;
+};
+
+const SetPrimaryTokenContext = createContext<(token: WalletSheetPrimaryToken | null) => void>(
+  () => undefined
+);
+
+/** Sets the token the wallet sheet's balance shows, null for the configured one. */
+export const useSetWalletSheetPrimaryToken = () => useContext(SetPrimaryTokenContext);
+
+/** The sheet's balance is the first listed token on the wallet's chain, so the primary one goes first. */
+function withPrimaryToken(
+  config: ReturnType<typeof createConfig>,
+  token: WalletSheetPrimaryToken | null
+) {
+  const stakingRow = config.tokens?.[0];
+  if (!token || !stakingRow) return config;
+  const primaryRow: DynamicTokenRowProps = {
+    name: token.name,
+    iconSrc: token.iconSrc ?? '',
+    tokenAddress: token.address,
+    symbolOverride: token.symbol,
+    showAddTokenButton: !!token.iconSrc,
+    network: stakingRow.network,
+    children: stakingRow.children,
+  };
+  return { ...config, tokens: [primaryRow, ...(config.tokens ?? [])] };
+}
+
 export function Web3WalletProvider({
   children,
   wagmiCookie,
   settingsPreferenceStorage,
   walletSheetConfig,
 }: Web3WalletProviderProps) {
-  const [config] = useState(createConfig(walletSheetConfig));
+  // Created once: the wagmi config inside must keep its identity.
+  const [baseConfig] = useState(() => createConfig(walletSheetConfig));
+  const [primaryToken, setPrimaryToken] = useState<WalletSheetPrimaryToken | null>(null);
+  const config = useMemo(
+    () => withPrimaryToken(baseConfig, primaryToken),
+    [baseConfig, primaryToken]
+  );
 
   return (
-    <WalletProvider
-      settingsPreferenceStorage={settingsPreferenceStorage}
-      config={config}
-      wagmiCookie={wagmiCookie}
-    >
-      <QueryProvider>{children}</QueryProvider>
-    </WalletProvider>
+    <SetPrimaryTokenContext.Provider value={setPrimaryToken}>
+      <WalletProvider
+        settingsPreferenceStorage={settingsPreferenceStorage}
+        config={config}
+        wagmiCookie={wagmiCookie}
+      >
+        <QueryProvider>{children}</QueryProvider>
+      </WalletProvider>
+    </SetPrimaryTokenContext.Provider>
   );
 }

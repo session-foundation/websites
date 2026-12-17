@@ -1,10 +1,12 @@
 'use client';
 
+import { useGatedToken } from '@/components/StakingTokenGate';
 import {
   formatAndHandleLocalizedContractErrorMessages,
   parseContractStatusToProgressStatus,
 } from '@/lib/contracts';
 import { useContributeFunds } from '@session/contracts/hooks/ServiceNodeContribution';
+import { useContractStakingToken } from '@session/contracts/hooks/StakingTokens';
 import { useProxyApproval } from '@session/contracts/hooks/Token';
 import type { EthereumAddress } from '@session/util-crypto/keys';
 import { useTranslations } from 'next-intl';
@@ -32,6 +34,9 @@ export default function useContributeStakeToOpenNode({
 
   const dict = useTranslations('actionModules.registration.submitMulti');
   const dictGeneral = useTranslations('general');
+  const { symbol: tokenSymbol } = useGatedToken();
+
+  const { token } = useContractStakingToken(contractAddress);
 
   const {
     approve,
@@ -43,10 +48,10 @@ export default function useContributeStakeToOpenNode({
     simulateError: approveSimulateError,
     transactionError: approveTransactionError,
   } = useProxyApproval({
-    // TODO: Create network provider to handle network specific logic
     contractAddress,
     tokenAmount: stakeAmount,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress: token?.address,
   });
 
   const {
@@ -55,6 +60,7 @@ export default function useContributeStakeToOpenNode({
     simulateError: contributeFundsSimulateError,
     writeError: contributeFundsWriteError,
     transactionError: contributeFundsTransactionError,
+    transactionData: contributeFundsReceipt,
   } = useContributeFunds({
     amount: stakeAmount,
     beneficiary,
@@ -76,19 +82,28 @@ export default function useContributeStakeToOpenNode({
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'approve',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: approveSimulateError,
         writeError: approveWriteError,
         transactionError: approveTransactionError,
       }),
-    [approveSimulateError, approveWriteError, approveTransactionError, dict, dictGeneral]
+    [
+      approveSimulateError,
+      approveWriteError,
+      approveTransactionError,
+      dict,
+      dictGeneral,
+      tokenSymbol,
+    ]
   );
 
   const contributeFundsErrorMessage = useMemo(
     () =>
       formatAndHandleLocalizedContractErrorMessages({
         errorGroupDictKey: 'contribute',
+        values: { tokenSymbol },
         dict,
         dictGeneral,
         simulateError: contributeFundsSimulateError,
@@ -101,6 +116,7 @@ export default function useContributeStakeToOpenNode({
       contributeFundsTransactionError,
       dict,
       dictGeneral,
+      tokenSymbol,
     ]
   );
 
@@ -142,5 +158,6 @@ export default function useContributeStakeToOpenNode({
     contributeFundsSimulateError,
     contributeFundsWriteError,
     contributeFundsTransactionError,
+    contributeFundsReceipt,
   };
 }

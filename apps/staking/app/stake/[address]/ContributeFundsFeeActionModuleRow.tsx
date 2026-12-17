@@ -1,13 +1,12 @@
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WizardSectionDescription } from '@/components/Wizard';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import { HANDRAIL_THRESHOLDS, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
+import { sumKnown } from '@session/contracts/fees';
 import { useContributeFundsFeeEstimate } from '@session/contracts/hooks/ServiceNodeContribution';
-import {
-  formatSENTBigInt,
-  useAllowanceQuery,
-  useProxyApprovalFeeEstimate,
-} from '@session/contracts/hooks/Token';
+import { formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
+import { useAllowanceQuery, useProxyApprovalFeeEstimate } from '@session/contracts/hooks/Token';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
@@ -29,9 +28,12 @@ export function ContributeFundsFeeActionModuleRow({
   const dictSubmit = useTranslations('actionModules.registration.submitMulti');
   const dictShared = useTranslations('actionModules.shared');
 
+  const token = useGatedToken();
+
   const { allowance } = useAllowanceQuery({
     contractAddress: contract.address,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress: token.address,
   });
 
   const needsApproval = !allowance || allowance < stakeAmount;
@@ -43,6 +45,7 @@ export function ContributeFundsFeeActionModuleRow({
   } = useProxyApprovalFeeEstimate({
     contractAddress: contract.address,
     amount: maxStake,
+    tokenAddress: token.address,
   });
 
   const {
@@ -74,14 +77,8 @@ export function ContributeFundsFeeActionModuleRow({
   const gasPrice = gasPriceContributeFunds;
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee:
-      feeProxyApproval || feeContributeFunds
-        ? (feeProxyApproval ?? 0n) + (feeContributeFunds ?? 0n)
-        : null,
-    gasAmount:
-      gasAmountProxyApproval || gasAmountContributeFunds
-        ? (gasAmountProxyApproval ?? 0n) + (gasAmountContributeFunds ?? 0n)
-        : null,
+    fee: sumKnown(feeProxyApproval, feeContributeFunds),
+    gasAmount: sumKnown(gasAmountProxyApproval, gasAmountContributeFunds),
     gasPrice,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });
@@ -107,12 +104,14 @@ export function ContributeFundsFeeActionModuleRow({
           tooltip: formulaProxyApproval,
           hasExemption: !needsApproval,
           exemptionReason: dictShared('proxyApprovalNotNeededTooltip', {
-            amount: formatSENTBigInt(allowance, 0),
+            amount: formatTokenBigInt(allowance, token, 0),
           }),
         },
         {
           label: dictSubmit('contributeFundsCost'),
           fee: feeFormattedContributeFunds,
+          // Its estimate runs the call, which takes the stake: it fails until the approval is mined.
+          missingEstimateText: needsApproval ? dictFee('estimatedAfterApproval') : undefined,
           tooltip: formulaContributeFunds,
         },
       ]}

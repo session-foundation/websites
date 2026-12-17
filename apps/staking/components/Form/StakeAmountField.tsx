@@ -1,18 +1,21 @@
 import { useVestingUnstakedBalance } from '@/app/vested-stakes/modules/VestingUnstakedBalanceModule';
 import { ActionModuleTooltip } from '@/components/ActionModule';
-import { SESSION_NODE_FULL_STAKE_AMOUNT } from '@/lib/constants';
+import { GetNewTokenNote } from '@/components/GetNewTokenNote';
 import { type DecimalDelimiter, useDecimalDelimiter } from '@/lib/locale-client';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import type { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
-import { SENT_DECIMALS } from '@session/contracts';
-import { formatSENTBigInt, formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import {
+  STAKING_LANE,
+  type StakingToken,
+  formatTokenBigInt,
+  useStakingTokenBalance,
+} from '@session/contracts/hooks/StakingTokens';
 import { Button } from '@session/ui/ui/button';
 import { FormControl, FormItem, FormMessage } from '@session/ui/ui/form';
 import { Input } from '@session/ui/ui/input';
 import { Slider, SliderLineCircle } from '@session/ui/ui/slider';
 import { AlertTooltip } from '@session/ui/ui/tooltip';
 import { bigIntToNumber, bigIntToString, stringToBigInt } from '@session/util-crypto/maths';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { forwardRef } from 'react';
@@ -26,6 +29,8 @@ export type GetStakeAmountFormFieldSchemaArgs = {
   underMinMessage: string;
   underMinOperatorMessage: string;
   overMaxMessage: string;
+  /** The staked token's decimals */
+  decimals: number;
 };
 
 export const getStakeAmountFormFieldSchema = ({
@@ -36,14 +41,15 @@ export const getStakeAmountFormFieldSchema = ({
   underMinMessage,
   underMinOperatorMessage,
   overMaxMessage,
+  decimals,
 }: GetStakeAmountFormFieldSchemaArgs) => {
   return z
     .string()
     .regex(/^[0-9]*[.,]?[0-9]*$/)
-    .refine((value) => stringToBigInt(value, SENT_DECIMALS, decimalDelimiter) >= minStake, {
+    .refine((value) => stringToBigInt(value, decimals, decimalDelimiter) >= minStake, {
       message: isOperator ? underMinOperatorMessage : underMinMessage,
     })
-    .refine((value) => stringToBigInt(value, SENT_DECIMALS, decimalDelimiter) <= maxStake, {
+    .refine((value) => stringToBigInt(value, decimals, decimalDelimiter) <= maxStake, {
       message: overMaxMessage,
     });
 };
@@ -70,6 +76,9 @@ export type StakeAmountFieldProps = {
   watchedStakeAmount: string;
   stakeAmountDescription?: string;
   ignoreBalance?: boolean;
+  /** The part of the amount the wallet has staked already, when the field edits an existing stake. */
+  alreadyStaked?: bigint;
+  token: StakingToken;
 };
 
 const stakeAmountLeadingZerosRegex = /^0+(?=\d)/;
@@ -88,6 +97,8 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
       watchedStakeAmount,
       stakeAmountDescription,
       ignoreBalance,
+      alreadyStaked = 0n,
+      token,
       ...props
     },
     ref
@@ -99,19 +110,28 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
 
     const { value, onChange } = field;
     const decimalDelimiter = useDecimalDelimiter();
-    const { balance: balanceWallet, value: balanceWalletValue } = useWalletTokenBalance();
     const { formattedAmount: balanceVesting, amount: balanceVestingValue } =
       useVestingUnstakedBalance();
     const activeVestingContract = useActiveVestingContract();
 
-    const balanceValue = activeVestingContract ? balanceVestingValue : balanceWalletValue;
-    const balance = activeVestingContract ? balanceVesting : balanceWallet;
+    const { value: tokenBalanceValue, formatted: tokenBalance } = useStakingTokenBalance(token);
+    const decimals = token.decimals;
+    const fullStake = token.requirement;
+    const formatAmount = (amount: bigint | null | undefined, maxDecimals?: number) =>
+      formatTokenBigInt(amount, token, maxDecimals);
 
-    const fullStakeString = bigIntToString(
-      SESSION_NODE_FULL_STAKE_AMOUNT,
-      SENT_DECIMALS,
-      decimalDelimiter
-    );
+    const balanceValue = activeVestingContract ? balanceVestingValue : tokenBalanceValue;
+    // The wallet only pays what an amount adds to its stake.
+    const toPay = (amount: bigint) => (amount > alreadyStaked ? amount - alreadyStaked : 0n);
+    const typedToPay = watchedStakeAmount
+      ? toPay(stringToBigInt(watchedStakeAmount, decimals))
+      : 0n;
+    const knownBalance = ignoreBalance ? undefined : balanceValue;
+    const isOverBalance = knownBalance !== undefined && knownBalance < typedToPay;
+    const isMinimumOverBalance = knownBalance !== undefined && knownBalance < toPay(minStake);
+    const balance = activeVestingContract ? balanceVesting : tokenBalance;
+
+    const fullStakeString = bigIntToString(fullStake, decimals, decimalDelimiter);
     const thousandsSeparator = decimalDelimiter === '.' ? ',' : '.';
     const formatInputText = (value: string) => {
       if (value === '0') return '0';
@@ -132,16 +152,13 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
       if (formattedValue.includes(decimalDelimiter)) {
         const [first, ...rest] = formattedValue.split(decimalDelimiter);
 
-        const decimalValue = rest.join('').slice(0, SENT_DECIMALS);
+        const decimalValue = rest.join('').slice(0, decimals);
 
         formattedValue = `${first}${decimalDelimiter}${decimalValue}`;
         // If the value is greater than the full stake, return the full stake
       }
 
-      if (
-        stringToBigInt(formattedValue, SENT_DECIMALS, decimalDelimiter) >
-        SESSION_NODE_FULL_STAKE_AMOUNT
-      ) {
+      if (stringToBigInt(formattedValue, decimals, decimalDelimiter) > fullStake) {
         return fullStakeString;
       }
 
@@ -156,18 +173,17 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
               <span className="inline-flex items-center gap-2 text-nowrap align-middle">
                 {actionModuleSharedDictionary('stakeAmount')}
                 <ActionModuleTooltip>
-                  {stakeAmountDescription ?? actionModuleSharedDictionary('stakeAmountDescription')}
+                  {stakeAmountDescription ??
+                    actionModuleSharedDictionary('stakeAmountDescription', {
+                      tokenSymbol: token.symbol,
+                    })}
                 </ActionModuleTooltip>
-                {!ignoreBalance &&
-                watchedStakeAmount &&
-                balanceValue !== undefined &&
-                balanceValue < stringToBigInt(watchedStakeAmount, SENT_DECIMALS) ? (
+                {isOverBalance ? (
                   <AlertTooltip
                     tooltipContent={dictionary('error.InsufficientBalance', {
+                      tokenSymbol: token.symbol,
                       walletAmount: balance,
-                      tokenAmount: formatSENTBigInt(
-                        stringToBigInt(watchedStakeAmount, SENT_DECIMALS)
-                      ),
+                      tokenAmount: formatAmount(typedToPay),
                     })}
                   />
                 ) : null}
@@ -182,13 +198,12 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                   disabled={disabled}
                   data-testid={dataTestIds.buttonMin}
                   onClick={() =>
-                    onChange(
-                      formatInputText(bigIntToString(minStake, SENT_DECIMALS, decimalDelimiter))
-                    )
+                    onChange(formatInputText(bigIntToString(minStake, decimals, decimalDelimiter)))
                   }
                 >
+                  {/* A label, rounded: a click fills in the exact amount. */}
                   {dictionaryStakeAmount.rich('min', {
-                    min: formatSENTBigIntNoRounding(minStake),
+                    min: formatAmount(minStake, 2),
                   })}
                 </Button>
                 {'|'}
@@ -201,19 +216,17 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                   disabled={disabled}
                   data-testid={dataTestIds.buttonMax}
                   onClick={() =>
-                    onChange(
-                      formatInputText(bigIntToString(maxStake, SENT_DECIMALS, decimalDelimiter))
-                    )
+                    onChange(formatInputText(bigIntToString(maxStake, decimals, decimalDelimiter)))
                   }
                 >
                   {dictionaryStakeAmount.rich('max', {
-                    max: formatSENTBigIntNoRounding(maxStake),
+                    max: formatAmount(maxStake, 2),
                   })}
                 </Button>
               </div>
             </div>
             <Input
-              placeholder={bigIntToString(maxStake, SENT_DECIMALS)}
+              placeholder={bigIntToString(maxStake, decimals)}
               disabled={!isConnected || disabled}
               className="w-full rounded-lg border-[#668C83] border-[2px] border-opacity-80 px-4 py-8 text-3xl shadow-md"
               {...field}
@@ -230,15 +243,10 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
             />
             <Slider
               className="my-2"
-              max={bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS)}
+              max={bigIntToNumber(fullStake, decimals)}
               step={1}
               disabled={disabled}
-              value={[
-                bigIntToNumber(
-                  stringToBigInt(value, SENT_DECIMALS, decimalDelimiter),
-                  SENT_DECIMALS
-                ),
-              ]}
+              value={[bigIntToNumber(stringToBigInt(value, decimals, decimalDelimiter), decimals)]}
               dataTestIds={{
                 slider0: dataTestIds.slider0,
                 slider25: dataTestIds.slider25,
@@ -249,67 +257,49 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
               onValueChange={([val]) => {
                 if (!val) return;
 
-                const distanceToMax = Math.abs(bigIntToNumber(maxStake, SENT_DECIMALS) - val);
+                const distanceToMax = Math.abs(bigIntToNumber(maxStake, decimals) - val);
                 if (distanceToMax < stickiness) {
-                  return onChange(bigIntToString(maxStake, SENT_DECIMALS, decimalDelimiter));
+                  return onChange(bigIntToString(maxStake, decimals, decimalDelimiter));
                 }
 
-                const distanceToMin = Math.abs(bigIntToNumber(minStake, SENT_DECIMALS) - val);
+                const distanceToMin = Math.abs(bigIntToNumber(minStake, decimals) - val);
                 if (distanceToMin < stickiness) {
-                  return onChange(bigIntToString(minStake, SENT_DECIMALS, decimalDelimiter));
+                  return onChange(bigIntToString(minStake, decimals, decimalDelimiter));
                 }
 
                 if (val < stickiness) {
                   return onChange('0');
                 }
 
-                const distanceTo50 = Math.abs(
-                  bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS) / 2 - val
-                );
+                const distanceTo50 = Math.abs(bigIntToNumber(fullStake, decimals) / 2 - val);
                 if (distanceTo50 < stickiness) {
                   return onChange(
-                    bigIntToString(
-                      SESSION_NODE_FULL_STAKE_AMOUNT / BigInt(2),
-                      SENT_DECIMALS,
-                      decimalDelimiter
-                    )
+                    bigIntToString(fullStake / BigInt(2), decimals, decimalDelimiter)
                   );
                 }
 
-                const distanceTo25 = Math.abs(
-                  bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS) / 4 - val
-                );
+                const distanceTo25 = Math.abs(bigIntToNumber(fullStake, decimals) / 4 - val);
                 if (distanceTo25 < stickiness) {
                   return onChange(
-                    bigIntToString(
-                      SESSION_NODE_FULL_STAKE_AMOUNT / BigInt(4),
-                      SENT_DECIMALS,
-                      decimalDelimiter
-                    )
+                    bigIntToString(fullStake / BigInt(4), decimals, decimalDelimiter)
                   );
                 }
 
-                const distanceTo75 = Math.abs(
-                  (bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS) / 4) * 3 - val
-                );
+                const distanceTo75 = Math.abs((bigIntToNumber(fullStake, decimals) / 4) * 3 - val);
                 if (distanceTo75 < stickiness) {
                   return onChange(
-                    bigIntToString(
-                      (SESSION_NODE_FULL_STAKE_AMOUNT / BigInt(4)) * BigInt(3),
-                      SENT_DECIMALS,
-                      decimalDelimiter
-                    )
+                    bigIntToString((fullStake / BigInt(4)) * BigInt(3), decimals, decimalDelimiter)
                   );
                 }
 
                 const distanceTo100 = Math.abs(
-                  (bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS) / 100) * 100 - val
+                  (bigIntToNumber(fullStake, decimals) / 100) * 100 - val
                 );
                 if (distanceTo100 < stickiness) {
                   return onChange(
                     bigIntToString(
-                      (SESSION_NODE_FULL_STAKE_AMOUNT / BigInt(100)) * BigInt(100),
-                      SENT_DECIMALS,
+                      (fullStake / BigInt(100)) * BigInt(100),
+                      decimals,
                       decimalDelimiter
                     )
                   );
@@ -323,7 +313,7 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                 strokeVariant="blue"
                 data-testid={dataTestIds.sliderMax}
                 style={{
-                  left: `calc(${(bigIntToNumber(maxStake, SENT_DECIMALS) / bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS)) * 100}% - 8px)`,
+                  left: `calc(${(bigIntToNumber(maxStake, decimals) / bigIntToNumber(fullStake, decimals)) * 100}% - 8px)`,
                 }}
               />
               <SliderLineCircle
@@ -331,13 +321,17 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
                 strokeVariant="blue"
                 data-testid={dataTestIds.sliderMin}
                 style={{
-                  left: `calc(${(bigIntToNumber(minStake, SENT_DECIMALS) / bigIntToNumber(SESSION_NODE_FULL_STAKE_AMOUNT, SENT_DECIMALS)) * 100}%)`,
+                  left: `calc(${(bigIntToNumber(minStake, decimals) / bigIntToNumber(fullStake, decimals)) * 100}%)`,
                 }}
               />
             </Slider>
           </div>
         </FormControl>
         <FormMessage />
+        {/* The amount starts at the balance, so a wallet under the minimum never types more than it has. */}
+        {token.lane === STAKING_LANE.NEW_TOKEN && (isOverBalance || isMinimumOverBalance) ? (
+          <GetNewTokenNote symbol={token.symbol} />
+        ) : null}
       </FormItem>
     );
   }

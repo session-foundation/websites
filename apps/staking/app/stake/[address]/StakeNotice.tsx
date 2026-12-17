@@ -2,13 +2,13 @@ import { Notice } from '@/components/Notice';
 import { WizardSectionDescription } from '@/components/Wizard';
 import {
   PREFERENCE,
-  SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT,
+  SESSION_NODE,
   SESSION_NODE_TIME,
   SESSION_NODE_TIME_STATIC,
 } from '@/lib/constants';
 import { formatLocalizedTimeFromSeconds } from '@/lib/locale-client';
 import { ButtonDataTestId, CheckboxDataTestId } from '@/testing/data-test-ids';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import { type StakingToken, formatTokenBigInt } from '@session/contracts/hooks/StakingTokens';
 import { useTranslations } from 'next-intl';
 
 export function StakeNotice({
@@ -16,9 +16,17 @@ export function StakeNotice({
   onCancel,
   topUp,
   stakeAmount,
-}: { onContinue: () => void; onCancel: () => void; topUp?: boolean; stakeAmount?: bigint }) {
+  token,
+}: {
+  onContinue: () => void;
+  onCancel: () => void;
+  topUp?: boolean;
+  stakeAmount?: bigint;
+  token: StakingToken;
+}) {
   const dict = useTranslations('infoNotice');
-  const isSmallContributor = !!(stakeAmount && stakeAmount < SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT);
+  const smallContributorAmount = token.requirement / BigInt(SESSION_NODE.SMALL_CONTRIBUTOR_DIVISOR);
+  const isSmallContributor = !!(stakeAmount && stakeAmount < smallContributorAmount);
 
   return (
     <Notice
@@ -55,7 +63,7 @@ export function StakeNotice({
             smallContributorLeaveRequestDelay: formatLocalizedTimeFromSeconds(
               SESSION_NODE_TIME_STATIC.SMALL_CONTRIBUTOR_EXIT_REQUEST_WAIT_TIME_SECONDS
             ),
-            amount: formatSENTBigInt(SESSION_NODE_SMALL_CONTRIBUTOR_AMOUNT, 0),
+            amount: formatTokenBigInt(smallContributorAmount, token, 0),
           })}
           href="https://docs.getsession.org/contribute-to-the-session-network/frequently-asked-questions-faq#unlock-stake-while-operating"
         />

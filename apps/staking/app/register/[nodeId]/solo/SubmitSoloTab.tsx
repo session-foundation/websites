@@ -12,32 +12,25 @@ import { ActionModuleRow } from '@/components/ActionModule';
 import { ActionModuleFeeAccordionRow } from '@/components/ActionModuleFeeAccordionRow';
 import ActionModuleFeeRow from '@/components/ActionModuleFeeRow';
 import type { ErrorBoxProps } from '@/components/Error/ErrorBox';
+import { useGatedToken } from '@/components/StakingTokenGate';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
 import { useNetworkFeeFormula } from '@/hooks/useNetworkFeeFormula';
 import type { UseRegisterNodeParams } from '@/hooks/useRegisterNode';
 import useRelativeTime from '@/hooks/useRelativeTime';
-import {
-  HANDRAIL_THRESHOLDS,
-  SESSION_NODE,
-  SESSION_NODE_FULL_STAKE_AMOUNT,
-  SIGNIFICANT_FIGURES,
-  URL,
-} from '@/lib/constants';
+import { HANDRAIL_THRESHOLDS, SESSION_NODE, SIGNIFICANT_FIGURES, URL } from '@/lib/constants';
 import { formatLocalizedRelativeTimeToNowClient, useFormatDate } from '@/lib/locale-client';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { addresses, isValidChainId } from '@session/contracts';
+import { sumKnown } from '@session/contracts/fees';
 import {
   type RegisterNodeContributor,
   type UseAddBlsPubKeyParams,
   useAddBlsPubKeyFeeEstimate,
 } from '@session/contracts/hooks/ServiceNodeRewards';
-import {
-  formatSENTBigInt,
-  useAllowanceQuery,
-  useProxyApprovalFeeEstimate,
-} from '@session/contracts/hooks/Token';
+import { formatTokenBigInt, useStakingTokenBalance } from '@session/contracts/hooks/StakingTokens';
+import { useAllowanceQuery, useProxyApprovalFeeEstimate } from '@session/contracts/hooks/Token';
 import {
   type UseVestingAddBlsPubKeyParams,
   useVestingAddBLSPubKeyFeeEstimate,
@@ -47,27 +40,37 @@ import { cn } from '@session/ui/lib/utils';
 import { Form, FormErrorMessage } from '@session/ui/ui/form';
 import { AlertTooltip, Tooltip } from '@session/ui/ui/tooltip';
 import { type EthereumAddress, isEthereumAddress } from '@session/util-crypto/keys';
-import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import { useMemo, useState } from 'react';
 import type { Address } from 'viem';
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: This is a complex component
 export function SubmitSoloTab() {
   const [params, setParams] = useState<UseRegisterNodeParams | null>(null);
 
-  const { props, setIsSubmitting, formSolo, address, vestingContract, isVestingMode } =
-    useRegistrationWizard();
+  const {
+    props,
+    setIsSubmitting,
+    formSolo,
+    address,
+    vestingContract,
+    isVestingMode,
+    grandfatheredBeneficiary,
+  } = useRegistrationWizard();
+  const stakingToken = useGatedToken();
+  const requirement = stakingToken.requirement;
+  const { value: tokenBalanceValue, formatted: tokenBalance } =
+    useStakingTokenBalance(stakingToken);
+  const formatAmount = (value: bigint | null | undefined) =>
+    formatTokenBigInt(value, stakingToken, 0);
   const { chainId } = useWallet();
-  const { balance: balanceWallet, value: balanceWalletValue } = useWalletTokenBalance();
   const { formattedAmount: balanceVesting, amount: balanceVestingValue } =
     useVestingUnstakedBalance();
   const activeVestingContract = useActiveVestingContract();
 
-  const balanceValue = activeVestingContract ? balanceVestingValue : balanceWalletValue;
-  const balance = activeVestingContract ? balanceVesting : balanceWallet;
+  const balanceValue = activeVestingContract ? balanceVestingValue : tokenBalanceValue;
+  const balance = activeVestingContract ? balanceVesting : tokenBalance;
 
   const dict = useTranslations('actionModules.registration.shared.submit');
   const dictSubmit = useTranslations('actionModules.registration.submitSolo');
@@ -84,19 +87,21 @@ export function SubmitSoloTab() {
   const { allowance } = useAllowanceQuery({
     contractAddress,
     gcTime: Number.POSITIVE_INFINITY,
+    tokenAddress: stakingToken.address,
   });
 
   const rewardsAddress = formSolo.watch('rewardsAddress');
 
-  const needsApproval = allowance === null || allowance < SESSION_NODE_FULL_STAKE_AMOUNT;
+  const needsApproval = allowance === null || allowance < requirement;
 
   const {
     fee: feeProxyApproval,
     gasAmount: gasAmountProxyApproval,
     gasPrice: gasPriceProxyApproval,
   } = useProxyApprovalFeeEstimate({
-    contractAddress: contractAddress!,
-    amount: SESSION_NODE_FULL_STAKE_AMOUNT,
+    contractAddress,
+    amount: requirement,
+    tokenAddress: stakingToken.address,
   });
 
   const { addBlsFeeParams, addBlsVestingFeeParams } = useMemo(() => {
@@ -105,13 +110,14 @@ export function SubmitSoloTab() {
         {
           // This is fine, its to get the fee estimate
           staker: { addr: address, beneficiary: rewardsAddress as EthereumAddress },
-          stakedAmount: SESSION_NODE_FULL_STAKE_AMOUNT,
+          stakedAmount: requirement,
         },
       ],
       blsPubKey: props.blsKey,
       blsSignature: props.blsSignature,
       nodePubKey: props.ed25519PubKey,
       userSignature: props.ed25519Signature,
+      lane: stakingToken.lane,
     } satisfies UseAddBlsPubKeyParams;
 
     const addBlsVestingFeeParams = {
@@ -128,7 +134,7 @@ export function SubmitSoloTab() {
       addBlsFeeParams,
       addBlsVestingFeeParams,
     };
-  }, [props, rewardsAddress, address, vestingContract]);
+  }, [props, rewardsAddress, address, vestingContract, requirement, stakingToken]);
 
   const formattedPreparedAtDate = useFormatDate(props.preparedAt, {
     dateStyle: 'full',
@@ -160,14 +166,8 @@ export function SubmitSoloTab() {
   const gasPrice = gasPriceAddBlsPubKey ?? gasPriceProxyApproval;
 
   const { feeFormatted: feeEstimate } = useNetworkFeeFormula({
-    fee:
-      feeProxyApproval || feeAddBlsPubKey
-        ? (feeProxyApproval ?? 0n) + (feeAddBlsPubKey ?? 0n)
-        : null,
-    gasAmount:
-      gasAmountProxyApproval || gasAmountAddBlsPubKey
-        ? (gasAmountProxyApproval ?? 0n) + (gasAmountAddBlsPubKey ?? 0n)
-        : null,
+    fee: sumKnown(feeProxyApproval, feeAddBlsPubKey),
+    gasAmount: sumKnown(gasAmountProxyApproval, gasAmountAddBlsPubKey),
     gasPrice,
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });
@@ -210,7 +210,7 @@ export function SubmitSoloTab() {
             addr: address,
             beneficiary: rewardsAddress,
           },
-          stakedAmount: SESSION_NODE_FULL_STAKE_AMOUNT,
+          stakedAmount: requirement,
         },
       ] as const satisfies Array<RegisterNodeContributor>;
 
@@ -220,6 +220,8 @@ export function SubmitSoloTab() {
         blsSignature: props.blsSignature,
         nodePubKey: props.ed25519PubKey,
         userSignature: props.ed25519Signature,
+        lane: stakingToken.lane,
+        tokenAddress: stakingToken.address,
       });
     } finally {
       setIsSubmitting(false);
@@ -271,28 +273,29 @@ export function SubmitSoloTab() {
           trailingChars={4}
           className="font-semibold"
         />
-        <RegistrationEditButton
-          aria-label={dictRegistrationShared('buttonEditField.aria')}
-          data-testid={ButtonDataTestId.Registration_Submit_Solo_Edit_Rewards_Address}
-          tab={REG_TAB.REWARDS_ADDRESS_INPUT_SOLO}
-        />
+        {grandfatheredBeneficiary ? null : (
+          <RegistrationEditButton
+            aria-label={dictRegistrationShared('buttonEditField.aria')}
+            data-testid={ButtonDataTestId.Registration_Submit_Solo_Edit_Rewards_Address}
+            tab={REG_TAB.REWARDS_ADDRESS_INPUT_SOLO}
+          />
+        )}
       </ActionModuleRow>
       <ActionModuleRow
         label={dictShared('stakeAmount')}
-        tooltip={dictShared('stakeAmountDescription')}
+        tooltip={dictShared('stakeAmountDescription', { tokenSymbol: stakingToken.symbol })}
       >
         <span className="inline-flex items-center gap-1.5">
-          {balanceValue !== undefined && balanceValue < SESSION_NODE_FULL_STAKE_AMOUNT ? (
+          {balanceValue !== undefined && balanceValue < requirement ? (
             <AlertTooltip
               tooltipContent={dictShared('notEnoughTokensAlert', {
+                tokenSymbol: stakingToken.symbol,
                 walletAmount: balance,
-                tokenAmount: formatSENTBigInt(SESSION_NODE_FULL_STAKE_AMOUNT, 0),
+                tokenAmount: formatAmount(requirement),
               })}
             />
           ) : null}
-          <span className="font-semibold">
-            {formatSENTBigInt(SESSION_NODE_FULL_STAKE_AMOUNT, 0)}
-          </span>
+          <span className="font-semibold">{formatAmount(requirement)}</span>
         </span>
       </ActionModuleRow>
       {isVestingMode ? (
@@ -321,12 +324,14 @@ export function SubmitSoloTab() {
               tooltip: formulaProxyApproval,
               hasExemption: !needsApproval,
               exemptionReason: dictShared('proxyApprovalNotNeededTooltip', {
-                amount: formatSENTBigInt(allowance, 0),
+                amount: formatAmount(allowance),
               }),
             },
             {
               label: dictSubmit('addBlsPubKeyCost'),
               fee: feeFormattedAddBlsPubKey,
+              // Its estimate runs the call, which takes the stake: it fails until the approval is mined.
+              missingEstimateText: needsApproval ? dictFee('estimatedAfterApproval') : undefined,
               tooltip: formulaAddBlsPubKey,
             },
           ]}

@@ -1,4 +1,5 @@
 import { Footer } from '@/components/Footer';
+import { HomeTitle } from '@/components/HomeTitle';
 import { LANDING_BUTTON_URL } from '@/lib/constants';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { cn } from '@session/ui/lib/utils';
@@ -59,7 +60,7 @@ export default function LandingPage() {
             className={'flex flex-col items-center justify-start backdrop-blur-sm lg:items-start'}
           >
             <h1 className="whitespace-nowrap text-center font-medium 3xl:text-8xl text-5xl md:text-7xl lg:text-start">
-              {dictionary.rich('title')}
+              <HomeTitle />
             </h1>
             <h2
               className={cn(

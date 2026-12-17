@@ -2,11 +2,11 @@
 
 import DynamicModuleCard from '@/app/mystakes/modules/DynamicModuleCard';
 import type { AddressModuleProps } from '@/app/mystakes/modules/types';
+import { TokenAmountList } from '@/components/TokenAmounts';
 import { useDailyRewards } from '@/hooks/useDailyRewards';
 import { DYNAMIC_MODULE } from '@/lib/constants';
 import { formatDate } from '@/lib/locale-client';
 import type { QUERY_STATUS } from '@/lib/query';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -28,7 +28,7 @@ export default function DailyRewardsModule({
     [addressOverride, connectedAddress]
   );
 
-  const { dailyRewardAmount, dailyRewardTo, dailyRewardFrom, refetch, status, enabled } =
+  const { dailyRewardsByToken, dailyRewardTo, dailyRewardFrom, refetch, status, enabled } =
     useDailyRewards({
       addressOverride: address,
     });
@@ -57,7 +57,7 @@ export default function DailyRewardsModule({
       size={size}
       variant={variant}
     >
-      {formatSENTBigInt(dailyRewardAmount, DYNAMIC_MODULE.SENT_ROUNDED_DECIMALS)}
+      <TokenAmountList amounts={dailyRewardsByToken} decimals={DYNAMIC_MODULE.ROUNDED_DECIMALS} />
     </DynamicModuleCard>
   );
 }

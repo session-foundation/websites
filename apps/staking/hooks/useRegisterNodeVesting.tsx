@@ -10,7 +10,11 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { Address } from 'viem';
 
-export type UseRegisterNodeVestingParams = Omit<UseRegisterNodeParams, 'contributors'> & {
+// A vesting contract stakes the SESH it holds: it has no token to choose or approve.
+export type UseRegisterNodeVestingParams = Omit<
+  UseRegisterNodeParams,
+  'contributors' | 'tokenAddress' | 'lane'
+> & {
   rewardsAddress: Address;
   vestingContractAddress: Address;
 };

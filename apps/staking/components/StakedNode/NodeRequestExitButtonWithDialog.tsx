@@ -3,14 +3,22 @@ import {
   type ImplementedNodeCardActionButtonProps,
   NodeCardActionButton,
 } from '@/components/StakedNode/NodeCardActionButton';
+import { STAKE_EVENT_STATE } from '@/components/StakedNode/state';
 import { WalletInteractionButtonWithLocales } from '@/components/WalletInteractionButtonWithLocales';
 import { WizardSectionDescription } from '@/components/Wizard';
 import useRequestNodeExit from '@/hooks/useRequestNodeExit';
+import { awaitNodeState } from '@/lib/awaited-node-states';
 import { SESSION_NODE_TIME, SOCIALS } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
 import { formatEnglishTimeDistance, formatLocalizedTimeFromSeconds } from '@/lib/locale-client';
-import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
+import {
+  STAKING_LANE,
+  useGrandfatherWindow,
+  useStakingToken,
+  useStakingTokens,
+} from '@session/contracts/hooks/StakingTokens';
 import type { Stake } from '@session/staking-api-js/schema';
 import { Social } from '@session/ui/components/SocialLinkList';
 import { Loading } from '@session/ui/components/loading';
@@ -27,7 +35,7 @@ import { Button } from '@session/ui/ui/button';
 import { useWallet } from '@session/wallet/hooks/useWallet';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { type ReactNode, forwardRef, useState } from 'react';
+import { type ReactNode, forwardRef, useEffect, useState } from 'react';
 
 enum EXIT_REQUEST_STATE {
   ALERT = 0,
@@ -64,6 +72,8 @@ export function NodeRequestExitButtonWithDialog({
   const dictionary = useTranslations('nodeCard.staked.requestExit');
   const { enabled: isNodeExitRequestDisabled, isLoading: isRemoteFlagLoading } =
     useRemoteFeatureFlagQuery(REMOTE_FEATURE_FLAG.DISABLE_REQUEST_NODE_EXIT);
+  // Read with the button, so the dialog's SESH note has it when it opens.
+  useGrandfatherWindow({ enabled: useIsSeshAfterUpgrade(node) });
 
   return (
     <AlertDialog>
@@ -151,6 +161,7 @@ function RequestNodeExitDialog({ node, onSubmit }: { node: Stake; onSubmit: () =
       />
       <br />
       <p>{dictInfoNotice.rich('requestExit2')}</p>
+      <SeshReturnNotice node={node} />
       <AlertDialogFooter className="mt-4 flex w-full flex-col font-medium sm:flex-row">
         <Button
           variant="destructive-ghost"
@@ -200,6 +211,11 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
   } = useRequestNodeExit({
     contractId: node.contract_id,
   });
+
+  useEffect(() => {
+    if (status === PROGRESS_STATUS.SUCCESS)
+      awaitNodeState(node.contract_id, STAKE_EVENT_STATE.EXIT_REQUESTED);
+  }, [status, node.contract_id]);
 
   const handleClick = () => {
     if (simulateEnabled) {
@@ -255,5 +271,34 @@ function RequestNodeExitContractWriteDialog({ node }: { node: Stake }) {
         ) : null}
       </AlertDialogFooter>
     </>
+  );
+}
+
+/** Whether the node stakes SESH after the upgrade: one that can come back in SESH once it leaves. */
+function useIsSeshAfterUpgrade(node: Stake) {
+  const { token } = useStakingToken(node.staking_token);
+  const { newToken } = useStakingTokens();
+  return !!newToken && token?.lane === STAKING_LANE.SESH;
+}
+
+/** For a SESH node after the upgrade: it may come back in SESH only within the grandfathering window. */
+function SeshReturnNotice({ node }: { node: Stake }) {
+  const dictionary = useTranslations('nodeCard.staked.requestExit.dialog');
+  const { token } = useStakingToken(node.staking_token);
+  const { newToken } = useStakingTokens();
+  const isSesh = useIsSeshAfterUpgrade(node);
+  const windowSeconds = useGrandfatherWindow({ enabled: isSesh });
+  if (!isSesh || !token || !newToken || windowSeconds === undefined) return null;
+  return (
+    <p
+      className="mt-3 rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm"
+      data-testid={SpecialDataTestId.Request_Exit_Sesh_Return}
+    >
+      {dictionary('seshReturn', {
+        symbol: token.symbol,
+        newSymbol: newToken.symbol,
+        window: formatLocalizedTimeFromSeconds(Number(windowSeconds)),
+      })}
+    </p>
   );
 }

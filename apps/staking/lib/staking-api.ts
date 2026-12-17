@@ -1,4 +1,5 @@
 import type { SessionStakingClient, StakingBackendResponse } from '@session/staking-api-js/client';
+import { skipToken } from '@tanstack/react-query';
 
 export type StakingBackendQuery = (
   stakingBackendClient: SessionStakingClient
@@ -32,13 +33,13 @@ export function getStakingBackendQueryArgs<Q extends StakingBackendQuery>(query:
  */
 export function getStakingBackendQueryWithParamsArgs<Q extends StakingBackendQueryWithParams>(
   query: Q,
-  params: Parameters<Q>[1]
+  params: Parameters<Q>[1] | typeof skipToken
 ) {
   const name = 'fnName' in query ? query.fnName : null;
 
   if (!name) console.error(`No fnName found for query ${query}`);
 
   return {
-    queryKey: [name ?? query.name, params],
+    queryKey: [name ?? query.name, params === skipToken ? null : params],
   };
 }

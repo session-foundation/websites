@@ -1,7 +1,10 @@
 import { AddressLink } from '@/components/AddressLink';
 import { ExitRequestorIndicator, NodeOperatorIndicator } from '@/components/StakedNodeCard';
+import { TokenAmount } from '@/components/StakingTokenGate';
 import { StakedNodeDataTestId } from '@/testing/data-test-ids';
-import { formatSENTBigInt } from '@session/contracts/hooks/Token';
+import type { StakingToken } from '@session/contracts/hooks/StakingTokens';
+
+type TokenUnit = Pick<StakingToken, 'symbol' | 'decimals'>;
 import {
   type ContributionContractContributor,
   type StakeContributor,
@@ -18,7 +21,14 @@ import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { PubkeyWithEns } from '@session/wallet/components/PubkeyWithEns';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { useTranslations } from 'next-intl';
-import { type HTMLAttributes, type ReactNode, forwardRef, useMemo, useState } from 'react';
+import {
+  type HTMLAttributes,
+  type ReactNode,
+  forwardRef,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 export const outerNodeCardVariants = cva(
   'rounded-xl bg-module-outline p-px bg-blend-lighten shadow-md transition-all ease-in-out',
@@ -132,6 +142,8 @@ type ContributorIconProps = {
   isUser?: boolean;
   isOperator?: boolean;
   isRequestingExit?: boolean;
+  /** The token the amounts are in; they show as loading while it is not known */
+  token?: TokenUnit;
 };
 
 const humanIconClassName = (
@@ -158,6 +170,7 @@ function ContributorTooltipCard({
   isUser,
   isOperator,
   isRequestingExit,
+  token,
 }: ContributorIconProps & Required<Pick<ContributorIconProps, 'contributor'>>) {
   const dictionary = useTranslations('general');
   const dictionaryStakedNode = useTranslations('nodeCard.staked');
@@ -177,11 +190,13 @@ function ContributorTooltipCard({
         </div>
         <span className="flex flex-row gap-2">
           {isOperator ? <NodeOperatorIndicator /> : null}
-          {`${formatSENTBigInt(contributor.amount)} ${dictionary('staked')}`}
+          <TokenAmount value={contributor.amount} token={token} /> {dictionary('staked')}
         </span>
-        {isContributionContractContributor(contributor) && contributor.reserved
-          ? `${formatSENTBigInt(contributor.reserved)} ${dictionary('reserved')}`
-          : ''}
+        {isContributionContractContributor(contributor) && contributor.reserved ? (
+          <span>
+            <TokenAmount value={contributor.reserved} token={token} /> {dictionary('reserved')}
+          </span>
+        ) : null}
         {isRequestingExit ? (
           <span className="flex flex-row gap-2">
             <ExitRequestorIndicator isConnectedWallet={isUser} />
@@ -214,6 +229,7 @@ const ContributorIconWithTooltip = ({
   isUser,
   isOperator,
   isRequestingExit,
+  token,
 }: ContributorIconProps) => {
   const dictionary = useTranslations('general');
   return (
@@ -225,6 +241,7 @@ const ContributorIconWithTooltip = ({
             isUser={isUser}
             isOperator={isOperator}
             isRequestingExit={isRequestingExit}
+            token={token}
           />
         ) : (
           dictionary('emptySlot')
@@ -249,6 +266,8 @@ type StakedNodeContributorListProps = HTMLAttributes<HTMLDivElement> & {
   exitRequestAddress?: EthereumAddress;
   showEmptySlots?: boolean;
   forceExpand?: boolean;
+  /** The token the amounts are in; they show as loading while it is not known */
+  token?: TokenUnit;
 };
 
 const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorListProps>(
@@ -261,6 +280,7 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
       userAddress,
       showEmptySlots,
       forceExpand,
+      token,
       ...props
     },
     ref
@@ -285,11 +305,18 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
       [showEmptySlots, contributors.length]
     );
 
+    // Folded, the card shows the user's icon and the count; expanded, every contributor's icon. The icon
+    // passes its classes to its svg as well, so these size both.
+    const iconClassName = forceExpand
+      ? 'w-4'
+      : 'w-0 opacity-0 transition-all duration-300 motion-reduce:transition-none card-expanded:w-4 card-expanded:opacity-100';
+
+    // One piece of the card's header: the count never wraps away from its icons.
     return (
-      <>
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         {!forceExpand ? (
           <ContributorIconWithTooltip
-            className={cn('fill-text-primary peer-checked:hidden peer-checked:opacity-0')}
+            className="card-expanded:hidden fill-text-primary card-expanded:opacity-0"
             contributor={userContributor}
             isOperator={areEthereumAddressesEqual(userContributor?.address, operatorAddress)}
             isRequestingExit={areEthereumAddressesEqual(
@@ -297,14 +324,13 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
               exitRequestAddress
             )}
             isUser
+            token={token}
           />
         ) : null}
         <div
           className={cn(
             'flex w-max flex-row items-center align-middle',
-            forceExpand
-              ? 'gap-0.5 md:gap-1 [&>.contrib-icon]:w-4'
-              : 'peer-checked:gap-0.5 md:peer-checked:gap-1 [&>.contrib-icon>svg]:w-0 peer-checked:[&>.contrib-icon>svg]:w-4 [&>.contrib-icon]:w-0 [&>.contrib-icon]:opacity-0 [&>.contrib-icon]:transition-all [&>.contrib-icon]:duration-300 peer-checked:[&>.contrib-icon]:w-4 peer-checked:[&>.contrib-icon]:opacity-100 [&>.contrib-icon]:motion-reduce:transition-none',
+            forceExpand ? 'gap-0.5 md:gap-1' : 'card-expanded:gap-0.5 md:card-expanded:gap-1',
             className
           )}
           ref={ref}
@@ -317,11 +343,13 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
               isUser={areEthereumAddressesEqual(contributor.address, userAddress)}
               isOperator={areEthereumAddressesEqual(contributor.address, operatorAddress)}
               isRequestingExit={areEthereumAddressesEqual(contributor.address, exitRequestAddress)}
+              token={token}
+              className={iconClassName}
             />
           ))}
           {showEmptySlots
             ? emptyContributorSlots.map((key) => (
-                <ContributorIconWithTooltip key={key} className="h-4" />
+                <ContributorIconWithTooltip key={key} className={cn('h-4', iconClassName)} />
               ))
             : null}
         </div>
@@ -330,14 +358,14 @@ const NodeContributorList = forwardRef<HTMLDivElement, StakedNodeContributorList
             'letter text-lg tracking-widest transition-all duration-300 ease-in-out',
             forceExpand
               ? 'hidden w-0 opacity-0'
-              : 'mt-0.5 block w-max opacity-100 peer-checked:w-0 peer-checked:opacity-0'
+              : 'mt-0.5 block card-expanded:w-0 w-max card-expanded:opacity-0 opacity-100'
           )}
         >
           {showEmptySlots
             ? dictionary('outOf', { count: contributors.length, max: 10 })
             : contributors.length}
         </span>
-      </>
+      </span>
     );
   }
 );
@@ -352,6 +380,15 @@ export const ToggleCardExpansionButton = forwardRef<
 >(({ htmlFor, className, ...props }, ref) => {
   const [expanded, setExpanded] = useState(false);
   const dictionary = useTranslations('nodeCard.staked');
+  // Follows the checkbox, which this label and a click on the card both toggle.
+  useEffect(() => {
+    const toggle = htmlFor ? (document.getElementById(htmlFor) as HTMLInputElement | null) : null;
+    if (!toggle) return;
+    const sync = () => setExpanded(toggle.checked);
+    sync();
+    toggle.addEventListener('change', sync);
+    return () => toggle.removeEventListener('change', sync);
+  }, [htmlFor]);
   return (
     <label
       ref={ref}
@@ -359,7 +396,6 @@ export const ToggleCardExpansionButton = forwardRef<
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole lint/a11y/useSemanticElements: This is a toggle button
       role="button"
       tabIndex={-1}
-      onClick={() => setExpanded((prev) => !prev)}
       aria-label={expanded ? dictionary('ariaCollapse') : dictionary('ariaExpand')}
       data-testid={
         expanded ? StakedNodeDataTestId.Collapse_Button : StakedNodeDataTestId.Expand_Button
@@ -383,7 +419,9 @@ export const ToggleCardExpansionButton = forwardRef<
 });
 
 export const RowLabel = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('content-center font-semibold', className)}>{children} </span>
+  <span className={cn('content-center whitespace-nowrap font-semibold', className)}>
+    {children}{' '}
+  </span>
 );
 
 const collapsableContentVariants = cva(
@@ -393,7 +431,7 @@ const collapsableContentVariants = cva(
       size: {
         xs: 'text-xs peer-checked:max-h-4 md:text-xs',
         base: cn('text-sm peer-checked:max-h-5', 'md:text-base md:peer-checked:max-h-6'),
-        large: cn('peer-checked:max-h-12 sm:gap-1 sm:peer-checked:max-h-5'),
+        large: cn('peer-checked:max-h-12 sm:gap-1 sm:peer-checked:max-h-6'),
         buttonMd: cn('peer-checked:max-h-11'),
         buttonSm: cn('peer-checked:max-h-9'),
       },
@@ -402,7 +440,7 @@ const collapsableContentVariants = cva(
         'w-max': 'w-max',
       },
       forceExpanded: {
-        false: 'h-full max-h-0 overflow-y-hidden',
+        false: 'max-h-0 overflow-y-hidden',
         true: '',
       },
     },

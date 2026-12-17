@@ -2,6 +2,7 @@ import { TICKER } from '@/lib/constants';
 import { formatNumber } from '@/lib/locale-client';
 import { defaultTranslationVariables } from '@/lib/locale-defaults';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
+import { formatFeeAmount } from '@session/contracts/fees';
 import { CopyToClipboardButton } from '@session/ui/components/CopyToClipboardButton';
 import { XIcon } from '@session/ui/icons/XIcon';
 import { bigIntToNumber } from '@session/util-crypto/maths';
@@ -29,12 +30,12 @@ export function useNetworkFeeFormula({
   maximumSignificantDigits = ETH_DECIMALS,
 }: UseNetworkFeeFormulaParams): UseNetworkFeeFormulaReturn {
   const [feeNumber, feeFormatted] = useMemo(() => {
-    if (!fee) return [null, null];
+    if (fee === null) return [null, null];
 
     const [err, num] = safeTrySync(() => bigIntToNumber(fee, ETH_DECIMALS));
     if (err) return [null, null];
 
-    const [errFormat, str] = safeTrySync(() => formatNumber(num, { maximumSignificantDigits }));
+    const [errFormat, str] = safeTrySync(() => formatFeeAmount(fee, maximumSignificantDigits));
     if (errFormat) return [null, null];
 
     const formatted = `${str} ${TICKER.ETH}`;
@@ -43,7 +44,7 @@ export function useNetworkFeeFormula({
   }, [fee, maximumSignificantDigits]);
 
   const formula: ReactNode = useMemo(() => {
-    if (!gasAmount || !gasPrice) return null;
+    if (gasAmount === null || gasPrice === null) return null;
     const gasAmountNumber = bigIntToNumber(gasAmount, 0);
     const gasPriceNumber = bigIntToNumber(gasPrice, ETH_DECIMALS);
 

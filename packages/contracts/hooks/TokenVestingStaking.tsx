@@ -26,7 +26,8 @@ export function useTransferBeneficiaryQuery(contractAddress: Address): TransferB
   };
 }
 
-export type UseVestingAddBlsPubKeyParams = Omit<UseAddBlsPubKeyParams, 'contributors'> & {
+// A vesting contract stakes the SESH it holds: it has no lane to choose.
+export type UseVestingAddBlsPubKeyParams = Omit<UseAddBlsPubKeyParams, 'contributors' | 'lane'> & {
   rewardsAddress: Address;
   vestingContractAddress: Address;
 };
