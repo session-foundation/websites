@@ -5,26 +5,9 @@
  */
 export const RewardRatePoolAbi = [
   {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'target',
-        type: 'address',
-      },
-    ],
-    name: 'AddressEmptyCode',
-    type: 'error',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'account',
-        type: 'address',
-      },
-    ],
-    name: 'AddressInsufficientBalance',
-    type: 'error',
+    inputs: [],
+    stateMutability: 'nonpayable',
+    type: 'constructor',
   },
   {
     inputs: [],
@@ -40,11 +23,6 @@ export const RewardRatePoolAbi = [
       },
     ],
     name: 'CurrencyAlreadyAdded',
-    type: 'error',
-  },
-  {
-    inputs: [],
-    name: 'FailedInnerCall',
     type: 'error',
   },
   {

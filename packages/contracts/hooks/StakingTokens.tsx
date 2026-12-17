@@ -27,7 +27,7 @@ import { useStakingChainId } from './useStakingChainId';
 export * from '../staking-lanes';
 
 /**
- * The tokens a node can stake. Before the contract upgrade the rewards contract has no `newToken`, and
+ * The tokens a node can stake. Before the contract upgrade the rewards contract has no `foldToken`, and
  * SESH is the only one. `isLoading` holds until every read has answered: a read that failed is not an
  * answer (`isError`), so no new token never means it couldn't be read.
  */
@@ -47,7 +47,7 @@ export function useStakingTokens() {
         readContract(config, {
           abi: ServiceNodeRewardsAbi,
           address: addresses.ServiceNodeRewards[stakingChainId],
-          functionName: 'newToken',
+          functionName: 'foldToken',
           chainId: stakingChainId,
         })
       ),
@@ -55,7 +55,7 @@ export function useStakingTokens() {
   const hasNewToken = !!newTokenAddress && newTokenAddress !== zeroAddress;
   const { data: newTokenRequirement, status: requirementStatus } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
-    functionName: 'newTokenStakingRequirement',
+    functionName: 'foldStakingRequirement',
     chainIdOverride: stakingChainId,
     enabled: hasNewToken,
   });

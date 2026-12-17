@@ -40,6 +40,7 @@ export default function useRegisterNode({
   blsSignature,
   nodePubKey,
   userSignature,
+  bls381,
   contributors,
   lane,
   tokenAddress,
@@ -78,6 +79,7 @@ export default function useRegisterNode({
     blsSignature,
     nodePubKey,
     userSignature,
+    bls381,
     contributors,
     lane,
   });

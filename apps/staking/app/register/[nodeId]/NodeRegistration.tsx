@@ -47,6 +47,18 @@ export default function NodeRegistration({ nodeId }: { nodeId: string }) {
     [registrationsData, nodeId]
   );
 
+  const bls381 = useMemo(
+    () =>
+      registration?.pubkey_bls381 && registration.sig_bls381 && registration.sig_ed25519_v2
+        ? {
+            pubKey: registration.pubkey_bls381,
+            signature: registration.sig_bls381,
+            ed25519Signature: registration.sig_ed25519_v2,
+          }
+        : undefined,
+    [registration]
+  );
+
   /**
    * Handles if the /register page is visited with a specific SNKey. eg: /register/potato
    * We want to be in the appropriate mode to show the registration if we can find who owns it.
@@ -132,6 +144,8 @@ export default function NodeRegistration({ nodeId }: { nodeId: string }) {
       ed25519Signature={registration.sig_ed25519}
       blsKey={registration.pubkey_bls}
       blsSignature={registration.sig_bls}
+      // TODO(bls381-ui): after the switch a registration without BLS12-381 keys can't be submitted; say its oxend needs updating.
+      bls381={bls381}
       preparedAt={new Date(registration.timestamp * 1000)}
     />
   ) : (

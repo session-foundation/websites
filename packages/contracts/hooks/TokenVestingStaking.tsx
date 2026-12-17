@@ -32,6 +32,7 @@ export type UseVestingAddBlsPubKeyParams = Omit<UseAddBlsPubKeyParams, 'contribu
   vestingContractAddress: Address;
 };
 
+// TODO(bls381-ui): the vesting contract registers through BN254 `addBLSPublicKey`, which reverts after the switch; after it a vesting solo node needs `deployForSESH` (operator: the vesting contract) and `contributeFunds`.
 export function useVestingAddBLSPubKey({
   blsPubKey,
   blsSignature,

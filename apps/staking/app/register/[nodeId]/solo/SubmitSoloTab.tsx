@@ -117,6 +117,7 @@ export function SubmitSoloTab() {
       blsSignature: props.blsSignature,
       nodePubKey: props.ed25519PubKey,
       userSignature: props.ed25519Signature,
+      bls381: props.bls381,
       lane: stakingToken.lane,
     } satisfies UseAddBlsPubKeyParams;
 
@@ -220,6 +221,7 @@ export function SubmitSoloTab() {
         blsSignature: props.blsSignature,
         nodePubKey: props.ed25519PubKey,
         userSignature: props.ed25519Signature,
+        bls381: props.bls381,
         lane: stakingToken.lane,
         tokenAddress: stakingToken.address,
       });

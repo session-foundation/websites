@@ -256,6 +256,12 @@ export const nodeRegistrationSchema = z.object({
   sig_ed25519: z.string(),
   /** Timestamp of when the registration command was executed */
   timestamp: z.number(),
+  /** The node's BLS12-381 public key (96 bytes). Null from an oxend before its BLS12-381 release, as are the next two */
+  pubkey_bls381: z.string().nullish(),
+  /** The BLS12-381 proof of possession of `pubkey_bls381` (192 bytes), for this operator */
+  sig_bls381: z.string().nullish(),
+  /** The node's Ed25519 signature of its Ed25519 key followed by `pubkey_bls381` */
+  sig_ed25519_v2: z.string().nullish(),
 });
 
 export type Registration = z.infer<typeof nodeRegistrationSchema>;

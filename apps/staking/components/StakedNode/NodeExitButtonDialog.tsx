@@ -113,7 +113,8 @@ function NodeExitContractWriteDialog({
   excludedSigners,
 }: {
   node: Stake;
-  blsPubKey: string;
+  /** Only in a BN254 exit signature's answer */
+  blsPubKey?: string | null;
   timestamp: number;
   blsSignature: string;
   excludedSigners?: Array<bigint>;
@@ -125,11 +126,12 @@ function NodeExitContractWriteDialog({
   const removeBlsPublicKeyWithSignatureArgs = useMemo(
     () => ({
       blsPubKey,
+      nodePubKey: node.service_node_pubkey,
       timestamp,
       blsSignature,
       excludedSigners,
     }),
-    [blsPubKey, timestamp, blsSignature, excludedSigners]
+    [blsPubKey, node.service_node_pubkey, timestamp, blsSignature, excludedSigners]
   );
 
   const {
@@ -155,7 +157,7 @@ function NodeExitContractWriteDialog({
     removeBLSPublicKeyWithSignature();
   };
 
-  const isDisabled = !blsPubKey || !timestamp || !blsSignature;
+  const isDisabled = !timestamp || !blsSignature;
 
   return (
     <>
