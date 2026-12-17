@@ -11,24 +11,55 @@ import {
 } from 'viem';
 import type { WriteContractErrorType } from 'wagmi/actions';
 import { ServiceNodeContributionAbi } from './abis/ServiceNodeContribution';
+import { ServiceNodeContributionFactoryAbi } from './abis/ServiceNodeContributionFactory';
+import { ServiceNodeContributionFactoryLegacyAbi } from './abis/ServiceNodeContributionFactoryLegacy';
+import { ServiceNodeContributionLegacyAbi } from './abis/ServiceNodeContributionLegacy';
 import { ServiceNodeRewardsAbi } from './abis/ServiceNodeRewards';
 import { SENT_DECIMALS } from './constants';
 
 let errorsBySelector: Map<string, string> | undefined;
 
+// TODO(bls381-ui): the copy for these and the contracts' new errors (`general.error` in apps/staking/locales/en.json) is a plain placeholder.
+/**
+ * The BLS12-381 library's errors, which no ABI lists: the EIP-2537 precompile that failed, such as
+ * `PairingFailed` for a signature or key that is not a valid point.
+ */
+const BLS381_LIBRARY_ERRORS = [
+  'G1AddFailed',
+  'G1MSMFailed',
+  'G2AddFailed',
+  'G2MSMFailed',
+  'PairingFailed',
+  'MapFpToG1Failed',
+  'MapFp2ToG2Failed',
+  'DSTTooLong',
+] as const;
+
 /**
  * The errors of the contracts a call can create or reach, by selector: a contribution contract's
- * constructor reverts inside the factory's `deploy`, whose ABI doesn't have its errors.
+ * constructor reverts inside the factory's `deploy`, whose ABI doesn't have its errors, and a
+ * signature check reverts inside the BLS12-381 library. Today's contracts' ABIs are included for
+ * the calls made before the switch to BLS12-381.
  */
 function nestedErrorName(selector: string) {
-  errorsBySelector ??= new Map(
-    [...ServiceNodeContributionAbi, ...ServiceNodeRewardsAbi]
+  errorsBySelector ??= new Map([
+    ...[
+      ...ServiceNodeContributionLegacyAbi,
+      ...ServiceNodeContributionFactoryLegacyAbi,
+      ...ServiceNodeContributionAbi,
+      ...ServiceNodeContributionFactoryAbi,
+      ...ServiceNodeRewardsAbi,
+    ]
       .filter((item) => item.type === 'error')
-      .map((item) => [
-        toFunctionSelector(`${item.name}(${item.inputs.map((input) => input.type).join(',')})`),
-        item.name,
-      ])
-  );
+      .map(
+        (item) =>
+          [
+            toFunctionSelector(`${item.name}(${item.inputs.map((input) => input.type).join(',')})`),
+            item.name,
+          ] as const
+      ),
+    ...BLS381_LIBRARY_ERRORS.map((name) => [toFunctionSelector(`${name}()`), name] as const),
+  ]);
   return errorsBySelector.get(selector.toLowerCase());
 }
 

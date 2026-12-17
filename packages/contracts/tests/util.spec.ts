@@ -3,6 +3,7 @@ import {
   encodeBls381Signature,
   encodeRewardsBalances,
   formatSENT,
+  getContractErrorName,
   parseSENT,
 } from '../util';
 
@@ -106,5 +107,30 @@ describe('encodeBls381Signature', () => {
   test('refuses a signature of another length, such as a 128-byte BN254 signature', () => {
     expect(() => encodeBls381Signature(countingBytes(128))).toThrow();
     expect(() => encodeBls381Signature(countingBytes(191))).toThrow();
+  });
+});
+
+describe('getContractErrorName', () => {
+  /** A revert whose selector viem couldn't decode with the called contract's ABI */
+  const revertWithSelector = (signature: string) =>
+    Object.assign(new Error('reverted'), {
+      name: 'ContractFunctionExecutionError',
+      cause: { name: 'ContractFunctionRevertedError', signature },
+    });
+
+  test('names a BLS12-381 library error, which no ABI lists', () => {
+    expect(getContractErrorName(revertWithSelector('0x4df45e2f'))).toBe('PairingFailed');
+  });
+
+  test('names an error of the upgraded rewards contract', () => {
+    // BLS381ModeActive()
+    expect(getContractErrorName(revertWithSelector('0x71859816'))).toBe('BLS381ModeActive');
+  });
+
+  test("names an error only today's contribution contract has", () => {
+    // OnlyOperatorIsAuthorised(address,address)
+    expect(getContractErrorName(revertWithSelector('0x21afccb1'))).toBe(
+      'OnlyOperatorIsAuthorised'
+    );
   });
 });
