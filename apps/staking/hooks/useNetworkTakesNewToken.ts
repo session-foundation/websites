@@ -1,17 +1,23 @@
-import { NEW_TOKEN_HARD_FORK } from '@/lib/constants';
-import { getHardForkInfo } from '@/lib/queries/getHardForkInfo';
-import { useStakingBackendQuery } from '@/lib/staking-api-client';
+import { useBls381Active } from '@session/contracts/hooks/ServiceNodeRewards';
+import { useContractReadQuery } from '@session/contracts/hooks/useContractReadQuery';
+import { useStakingChainId } from '@session/contracts/hooks/useStakingChainId';
 
-// TODO(bls381-ui): HF23 now comes before the upgrade and FOLD is stakable only once `useBls381Active` is true; gate on that (and say so while paused) instead of the hard fork?
 /**
- * Whether the network takes stakes in the new token yet. The rewards contract can have the token before
- * the network's hard fork, and the network ignores a stake made in between, for good. Undefined until
- * the backend has answered.
+ * Whether the network takes stakes in the new token yet: only once the rewards contract has switched
+ * to BLS12-381, as a new token stake needs a node's BLS12-381 key. Undefined until the contract has
+ * answered. `switching` is true while the contract is paused before the switch.
  */
 export function useNetworkTakesNewToken() {
-  const { data, status } = useStakingBackendQuery(getHardForkInfo, { enabled: true });
+  const stakingChainId = useStakingChainId();
+  const { bls381Active, status } = useBls381Active();
+  const { data: paused } = useContractReadQuery({
+    contract: 'ServiceNodeRewards',
+    functionName: 'paused',
+    chainIdOverride: stakingChainId,
+  });
   return {
-    networkTakesNewToken: data ? data.network.hard_fork >= NEW_TOKEN_HARD_FORK : undefined,
+    networkTakesNewToken: bls381Active,
+    switching: bls381Active === false && paused === true,
     status,
   };
 }

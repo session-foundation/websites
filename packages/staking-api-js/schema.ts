@@ -157,6 +157,8 @@ const contributionContractBaseSchema = z.object({
   status: z
     .nativeEnum(CONTRIBUTION_CONTRACT_STATUS)
     .default(CONTRIBUTION_CONTRACT_STATUS.WaitForOperatorContrib),
+  /** BLS12-381 public key of the contract's node (96 bytes, hex): null for a contract of the BN254 contracts */
+  pubkey_bls381: z.string().nullish(),
 });
 
 export const contributionContractNotReadySchema = contributionContractBaseSchema.extend({
@@ -528,6 +530,22 @@ export const hardForkInfoResponseSchema = z.object({
 });
 
 export type HardForkInfoResponse = z.infer<typeof hardForkInfoResponseSchema>;
+
+export const blockRewardsResponseSchema = z.object({
+  /**
+   * What oxend's top block pays, by reward token address: the pool's payout plus the token's fixed
+   * emission, in atomic units, split equally between the payable nodes. Null from an oxend that
+   * predates the switch to BLS12-381.
+   */
+  block_rewards: z
+    .object({
+      height: z.number(),
+      rewards: z.record(z.string(), z.string()),
+    })
+    .nullable(),
+});
+
+export type BlockRewardsResponse = z.infer<typeof blockRewardsResponseSchema>;
 
 export const contractNodeStatusSchema = z.object({
   /** BN254 public key of the node: null for a node registered after the switch to BLS12-381 */

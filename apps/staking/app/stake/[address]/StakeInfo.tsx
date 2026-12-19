@@ -186,13 +186,12 @@ export const StakeInfo = forwardRef<HTMLDivElement, StakeInfoProps>(
             trailingChars={4}
           />
         </ActionModuleRow>
-        {/* TODO(bls381-ui): a contract of the BLS12-381 contracts has no BN254 key: hide this row, or show its BLS12-381 key (not in the API yet)? */}
         <ActionModuleRow
           label={sessionNodeDictionary('blsKey')}
           tooltip={sessionNodeDictionary('blsKeyDescription')}
         >
           <PubKey
-            pubKey={contract.pubkey_bls ?? dictGeneral('notFound')}
+            pubKey={contract.pubkey_bls381 ?? contract.pubkey_bls ?? dictGeneral('notFound')}
             force="collapse"
             alwaysShowCopyButton
             leadingChars={8}

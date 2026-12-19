@@ -254,13 +254,12 @@ export function SubmitSoloTab() {
           trailingChars={4}
         />
       </ActionModuleRow>
-      {/* TODO(bls381-ui): after the switch the node registers with `props.bls381.pubKey`, not this BN254 key: which to show? */}
       <ActionModuleRow
         label={dictSessionNode('blsKey')}
         tooltip={dictSessionNode('blsKeyDescription')}
       >
         <PubKey
-          pubKey={props.blsKey}
+          pubKey={bls381Active && props.bls381 ? props.bls381.pubKey : props.blsKey}
           force="collapse"
           alwaysShowCopyButton
           leadingChars={8}

@@ -43,6 +43,7 @@ import { useStakingBackendQueryWithParams } from '@/lib/staking-api-client';
 import { ButtonDataTestId, SpecialDataTestId } from '@/testing/data-test-ids';
 import { getContractErrorName } from '@session/contracts';
 import { useCreateOpenNodeFeeEstimate } from '@session/contracts/hooks/ServiceNodeContributionFactory';
+import { useBls381Active } from '@session/contracts/hooks/ServiceNodeRewards';
 import { formatTokenBigInt, useStakingTokenBalance } from '@session/contracts/hooks/StakingTokens';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import {
@@ -109,6 +110,7 @@ export function SubmitMultiTab() {
   const dictRegistrationShared = useTranslations('actionModules.registration.shared');
   const dictShared = useTranslations('actionModules.shared');
   const dictSessionNode = useTranslations('sessionNodes.general');
+  const { bls381Active } = useBls381Active();
   const dictStakeAmount = useTranslations('actionModules.stakeAmount.validation');
   const dictReservedSlots = useTranslations('actionModules.registration.reserveSlotsInput');
   const dictReservedSlotsTab = useTranslations('actionModules.registration.reserveSlots');
@@ -256,13 +258,12 @@ export function SubmitMultiTab() {
           trailingChars={4}
         />
       </ActionModuleRow>
-      {/* TODO(bls381-ui): after the switch the node registers with `props.bls381.pubKey`, not this BN254 key: which to show? */}
       <ActionModuleRow
         label={dictSessionNode('blsKey')}
         tooltip={dictSessionNode('blsKeyDescription')}
       >
         <PubKey
-          pubKey={props.blsKey}
+          pubKey={bls381Active && props.bls381 ? props.bls381.pubKey : props.blsKey}
           force="collapse"
           alwaysShowCopyButton
           leadingChars={8}
