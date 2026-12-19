@@ -58,6 +58,7 @@ import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { Bls381Registration } from '@session/contracts/hooks/ServiceNodeRewards';
 import {
   STAKING_LANE,
   type StakingToken,
@@ -152,6 +153,7 @@ const RegistrationContext = createContext<RegistrationContext | undefined>(undef
 function RegistrationProvider({
   blsKey,
   blsSignature,
+  bls381,
   children,
   ed25519PubKey,
   ed25519Signature,
@@ -510,6 +512,7 @@ function RegistrationProvider({
           ed25519PubKey,
           blsSignature,
           ed25519Signature,
+          bls381,
           preparedAt,
         },
         setBackButtonClickCallback,
@@ -622,6 +625,8 @@ type RegistrationProps = {
   ed25519Signature: string;
   blsKey: BLSPublicKey;
   blsSignature: string;
+  /** Absent from a registration made by an oxend from before its BLS12-381 release */
+  bls381?: Bls381Registration;
   preparedAt: Date;
 };
 
@@ -680,6 +685,7 @@ export function Registration({
   ed25519PubKey,
   blsSignature,
   ed25519Signature,
+  bls381,
   preparedAt,
 }: RegistrationProps) {
   const { isLoading } = useVesting();
@@ -691,6 +697,7 @@ export function Registration({
       ed25519PubKey={ed25519PubKey}
       blsSignature={blsSignature}
       ed25519Signature={ed25519Signature}
+      bls381={bls381}
       preparedAt={preparedAt}
     >
       <RegistrationWizard />

@@ -7,7 +7,9 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 type UseExitNodeParams = {
-  blsPubKey: string;
+  /** Only in a BN254 exit signature's answer: after the switch to BLS12-381 the node is named by `nodePubKey` */
+  blsPubKey?: string | null;
+  nodePubKey: string;
   timestamp: number;
   blsSignature: string;
   excludedSigners?: Array<bigint>;
@@ -15,6 +17,7 @@ type UseExitNodeParams = {
 
 export default function useExitNode({
   blsPubKey,
+  nodePubKey,
   timestamp,
   blsSignature,
   excludedSigners,
@@ -36,6 +39,7 @@ export default function useExitNode({
     resetContract,
   } = useRemoveBLSPublicKeyWithSignature({
     blsPubKey,
+    nodePubKey,
     timestamp,
     blsSignature,
     excludedSigners,

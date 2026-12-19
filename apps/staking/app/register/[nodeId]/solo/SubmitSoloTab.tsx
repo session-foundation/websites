@@ -28,12 +28,14 @@ import {
   type RegisterNodeContributor,
   type UseAddBlsPubKeyParams,
   useAddBlsPubKeyFeeEstimate,
+  useBls381Active,
 } from '@session/contracts/hooks/ServiceNodeRewards';
 import { formatTokenBigInt, useStakingTokenBalance } from '@session/contracts/hooks/StakingTokens';
 import { useAllowanceQuery, useProxyApprovalFeeEstimate } from '@session/contracts/hooks/Token';
 import {
   type UseVestingAddBlsPubKeyParams,
   useVestingAddBLSPubKeyFeeEstimate,
+  useVestingDeploySoloContractFeeEstimate,
 } from '@session/contracts/hooks/TokenVestingStaking';
 import { PubKey } from '@session/ui/components/PubKey';
 import { cn } from '@session/ui/lib/utils';
@@ -117,6 +119,7 @@ export function SubmitSoloTab() {
       blsSignature: props.blsSignature,
       nodePubKey: props.ed25519PubKey,
       userSignature: props.ed25519Signature,
+      bls381: props.bls381,
       lane: stakingToken.lane,
     } satisfies UseAddBlsPubKeyParams;
 
@@ -172,11 +175,19 @@ export function SubmitSoloTab() {
     maximumSignificantDigits: SIGNIFICANT_FIGURES.GAS_FEE_TOTAL,
   });
 
+  const { bls381Active } = useBls381Active();
+  const vestingLegacyFee = useVestingAddBLSPubKeyFeeEstimate(addBlsVestingFeeParams);
+  // The contribution that follows can't be estimated until the contract it fills exists.
+  const vestingDeployFee = useVestingDeploySoloContractFeeEstimate({
+    bls381: props.bls381,
+    nodePubKey: props.ed25519PubKey,
+    vestingContractAddress: vestingContract?.address as Address,
+  });
   const {
     fee: feeVesting,
     gasPrice: gasPriceVesting,
     gasAmount: gasAmountVesting,
-  } = useVestingAddBLSPubKeyFeeEstimate(addBlsVestingFeeParams);
+  } = bls381Active ? vestingDeployFee : vestingLegacyFee;
 
   const gasHighShowTooltip = !!(gasPrice && gasPrice > HANDRAIL_THRESHOLDS.GAS_PRICE);
 
@@ -220,6 +231,7 @@ export function SubmitSoloTab() {
         blsSignature: props.blsSignature,
         nodePubKey: props.ed25519PubKey,
         userSignature: props.ed25519Signature,
+        bls381: props.bls381,
         lane: stakingToken.lane,
         tokenAddress: stakingToken.address,
       });
@@ -242,6 +254,7 @@ export function SubmitSoloTab() {
           trailingChars={4}
         />
       </ActionModuleRow>
+      {/* TODO(bls381-ui): after the switch the node registers with `props.bls381.pubKey`, not this BN254 key: which to show? */}
       <ActionModuleRow
         label={dictSessionNode('blsKey')}
         tooltip={dictSessionNode('blsKeyDescription')}

@@ -327,7 +327,7 @@ function ExitNodes() {
       const nodeList: Array<{ contractId: number; pubKey: string }> = [];
 
       for (const node of data.result) {
-        const contractId = result[node.info.bls_public_key];
+        const contractId = node.info.bls_public_key ? result[node.info.bls_public_key] : undefined;
         if (!contractId) {
           console.warn('No contractId found for blsKey', node.info.bls_public_key);
           continue;

@@ -72,12 +72,12 @@ export default function NodeRegistrations() {
       .sort(({ timestamp: tA }, { timestamp: tB }) => tB - tA)
       .filter(({ pubkey_bls, pubkey_ed25519 }) => {
         if (
-          !contractNodes.blsSet.has(pubkey_bls) &&
-          !addedRegistrationBlsKeys.has(pubkey_bls) &&
+          !(pubkey_bls && contractNodes.blsSet.has(pubkey_bls)) &&
+          !(pubkey_bls && addedRegistrationBlsKeys.has(pubkey_bls)) &&
           !contractNodes.ed25519Set.has(pubkey_ed25519) &&
           !addedRegistrationEd25519Keys.has(pubkey_ed25519)
         ) {
-          addedRegistrationBlsKeys.add(pubkey_bls);
+          if (pubkey_bls) addedRegistrationBlsKeys.add(pubkey_bls);
           addedRegistrationEd25519Keys.add(pubkey_ed25519);
           return true;
         }

@@ -17,48 +17,14 @@ export const ServiceNodeContributionAbi = [
         type: 'uint256',
       },
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'X',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'Y',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct BN256G1.G1Point',
+        internalType: 'bytes32[3]',
         name: 'key',
-        type: 'tuple',
+        type: 'bytes32[3]',
       },
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'sigs0',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs1',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs2',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs3',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        internalType: 'bytes32[6]',
         name: 'sig',
-        type: 'tuple',
+        type: 'bytes32[6]',
       },
       {
         components: [
@@ -110,40 +76,23 @@ export const ServiceNodeContributionAbi = [
         type: 'address',
       },
       {
+        internalType: 'address',
+        name: '_admin',
+        type: 'address',
+      },
+      {
         internalType: 'bool',
         name: '_manualFinalize',
         type: 'bool',
       },
       {
         internalType: 'bool',
-        name: '_inNewToken',
+        name: '_inFold',
         type: 'bool',
       },
     ],
     stateMutability: 'nonpayable',
     type: 'constructor',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'target',
-        type: 'address',
-      },
-    ],
-    name: 'AddressEmptyCode',
-    type: 'error',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'account',
-        type: 'address',
-      },
-    ],
-    name: 'AddressInsufficientBalance',
-    type: 'error',
   },
   {
     inputs: [
@@ -248,11 +197,6 @@ export const ServiceNodeContributionAbi = [
     type: 'error',
   },
   {
-    inputs: [],
-    name: 'FailedInnerCall',
-    type: 'error',
-  },
-  {
     inputs: [
       {
         internalType: 'uint16',
@@ -312,6 +256,11 @@ export const ServiceNodeContributionAbi = [
     type: 'error',
   },
   {
+    inputs: [],
+    name: 'FoldTokenNotSet',
+    type: 'error',
+  },
+  {
     inputs: [
       {
         internalType: 'uint256',
@@ -320,11 +269,6 @@ export const ServiceNodeContributionAbi = [
       },
     ],
     name: 'MaxContributorsExceeded',
-    type: 'error',
-  },
-  {
-    inputs: [],
-    name: 'NewTokenNotSet',
     type: 'error',
   },
   {
@@ -358,11 +302,32 @@ export const ServiceNodeContributionAbi = [
       },
       {
         internalType: 'address',
+        name: 'admin',
+        type: 'address',
+      },
+    ],
+    name: 'OnlyAdminIsAuthorised',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'addr',
+        type: 'address',
+      },
+      {
+        internalType: 'address',
+        name: 'admin',
+        type: 'address',
+      },
+      {
+        internalType: 'address',
         name: 'operator',
         type: 'address',
       },
     ],
-    name: 'OnlyOperatorIsAuthorised',
+    name: 'OnlyAdminOperatorIsAuthorised',
     type: 'error',
   },
   {
@@ -623,22 +588,10 @@ export const ServiceNodeContributionAbi = [
     anonymous: false,
     inputs: [
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'X',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'Y',
-            type: 'uint256',
-          },
-        ],
         indexed: false,
-        internalType: 'struct BN256G1.G1Point',
+        internalType: 'bytes32[3]',
         name: 'newBLSPubkey',
-        type: 'tuple',
+        type: 'bytes32[3]',
       },
       {
         indexed: false,
@@ -647,7 +600,7 @@ export const ServiceNodeContributionAbi = [
         type: 'uint256',
       },
     ],
-    name: 'UpdatePubkeys',
+    name: 'UpdatePubkeysV2',
     type: 'event',
   },
   {
@@ -753,34 +706,6 @@ export const ServiceNodeContributionAbi = [
     type: 'function',
   },
   {
-    inputs: [],
-    name: '_blsSignature',
-    outputs: [
-      {
-        internalType: 'uint256',
-        name: 'sigs0',
-        type: 'uint256',
-      },
-      {
-        internalType: 'uint256',
-        name: 'sigs1',
-        type: 'uint256',
-      },
-      {
-        internalType: 'uint256',
-        name: 'sigs2',
-        type: 'uint256',
-      },
-      {
-        internalType: 'uint256',
-        name: 'sigs3',
-        type: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
     inputs: [
       {
         internalType: 'uint256',
@@ -834,17 +759,25 @@ export const ServiceNodeContributionAbi = [
   },
   {
     inputs: [],
+    name: 'admin',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'blsPubkey',
     outputs: [
       {
-        internalType: 'uint256',
-        name: 'X',
-        type: 'uint256',
-      },
-      {
-        internalType: 'uint256',
-        name: 'Y',
-        type: 'uint256',
+        internalType: 'bytes32[3]',
+        name: '',
+        type: 'bytes32[3]',
       },
     ],
     stateMutability: 'view',
@@ -855,31 +788,9 @@ export const ServiceNodeContributionAbi = [
     name: 'blsSignature',
     outputs: [
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'sigs0',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs1',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs2',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs3',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        internalType: 'bytes32[6]',
         name: '',
-        type: 'tuple',
+        type: 'bytes32[6]',
       },
     ],
     stateMutability: 'view',
@@ -1069,7 +980,7 @@ export const ServiceNodeContributionAbi = [
   },
   {
     inputs: [],
-    name: 'inNewToken',
+    name: 'inFold',
     outputs: [
       {
         internalType: 'bool',
@@ -1230,48 +1141,81 @@ export const ServiceNodeContributionAbi = [
   {
     inputs: [
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'X',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'Y',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct BN256G1.G1Point',
+        internalType: 'bytes32[3]',
         name: 'key',
-        type: 'tuple',
+        type: 'bytes32[3]',
+      },
+      {
+        internalType: 'bytes32[6]',
+        name: 'sig',
+        type: 'bytes32[6]',
       },
       {
         components: [
           {
             internalType: 'uint256',
-            name: 'sigs0',
+            name: 'serviceNodePubkey',
             type: 'uint256',
           },
           {
             internalType: 'uint256',
-            name: 'sigs1',
+            name: 'serviceNodeSignature1',
             type: 'uint256',
           },
           {
             internalType: 'uint256',
-            name: 'sigs2',
+            name: 'serviceNodeSignature2',
             type: 'uint256',
           },
           {
+            internalType: 'uint16',
+            name: 'fee',
+            type: 'uint16',
+          },
+        ],
+        internalType: 'struct IServiceNodeRewards.ServiceNodeParams',
+        name: 'params',
+        type: 'tuple',
+      },
+      {
+        components: [
+          {
+            internalType: 'address',
+            name: 'addr',
+            type: 'address',
+          },
+          {
             internalType: 'uint256',
-            name: 'sigs3',
+            name: 'amount',
             type: 'uint256',
           },
         ],
-        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        internalType: 'struct IServiceNodeRewards.ReservedContributor[]',
+        name: 'reserved',
+        type: 'tuple[]',
+      },
+      {
+        internalType: 'bool',
+        name: '_manualFinalize',
+        type: 'bool',
+      },
+    ],
+    name: 'resetUpdate',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bytes32[3]',
+        name: 'key',
+        type: 'bytes32[3]',
+      },
+      {
+        internalType: 'bytes32[6]',
         name: 'sig',
-        type: 'tuple',
+        type: 'bytes32[6]',
       },
       {
         components: [
@@ -1480,48 +1424,14 @@ export const ServiceNodeContributionAbi = [
   {
     inputs: [
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'X',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'Y',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct BN256G1.G1Point',
+        internalType: 'bytes32[3]',
         name: 'newBLSPubkey',
-        type: 'tuple',
+        type: 'bytes32[3]',
       },
       {
-        components: [
-          {
-            internalType: 'uint256',
-            name: 'sigs0',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs1',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs2',
-            type: 'uint256',
-          },
-          {
-            internalType: 'uint256',
-            name: 'sigs3',
-            type: 'uint256',
-          },
-        ],
-        internalType: 'struct IServiceNodeRewards.BLSSignatureParams',
+        internalType: 'bytes32[6]',
         name: 'newBLSSig',
-        type: 'tuple',
+        type: 'bytes32[6]',
       },
       {
         internalType: 'uint256',

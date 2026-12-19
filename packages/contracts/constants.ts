@@ -9,6 +9,8 @@ const contracts = [
   'ServiceNodeRewards',
   'ServiceNodeContributionFactory',
   'ServiceNodeContribution',
+  'ServiceNodeContributionFactoryLegacy',
+  'ServiceNodeContributionLegacy',
   'TokenVestingStaking',
 ] as const satisfies Array<ContractWithAbiName>;
 export type ContractName = (typeof contracts)[number];
@@ -36,6 +38,17 @@ export const isValidChainId = (chainId?: number | undefined): chainId is ChainId
   chainId === devnetChainId ||
   chainId === localDevnetChainId ||
   chainId === ethChainId;
+
+const factoryAddresses: Record<ChainId, Address> = {
+  [arbitrumChainId]: '0x8129bE2D5eF7ACd39483C19F28DE86b7EF19DBCA',
+  /** @deprecated - The contract is not deployed on eth mainnet */
+  [ethChainId]: '0x0000000000000000000000000000000000000000',
+  [arbitrumSepoliaChainId]: '0x36Ee2Da54a7E727cC996A441826BBEdda6336B71',
+  [devnetChainId]: '0xce1D609BCc229490DC8716CAccA3106345bcA528',
+  [localDevnetChainId]: localDevnetAddress(
+    process.env.NEXT_PUBLIC_LOCAL_DEVNET_SERVICE_NODE_CONTRIBUTION_FACTORY_ADDRESS
+  ),
+};
 
 export const addresses: Record<ContractName, Record<ChainId, Address>> = {
   Token: {
@@ -65,20 +78,20 @@ export const addresses: Record<ContractName, Record<ChainId, Address>> = {
       process.env.NEXT_PUBLIC_LOCAL_DEVNET_REWARD_RATE_POOL_ADDRESS
     ),
   },
-  ServiceNodeContributionFactory: {
-    [arbitrumChainId]: '0x8129bE2D5eF7ACd39483C19F28DE86b7EF19DBCA',
-    /** @deprecated - The contract is not deployed on eth mainnet */
-    [ethChainId]: '0x0000000000000000000000000000000000000000',
-    [arbitrumSepoliaChainId]: '0x36Ee2Da54a7E727cC996A441826BBEdda6336B71',
-    [devnetChainId]: '0xce1D609BCc229490DC8716CAccA3106345bcA528',
-    [localDevnetChainId]: localDevnetAddress(
-      process.env.NEXT_PUBLIC_LOCAL_DEVNET_SERVICE_NODE_CONTRIBUTION_FACTORY_ADDRESS
-    ),
-  },
+  ServiceNodeContributionFactory: factoryAddresses,
+  /** The factory is upgraded in place: before the upgrade the same proxy has this ABI. */
+  ServiceNodeContributionFactoryLegacy: factoryAddresses,
   ServiceNodeContribution: {
     [arbitrumChainId]: '0x0000000000000000000000000000000000000000',
     [ethChainId]: '0x0000000000000000000000000000000000000000',
     [arbitrumSepoliaChainId]: '0x0000000000000000000000000000000000000000',
+    [devnetChainId]: ZERO_ADDRESS,
+    [localDevnetChainId]: ZERO_ADDRESS,
+  },
+  ServiceNodeContributionLegacy: {
+    [arbitrumChainId]: ZERO_ADDRESS,
+    [ethChainId]: ZERO_ADDRESS,
+    [arbitrumSepoliaChainId]: ZERO_ADDRESS,
     [devnetChainId]: ZERO_ADDRESS,
     [localDevnetChainId]: ZERO_ADDRESS,
   },

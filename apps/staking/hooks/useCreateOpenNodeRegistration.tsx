@@ -18,13 +18,14 @@ export type ReservedContributorStruct = {
 };
 
 export type UseCreateOpenNodeContractParams = Required<
-  Omit<UseAddBlsPubKeyParams, 'contributors' | 'lane'>
-> & {
-  reservedContributors: Array<ReservedContributorStruct>;
-  autoStart: boolean;
-  /** The token the contract takes */
-  lane: STAKING_LANE;
-};
+  Omit<UseAddBlsPubKeyParams, 'contributors' | 'lane' | 'bls381'>
+> &
+  Pick<UseAddBlsPubKeyParams, 'bls381'> & {
+    reservedContributors: Array<ReservedContributorStruct>;
+    autoStart: boolean;
+    /** The token the contract takes */
+    lane: STAKING_LANE;
+  };
 
 /**
  * Hook to create a new open node registration.
@@ -42,6 +43,7 @@ export default function useCreateOpenNodeRegistration({
   nodePubKey,
   reservedContributors,
   userSignature,
+  bls381,
   fee,
   autoStart,
   lane,
@@ -64,6 +66,7 @@ export default function useCreateOpenNodeRegistration({
     blsSignature,
     nodePubKey,
     userSignature,
+    bls381,
     lane,
     reservedContributors,
     fee,

@@ -25,8 +25,11 @@ const STATE_EVENTS = new Set<string>([
   ARBITRUM_EVENT.NewServiceNodeV2,
   ARBITRUM_EVENT.NewServiceNodeV3,
   ARBITRUM_EVENT.ServiceNodeExitRequest,
+  ARBITRUM_EVENT.ServiceNodeExitRequestV2,
   ARBITRUM_EVENT.ServiceNodeExit,
+  ARBITRUM_EVENT.ServiceNodeExitV2,
   ARBITRUM_EVENT.ServiceNodeLiquidated,
+  ARBITRUM_EVENT.ServiceNodeLiquidatedV2,
 ]);
 
 export function parseStakeEventState(stake: Stake) {
@@ -41,9 +44,12 @@ export function parseStakeEventState(stake: Stake) {
     case ARBITRUM_EVENT.NewServiceNodeV3:
       return STAKE_EVENT_STATE.ACTIVE;
     case ARBITRUM_EVENT.ServiceNodeExitRequest:
+    case ARBITRUM_EVENT.ServiceNodeExitRequestV2:
       return STAKE_EVENT_STATE.EXIT_REQUESTED;
     case ARBITRUM_EVENT.ServiceNodeExit:
+    case ARBITRUM_EVENT.ServiceNodeExitV2:
     case ARBITRUM_EVENT.ServiceNodeLiquidated:
+    case ARBITRUM_EVENT.ServiceNodeLiquidatedV2:
       return STAKE_EVENT_STATE.EXITED;
     default:
       return STAKE_EVENT_STATE.UNKNOWN;

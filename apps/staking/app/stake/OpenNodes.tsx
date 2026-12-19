@@ -52,14 +52,16 @@ export default function OpenNodes() {
   const { getItem } = usePreferences();
   const showAwaitingOperator = getItem<boolean>(PREFERENCE.OPEN_NODES_SHOW_AWAITING_OPERATOR);
 
-  const openContractBlsKeys = useMemo(() => {
-    return new Set(contracts.map(({ pubkey_bls }) => pubkey_bls));
+  const openContractNodeKeys = useMemo(() => {
+    return new Set(contracts.map(({ service_node_pubkey }) => service_node_pubkey));
   }, [contracts]);
 
   const hiddenContractsToShow = useMemo(
     () =>
-      hiddenContractsWithStakes.filter(({ pubkey_bls }) => !openContractBlsKeys.has(pubkey_bls)),
-    [hiddenContractsWithStakes, openContractBlsKeys]
+      hiddenContractsWithStakes.filter(
+        ({ service_node_pubkey }) => !openContractNodeKeys.has(service_node_pubkey)
+      ),
+    [hiddenContractsWithStakes, openContractNodeKeys]
   );
 
   const fromBeforeUpgrade = useContractsFromBeforeUpgrade(

@@ -7,6 +7,8 @@ import { RewardRatePoolAbi } from './RewardRatePool';
 import { SENTAbi } from './SENT';
 import { ServiceNodeContributionAbi } from './ServiceNodeContribution';
 import { ServiceNodeContributionFactoryAbi } from './ServiceNodeContributionFactory';
+import { ServiceNodeContributionFactoryLegacyAbi } from './ServiceNodeContributionFactoryLegacy';
+import { ServiceNodeContributionLegacyAbi } from './ServiceNodeContributionLegacy';
 import { ServiceNodeRewardsAbi } from './ServiceNodeRewards';
 import { SharedAbi } from './Shared';
 import { TestnetServiceNodeRewardsAbi } from './TestnetServiceNodeRewards';
@@ -19,6 +21,8 @@ export const Contracts = {
   Token: SENTAbi,
   ServiceNodeContribution: ServiceNodeContributionAbi,
   ServiceNodeContributionFactory: ServiceNodeContributionFactoryAbi,
+  ServiceNodeContributionLegacy: ServiceNodeContributionLegacyAbi,
+  ServiceNodeContributionFactoryLegacy: ServiceNodeContributionFactoryLegacyAbi,
   ServiceNodeRewards: ServiceNodeRewardsAbi,
   TestnetServiceNodeRewards: TestnetServiceNodeRewardsAbi,
   BN256G1: BN256G1Abi,
@@ -36,6 +40,8 @@ export {
   SENTAbi,
   ServiceNodeContributionAbi,
   ServiceNodeContributionFactoryAbi,
+  ServiceNodeContributionLegacyAbi,
+  ServiceNodeContributionFactoryLegacyAbi,
   ServiceNodeRewardsAbi,
   BN256G1Abi,
   BN256G2Abi,

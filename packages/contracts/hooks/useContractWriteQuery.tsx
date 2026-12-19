@@ -74,11 +74,14 @@ export function useContractWriteQuery<
   functionName,
   args,
   addressOverride,
+  enabled,
 }: {
   contract: T;
   args?: Args;
   functionName: FName;
   addressOverride?: Address | null;
+  /** False holds the fee estimate back, for a call that another one stands in for. */
+  enabled?: boolean;
 }): UseContractWrite<Args> {
   const { config, chainId } = useWallet();
   const [simulateEnabled, setSimulateEnabled] = useState<boolean>(false);
@@ -158,6 +161,7 @@ export function useContractWriteQuery<
     contract,
     functionName,
     args: contractArgs,
+    enabled,
   });
 
   const estimateContractWriteFee = getGasAmount;

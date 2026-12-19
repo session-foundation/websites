@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { Address } from 'viem';
 import { readContracts } from 'wagmi/actions';
 import { ServiceNodeContributionAbi } from '../abis';
-import { encodeAddBlsPubKeyArgs } from './ServiceNodeRewards';
+import { type Bls381Registration, encodeAddBls381PubKeyArgs } from './ServiceNodeRewards';
 import { type ContractWriteQueryProps, useContractWriteQuery } from './useContractWriteQuery';
 import { useStakingChainId } from './useStakingChainId';
 
@@ -66,6 +66,8 @@ export type UseResetUpdateAndContributeParams = {
   blsSignature: string;
   nodePubKey: Ed25519PublicKey;
   userSignature: string;
+  /** The keys the contract takes: only a contract from the upgraded factory is ever reused */
+  bls381?: Bls381Registration;
   fee: number;
   reservedContributors: Array<{ addr: Address; amount: bigint }>;
   autoStart: boolean;
@@ -76,14 +78,14 @@ export type UseResetUpdateAndContributeParams = {
 /**
  * Takes over an idle contribution contract of the operator's for a new registration: it resets the
  * contract, sets this node's keys and terms, and makes the operator's contribution, in one transaction.
- * The contract pulls `amount` of its token, so it needs that allowance first.
+ * The contract pulls `amount` of its token, so it needs that allowance first. Only contracts from the
+ * upgraded factory are reused (they have `TOKEN()`, see `pickReusableContract`), and those exist only
+ * after the switch to BLS12-381, so the call always takes the BLS12-381 keys.
  */
 export function useResetUpdateAndContribute({
   contractAddress,
-  blsPubKey,
-  blsSignature,
   nodePubKey,
-  userSignature,
+  bls381,
   fee,
   reservedContributors,
   autoStart,
@@ -92,16 +94,14 @@ export function useResetUpdateAndContribute({
 }: UseResetUpdateAndContributeParams): ContractWriteQueryProps & {
   resetUpdateAndContribute: () => void;
 } {
-  const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = useMemo(
-    () => encodeAddBlsPubKeyArgs({ blsPubKey, blsSignature, nodePubKey, userSignature, fee }),
-    [blsPubKey, blsSignature, nodePubKey, userSignature, fee]
-  );
-
-  const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
-    contract: 'ServiceNodeContribution',
-    functionName: 'resetUpdateAndContribute',
-    addressOverride: contractAddress,
-    args: [
+  const args = useMemo(() => {
+    if (!bls381) return undefined;
+    const { encodedBlsPubKey, encodedBlsSignature, encodedNodeParams } = encodeAddBls381PubKeyArgs({
+      bls381,
+      nodePubKey,
+      fee,
+    });
+    return [
       encodedBlsPubKey,
       encodedBlsSignature,
       encodedNodeParams,
@@ -110,7 +110,15 @@ export function useResetUpdateAndContribute({
       !autoStart,
       beneficiary,
       amount,
-    ],
+    ] as const;
+  }, [bls381, nodePubKey, fee, reservedContributors, autoStart, beneficiary, amount]);
+
+  const { simulateAndWriteContract, ...rest } = useContractWriteQuery({
+    contract: 'ServiceNodeContribution',
+    functionName: 'resetUpdateAndContribute',
+    addressOverride: contractAddress,
+    args,
+    enabled: !!args,
   });
 
   return { resetUpdateAndContribute: simulateAndWriteContract, ...rest };

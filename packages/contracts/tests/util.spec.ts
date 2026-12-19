@@ -1,4 +1,11 @@
-import { encodeRewardsBalances, formatSENT, parseSENT } from '../util';
+import {
+  encodeBls381PubKey,
+  encodeBls381Signature,
+  encodeRewardsBalances,
+  formatSENT,
+  getContractErrorName,
+  parseSENT,
+} from '../util';
 
 // #region - formatSENT
 
@@ -57,5 +64,73 @@ describe('encodeRewardsBalances', () => {
 
   test('is empty for no balances', () => {
     expect(encodeRewardsBalances([])).toBe('0x');
+  });
+});
+
+/** `count` bytes counting up from `start`, as hex: each 32-byte word is recognisable. */
+const countingBytes = (count: number, start = 0) =>
+  Array.from({ length: count }, (_, i) => ((start + i) % 256).toString(16).padStart(2, '0')).join('');
+
+describe('encodeBls381PubKey', () => {
+  test('cuts the 96 bytes into three contiguous 32-byte words', () => {
+    const key = countingBytes(96);
+    expect(encodeBls381PubKey(key)).toEqual([
+      `0x${key.slice(0, 64)}`,
+      `0x${key.slice(64, 128)}`,
+      `0x${key.slice(128, 192)}`,
+    ]);
+  });
+
+  test('takes the key with or without 0x, in either case', () => {
+    const key = countingBytes(96, 160);
+    expect(encodeBls381PubKey(`0x${key.toUpperCase()}`)).toEqual(encodeBls381PubKey(key));
+  });
+
+  test('refuses a key of another length, such as a 64-byte BN254 key', () => {
+    expect(() => encodeBls381PubKey(countingBytes(64))).toThrow();
+    expect(() => encodeBls381PubKey(countingBytes(97))).toThrow();
+  });
+
+  test('refuses a key that is not hex', () => {
+    expect(() => encodeBls381PubKey('zz'.repeat(96))).toThrow();
+  });
+});
+
+describe('encodeBls381Signature', () => {
+  test('cuts the 192 bytes into six contiguous 32-byte words', () => {
+    const signature = countingBytes(192);
+    expect(encodeBls381Signature(signature)).toEqual(
+      Array.from({ length: 6 }, (_, i) => `0x${signature.slice(i * 64, (i + 1) * 64)}`)
+    );
+  });
+
+  test('refuses a signature of another length, such as a 128-byte BN254 signature', () => {
+    expect(() => encodeBls381Signature(countingBytes(128))).toThrow();
+    expect(() => encodeBls381Signature(countingBytes(191))).toThrow();
+  });
+});
+
+describe('getContractErrorName', () => {
+  /** A revert whose selector viem couldn't decode with the called contract's ABI */
+  const revertWithSelector = (signature: string) =>
+    Object.assign(new Error('reverted'), {
+      name: 'ContractFunctionExecutionError',
+      cause: { name: 'ContractFunctionRevertedError', signature },
+    });
+
+  test('names a BLS12-381 library error, which no ABI lists', () => {
+    expect(getContractErrorName(revertWithSelector('0x4df45e2f'))).toBe('PairingFailed');
+  });
+
+  test('names an error of the upgraded rewards contract', () => {
+    // BLS381ModeActive()
+    expect(getContractErrorName(revertWithSelector('0x71859816'))).toBe('BLS381ModeActive');
+  });
+
+  test("names an error only today's contribution contract has", () => {
+    // OnlyOperatorIsAuthorised(address,address)
+    expect(getContractErrorName(revertWithSelector('0x21afccb1'))).toBe(
+      'OnlyOperatorIsAuthorised'
+    );
   });
 });
