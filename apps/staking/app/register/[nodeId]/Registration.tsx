@@ -135,6 +135,8 @@ type RegistrationContext = UseQueryParamsReturn<REGISTRATION_QUERY_PARAM> & {
   availableLanes: Array<StakingToken>;
   /** The new token the node will stake once the network takes it, while it does not yet */
   awaitedNewToken: StakingToken | undefined;
+  /** The contract is paused for its switch to BLS12-381, after which it takes the new token */
+  newTokenSwitching: boolean;
   /** The token the registration stakes */
   stakingToken: StakingToken | undefined;
   setLane: (lane: STAKING_LANE) => void;
@@ -200,7 +202,11 @@ function RegistrationProvider({
   const stakingTokens = useStakingTokens();
   const grandfathered = useGrandfathered(ed25519PubKey);
   const isGrandfathered = isGrandfatheredAt(grandfathered, Math.trunc(Date.now() / 1000));
-  const { networkTakesNewToken, status: networkStatus } = useNetworkTakesNewToken();
+  const {
+    networkTakesNewToken,
+    switching: newTokenSwitching,
+    status: networkStatus,
+  } = useNetworkTakesNewToken();
   const isLoadingStakingTokens =
     stakingTokens.isLoading ||
     (!!stakingTokens.newToken &&
@@ -535,6 +541,7 @@ function RegistrationProvider({
         setAcceptedNotice,
         availableLanes,
         awaitedNewToken,
+        newTokenSwitching,
         stakingToken,
         setLane,
         isLoadingStakingTokens,

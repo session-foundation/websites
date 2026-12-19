@@ -19,7 +19,6 @@ import { SENT_DECIMALS } from './constants';
 
 let errorsBySelector: Map<string, string> | undefined;
 
-// TODO(bls381-ui): the copy for these and the contracts' new errors (`general.error` in apps/staking/locales/en.json) is a plain placeholder.
 /**
  * The BLS12-381 library's errors, which no ABI lists: the EIP-2537 precompile that failed, such as
  * `PairingFailed` for a signature or key that is not a valid point.

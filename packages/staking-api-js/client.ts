@@ -1,6 +1,7 @@
 import type { Ed25519PublicKey } from '@session/util-crypto/keys';
 import type { Address } from 'viem';
 import type {
+  BlockRewardsResponse,
   BlsExitSignatureResponse,
   BlsRewardsResponse,
   BlsRewardsSignatureResponse,
@@ -165,6 +166,14 @@ export class SessionStakingClient {
       method: 'GET',
     };
     return await this.request<StakesResponse>(options);
+  }
+
+  public async getBlockRewards(): Promise<StakingBackendResponse<BlockRewardsResponse>> {
+    const options: RequestOptions = {
+      endpoint: '/block_rewards',
+      method: 'GET',
+    };
+    return await this.request<BlockRewardsResponse>(options);
   }
 
   public async getHardForkInfo(): Promise<StakingBackendResponse<HardForkInfoResponse>> {

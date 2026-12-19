@@ -215,9 +215,6 @@ export enum DYNAMIC_MODULE {
 const MEDIAN_GAS_PRICE_ARBITRUM_ONE_2024 = 67681024783n;
 const MEDIAN_GAS_PRICE_ARBITRUM_SEPOLIA_2024 = 1082870990n;
 
-/** The network's hard fork from which it takes stakes in the new token. */
-export const NEW_TOKEN_HARD_FORK = 23;
-
 export const HANDRAIL_THRESHOLD = {
   /** 0.5 SESH */
   CLAIM_REWARDS_AMOUNT: 500000000n,

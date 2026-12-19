@@ -11,6 +11,7 @@ import { getNodeRegistrationsForSnKey } from '@/lib/queries/getNodeRegistrations
 import { useStakingBackendBrowserClient } from '@/lib/staking-api-client';
 import { useStakes, useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
+import { useBls381Active } from '@session/contracts/hooks/ServiceNodeRewards';
 import { isEd25519PublicKey } from '@session/util-crypto/keys';
 import { safeTrySync, safeTrySyncWithFallback } from '@session/util-js/try';
 import { useTranslations } from 'next-intl';
@@ -34,6 +35,7 @@ export default function NodeRegistration({ nodeId }: { nodeId: string }) {
   } = useVesting();
 
   const dict = useTranslations('actionModules.registration.shared');
+  const { bls381Active, status: bls381Status } = useBls381Active();
 
   const { isLoading: isLoadingStakes } = useStakes();
 
@@ -136,15 +138,16 @@ export default function NodeRegistration({ nodeId }: { nodeId: string }) {
     }
   }, [handleRegistration, pathname]);
 
-  return isLoadingRegistrations || isLoadingStakes ? (
+  return isLoadingRegistrations || isLoadingStakes || bls381Status === 'pending' ? (
     <NodeRegistrationFormSkeleton />
+  ) : registration && bls381Active && !bls381 ? (
+    <span className="text-warning">{dict('needsBls381Keys')}</span>
   ) : registration ? (
     <Registration
       ed25519PubKey={registration.pubkey_ed25519}
       ed25519Signature={registration.sig_ed25519}
       blsKey={registration.pubkey_bls}
       blsSignature={registration.sig_bls}
-      // TODO(bls381-ui): after the switch a registration without BLS12-381 keys can't be submitted; say its oxend needs updating.
       bls381={bls381}
       preparedAt={new Date(registration.timestamp * 1000)}
     />
