@@ -297,7 +297,8 @@ function SeshReturnNotice({ node }: { node: Stake }) {
       {dictionary('seshReturn', {
         symbol: token.symbol,
         newSymbol: newToken.symbol,
-        window: formatLocalizedTimeFromSeconds(Number(windowSeconds)),
+        // Unpinned, date-fns rounds 45 days up to "2 months".
+        window: formatLocalizedTimeFromSeconds(Number(windowSeconds), { unit: 'day' }),
       })}
     </p>
   );
