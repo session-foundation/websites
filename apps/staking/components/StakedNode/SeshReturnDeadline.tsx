@@ -26,8 +26,8 @@ export function SeshReturnDeadline({ stake }: { stake: Stake }) {
   const dictionary = useTranslations('nodeCard.staked.leftSesh');
   const { activeAddress } = useUser();
   const { token } = useStakingToken(stake.staking_token);
-  const { newToken } = useStakingTokens();
-  const isSeshAfterUpgrade = !!newToken && token?.lane === STAKING_LANE.SESH;
+  const { fold } = useStakingTokens();
+  const isSeshAfterUpgrade = !!fold && token?.lane === STAKING_LANE.SESH;
   const grandfathered = useGrandfathered(stake.service_node_pubkey, {
     enabled: isSeshAfterUpgrade,
   });

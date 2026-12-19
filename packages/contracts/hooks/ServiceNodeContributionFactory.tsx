@@ -53,7 +53,7 @@ function useCreateOpenNodeCalls({
     // The contract takes `manualFinalize`, the inverse of `autoStart`
     const manualFinalize = !autoStart;
     const functionName =
-      lane === STAKING_LANE.NEW_TOKEN ? ('deployFOLD' as const) : ('deploySESH' as const);
+      lane === STAKING_LANE.FOLD ? ('deployFOLD' as const) : ('deploySESH' as const);
     // Until the switch is read, neither form is known to be the one the factory takes
     if (bls381Active === undefined) return { bls381Active, functionName };
     if (bls381Active) {

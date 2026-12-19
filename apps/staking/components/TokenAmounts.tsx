@@ -63,17 +63,17 @@ export function TokenAmountList({
   className?: string;
 }) {
   const dict = useTranslations('general');
-  const { sesh, newToken, isLoading: isLoadingOrder, isError: isOrderError } = useStakingTokens();
+  const { sesh, fold, isLoading: isLoadingOrder, isError: isOrderError } = useStakingTokens();
   const ordered = useMemo(() => {
     const rank = ({ token }: TokenAmount) => {
       const address = token.toLowerCase();
-      if (address === newToken?.address.toLowerCase()) return 0;
+      if (address === fold?.address.toLowerCase()) return 0;
       if (address === sesh?.address.toLowerCase()) return 1;
       return 2;
     };
     // A stable sort: tokens of the same rank keep their order.
     return [...amounts].sort((a, b) => rank(a) - rank(b));
-  }, [amounts, sesh, newToken]);
+  }, [amounts, sesh, fold]);
   const nonZero = ordered.filter(({ amount }) => amount > 0n);
   // All zero: the zero of the first token given, as the caller orders them (SESH for a SESH wallet).
   const all = nonZero.length ? nonZero : amounts.slice(0, 1);

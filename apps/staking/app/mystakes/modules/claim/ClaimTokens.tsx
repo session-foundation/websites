@@ -82,9 +82,9 @@ function useClaimFromSignature(address: Address, claimData: BlsRewardsSignatureR
       claimData.rewards.balances?.map(({ token, amount }) => ({ token: token as Address, amount })),
     [claimData]
   );
-  const { newToken, isLoading: isLoadingTokens } = useStakingTokens();
+  const { fold, isLoading: isLoadingTokens } = useStakingTokens();
   // From the hard fork the network signs every token's balance, which only the upgraded contract takes.
-  const awaitingUpgrade = !!signedBalances && !isLoadingTokens && !newToken;
+  const awaitingUpgrade = !!signedBalances && !isLoadingTokens && !fold;
 
   const formattedTokensUnclaimed = useFormattedTokenAmounts(
     byToken.map(({ token, unclaimed }) => ({ token, amount: unclaimed })),

@@ -7,7 +7,7 @@ import { useStakingChainId } from '@session/contracts/hooks/useStakingChainId';
  * to BLS12-381, as a new token stake needs a node's BLS12-381 key. Undefined until the contract has
  * answered. `switching` is true while the contract is paused before the switch.
  */
-export function useNetworkTakesNewToken() {
+export function useNetworkTakesFold() {
   const stakingChainId = useStakingChainId();
   const { bls381Active, status } = useBls381Active();
   const { data: paused } = useContractReadQuery({
@@ -16,7 +16,7 @@ export function useNetworkTakesNewToken() {
     chainIdOverride: stakingChainId,
   });
   return {
-    networkTakesNewToken: bls381Active,
+    networkTakesFold: bls381Active,
     switching: bls381Active === false && paused === true,
     status,
   };

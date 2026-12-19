@@ -280,16 +280,16 @@ export function ClaimTokenRows({
     read.current.tokens.add(token);
     if (read.current.tokens.size === balances.length) onRefreshed(claim);
   };
-  const { sesh, newToken } = useStakingTokens();
+  const { sesh, fold } = useStakingTokens();
   const ordered = useMemo(() => {
     const rank = ({ token }: Balance) => {
       const address = token.toLowerCase();
-      if (address === newToken?.address.toLowerCase()) return 0;
+      if (address === fold?.address.toLowerCase()) return 0;
       if (address === sesh?.address.toLowerCase()) return 1;
       return 2;
     };
     return [...balances].sort((a, b) => rank(a) - rank(b));
-  }, [balances, sesh, newToken]);
+  }, [balances, sesh, fold]);
   const row = ({ token, amount }: Balance) => (
     <ClaimTokenRow
       key={token}

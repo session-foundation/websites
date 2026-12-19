@@ -118,8 +118,8 @@ const NodeRegistrationCard = forwardRef<
 /** After the upgrade, a node that left SESH can be registered in SESH again until its window ends. */
 function SeshWindow({ pubKey }: { pubKey: Registration['pubkey_ed25519'] }) {
   const dictionary = useTranslations('nodeCard.pending');
-  const { sesh, newToken } = useStakingTokens();
-  const grandfathered = useGrandfathered(pubKey, { enabled: !!newToken });
+  const { sesh, fold } = useStakingTokens();
+  const grandfathered = useGrandfathered(pubKey, { enabled: !!fold });
   const expiry = grandfathered.expiry === GRANDFATHERED_STAKED ? undefined : grandfathered.expiry;
   const deadline = useMemo(
     () => (expiry !== undefined ? new Date(Number(expiry) * 1000) : null),
@@ -129,7 +129,7 @@ function SeshWindow({ pubKey }: { pubKey: Registration['pubkey_ed25519'] }) {
   if (
     !deadline ||
     !sesh ||
-    !newToken ||
+    !fold ||
     !isGrandfatheredAt(grandfathered, Math.trunc(Date.now() / 1000))
   ) {
     return null;

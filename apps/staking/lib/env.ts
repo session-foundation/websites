@@ -19,7 +19,7 @@ export const NEXT_PUBLIC_RPC_BATCH_ETH = process.env.NEXT_PUBLIC_RPC_BATCH_ETH =
 
 export const NEXT_PUBLIC_PRICE_TOKEN = process.env.NEXT_PUBLIC_PRICE_TOKEN!;
 /** The new token's price id, as for NEXT_PUBLIC_PRICE_TOKEN: its price is offered once set. */
-export const NEXT_PUBLIC_PRICE_TOKEN_NEW = process.env.NEXT_PUBLIC_PRICE_TOKEN_NEW;
+export const NEXT_PUBLIC_PRICE_TOKEN_FOLD = process.env.NEXT_PUBLIC_PRICE_TOKEN_FOLD;
 if (!NEXT_PUBLIC_PRICE_TOKEN) {
   throw new Error('NEXT_PUBLIC_PRICE_TOKEN is required');
 }
@@ -37,7 +37,7 @@ export const NEXT_PUBLIC_RPC_URL_DEVNET = process.env.NEXT_PUBLIC_RPC_URL_DEVNET
 export const NEXT_PUBLIC_TESTNET = process.env.NEXT_PUBLIC_TESTNET === 'true' || NEXT_PUBLIC_DEVNET;
 
 /** Where to swap SESH for the new token: an outside service, not run by the Session Technology Foundation. */
-export const NEXT_PUBLIC_NEW_TOKEN_SWAP_URL = process.env.NEXT_PUBLIC_NEW_TOKEN_SWAP_URL;
+export const NEXT_PUBLIC_FOLD_SWAP_URL = process.env.NEXT_PUBLIC_FOLD_SWAP_URL;
 
 export const isProduction = isProductionEnv();
 

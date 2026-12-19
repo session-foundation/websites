@@ -377,7 +377,7 @@ function useAddBlsPubKeyCall({
       return { functionName: 'addBLSPublicKey' as const, args: undefined };
     if (bls381Active) {
       const functionName =
-        lane === STAKING_LANE.NEW_TOKEN
+        lane === STAKING_LANE.FOLD
           ? ('addBLSPublicKeyFOLD' as const)
           : ('addBLSPublicKeySESH' as const);
       if (!bls381) return { functionName, args: undefined };
@@ -625,13 +625,13 @@ function useLegacyClaimLimit({ enabled }: { enabled?: boolean }) {
  * Before the upgrade only SESH has a limit.
  */
 export function useClaimCycleDetails({ enabled, token }: { enabled?: boolean; token: Address }) {
-  const { sesh, newToken, isLoading: isLoadingTokens } = useStakingTokens();
-  const isBeforeUpgrade = !isLoadingTokens && !newToken;
+  const { sesh, fold, isLoading: isLoadingTokens } = useStakingTokens();
+  const isBeforeUpgrade = !isLoadingTokens && !fold;
   const isLegacySesh = isBeforeUpgrade && sesh?.address.toLowerCase() === token.toLowerCase();
 
   const claimCycleHook = useClaimCycle({ enabled });
   const chainOffset = useChainClockOffset({ enabled });
-  const limitsHook = useClaimLimits({ token, enabled: enabled && !!newToken });
+  const limitsHook = useClaimLimits({ token, enabled: enabled && !!fold });
   const legacyHook = useLegacyClaimLimit({ enabled: enabled && isLegacySesh });
 
   // Before the upgrade only SESH has a limit. The legacy read is one query whatever the token asked

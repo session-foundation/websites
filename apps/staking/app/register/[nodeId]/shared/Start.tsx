@@ -51,15 +51,15 @@ export function StartTab() {
     setStartData,
     mode,
     availableLanes,
-    awaitedNewToken,
-    newTokenSwitching,
+    awaitedFold,
+    foldSwitching,
     stakingToken,
     setLane,
     isLoadingStakingTokens,
     isStakingTokensError,
     grandfathered,
   } = useRegistrationWizard();
-  const newToken = availableLanes.find(({ lane }) => lane === STAKING_LANE.NEW_TOKEN);
+  const fold = availableLanes.find(({ lane }) => lane === STAKING_LANE.FOLD);
   const sesh = availableLanes.find(({ lane }) => lane === STAKING_LANE.SESH);
   const noLane = !isLoadingStakingTokens && availableLanes.length === 0;
   const stakeAmounts = stakingToken
@@ -120,7 +120,7 @@ export function StartTab() {
     <Form {...form}>
       <form className="flex w-full flex-col gap-6" onSubmit={form.handleSubmit(setStartData)}>
         {isStakingTokensError ? <StakingTokenError /> : null}
-        {grandfathered && sesh && newToken ? (
+        {grandfathered && sesh && fold ? (
           <div className="flex flex-col items-start gap-3">
             <span className="font-semibold">{dict('start.chooseToken.title')}</span>
             <RadioGroup
@@ -128,7 +128,7 @@ export function StartTab() {
               onValueChange={(lane) => setLane(lane as STAKING_LANE)}
               className="flex flex-col gap-3"
             >
-              {[sesh, newToken].map((token) => (
+              {[sesh, fold].map((token) => (
                 <div key={token.lane} className="flex items-center gap-2">
                   <RadioGroupItem
                     id={`registration-token-${token.lane}`}
@@ -136,7 +136,7 @@ export function StartTab() {
                     data-testid={
                       token.lane === STAKING_LANE.SESH
                         ? RadioDataTestId.Registration_Start_Radio_Token_Sesh
-                        : RadioDataTestId.Registration_Start_Radio_Token_New
+                        : RadioDataTestId.Registration_Start_Radio_Token_Fold
                     }
                   />
                   <label
@@ -155,18 +155,18 @@ export function StartTab() {
               expiry={grandfathered.expiry}
               beneficiary={grandfathered.beneficiary}
               symbol={sesh.symbol}
-              newSymbol={newToken.symbol}
+              newSymbol={fold.symbol}
             />
           </div>
-        ) : newToken ? (
+        ) : fold ? (
           <span className="text-session-text-secondary text-sm">
-            {dict.rich('start.chooseToken.newTokenOnly', {
-              symbol: newToken.symbol,
+            {dict.rich('start.chooseToken.foldOnly', {
+              symbol: fold.symbol,
               b: (chunks) => <b>{chunks}</b>,
             })}
           </span>
         ) : noLane ? (
-          <NoStakingLane awaitedNewToken={awaitedNewToken} switching={newTokenSwitching} />
+          <NoStakingLane awaitedFold={awaitedFold} switching={foldSwitching} />
         ) : null}
         <div className="flex flex-col gap-4">
           {!soloDisabled ? (

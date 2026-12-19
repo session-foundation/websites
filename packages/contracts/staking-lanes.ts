@@ -4,7 +4,7 @@ import type { Address } from 'viem';
 /** SESH, or the token nodes stake once the rewards contract has one (FOLD). */
 export enum STAKING_LANE {
   SESH = 'sesh',
-  NEW_TOKEN = 'newToken',
+  FOLD = 'fold',
 }
 
 export type StakingToken = {
@@ -50,21 +50,21 @@ export function seshContractRegistrableAt(
  */
 export function stakingLanesFor({
   sesh,
-  newToken,
+  fold,
   isGrandfathered,
   isVesting,
-  networkTakesNewToken,
+  networkTakesFold,
 }: {
   sesh?: StakingToken;
-  newToken?: StakingToken;
+  fold?: StakingToken;
   isGrandfathered: boolean;
   isVesting: boolean;
   /** The network ignores a stake in the new token made before its hard fork, for good. */
-  networkTakesNewToken: boolean;
+  networkTakesFold: boolean;
 }): Array<StakingToken> {
-  if (!newToken) return sesh ? [sesh] : [];
+  if (!fold) return sesh ? [sesh] : [];
   const seshLane = sesh && isGrandfathered ? [sesh] : [];
-  return isVesting || !networkTakesNewToken ? seshLane : [...seshLane, newToken];
+  return isVesting || !networkTakesFold ? seshLane : [...seshLane, fold];
 }
 
 /** An amount of a token, with its symbol: `25,000 SESH`, `16,000 FOLD`, `0.77 USDC`. */
@@ -80,13 +80,13 @@ export const formatTokenBigInt = (
  * tokens are loading or for an address that is neither.
  */
 export function stakingTokenFor(
-  { sesh, newToken }: { sesh?: StakingToken; newToken?: StakingToken },
+  { sesh, fold }: { sesh?: StakingToken; fold?: StakingToken },
   address?: Address | null
 ): StakingToken | undefined {
   if (!address) return sesh;
   const lower = address.toLowerCase();
   if (sesh && sesh.address.toLowerCase() === lower) return sesh;
-  if (newToken && newToken.address.toLowerCase() === lower) return newToken;
+  if (fold && fold.address.toLowerCase() === lower) return fold;
   return undefined;
 }
 

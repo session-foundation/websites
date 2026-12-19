@@ -150,7 +150,7 @@ export enum ButtonDataTestId {
   My_Stakes_Settings = 'button:stake-manage-stake-settings',
   Closed_By_Upgrade_Action = 'button:closed-by-upgrade-action',
   Price_Token_Sesh = 'button:price-token-sesh',
-  Price_Token_New = 'button:price-token-new',
+  Price_Token_Fold = 'button:price-token-fold',
   My_Stakes_Token_Filter_All = 'button:my-stakes-token-filter-all',
   My_Stakes_Token_Filter_Sesh = 'button:my-stakes-token-filter-sesh',
   My_Stakes_Token_Filter_New = 'button:my-stakes-token-filter-new',
@@ -178,7 +178,7 @@ export enum RadioDataTestId {
   Registration_Start_Radio_Express = 'radio:registration-start-radio-express',
   Registration_Start_Radio_Guided = 'radio:registration-start-radio-guided',
   Registration_Start_Radio_Token_Sesh = 'radio:registration-start-radio-token-sesh',
-  Registration_Start_Radio_Token_New = 'radio:registration-start-radio-token-new',
+  Registration_Start_Radio_Token_Fold = 'radio:registration-start-radio-token-fold',
 }
 
 export enum CheckboxDataTestId {
@@ -198,7 +198,7 @@ export enum SpecialDataTestId {
   Stake_Refunded_Not_Grandfathered = 'special:stake-refunded-not-grandfathered',
   Sesh_Return_Deadline = 'special:sesh-return-deadline',
   Request_Exit_Sesh_Return = 'special:request-exit-sesh-return',
-  Get_New_Token_Note = 'special:get-new-token-note',
+  Get_Fold_Note = 'special:get-fold-note',
   Wallet_Sheet_Also_Held = 'special:wallet-sheet-also-held',
   Registration_Grandfathering_Deadline = 'special:registration-grandfathering-deadline',
   Registration_Card_Sesh_Window = 'special:registration-card-sesh-window',

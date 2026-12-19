@@ -639,7 +639,7 @@
         "chooseToken": {
           "title": "Which token do you want to stake?",
           "grandfathered": "This node can stake <b>{symbol}</b> for <b>{remaining}</b> more (until {deadline}), with <address>{beneficiary}</address> as the rewards address. A <b>{symbol}</b> contract that fills after that refunds every contributor and registers nothing. Otherwise the node stakes <b>{newSymbol}</b>.",
-          "newTokenOnly": "New nodes stake <b>{symbol}</b>.",
+          "foldOnly": "New nodes stake <b>{symbol}</b>.",
           "noLane": "Vesting contracts stake <b>{symbol}</b>, which this node can no longer stake.",
           "noLaneBeforeFork": "New nodes will stake <b>{symbol}</b>, which the network takes from its upgrade. This node can be registered once the network has upgraded.",
           "noLaneWhileSwitching": "New nodes will stake <b>{symbol}</b>. The staking contract is paused while it is upgraded to take it: this node can be registered once the upgrade is done.",
@@ -884,7 +884,7 @@
         "success": "Successfully staked {amount} {tokenSymbol}."
       }
     },
-    "getNewToken": {
+    "getFold": {
       "withLink": "Need {symbol}? You can swap SESH for {symbol} at <link>this swap</link>. It is optional, and not run by the Session Technology Foundation.",
       "withoutLink": "Need {symbol}? You can swap SESH for {symbol} on an outside swap. It is optional, and not run by the Session Technology Foundation."
     }
