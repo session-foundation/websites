@@ -16,6 +16,10 @@ import type { Stake } from '@session/staking-api-js/schema';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
+const DAY_MS = 86_400_000;
+// date-fns rounds 45 days up to "2 months"; days only from a day left, or the last hours read "0 days".
+const IN_DAYS = { unit: 'day' } as const;
+
 /**
  * On a SESH node that has left: how long it may still come back in SESH, for its operator and for the
  * rewards address the contract keeps the window for (the operator's beneficiary, which can be another
@@ -37,7 +41,10 @@ export function SeshReturnDeadline({ stake }: { stake: Stake }) {
     () => (expiry !== undefined ? new Date(Number(expiry) * 1000) : null),
     [expiry]
   );
-  const remaining = useRelativeTime(deadline);
+  const remaining = useRelativeTime(
+    deadline,
+    deadline && deadline.getTime() - Date.now() >= DAY_MS ? IN_DAYS : undefined
+  );
 
   if (
     !deadline ||
