@@ -1,7 +1,7 @@
 'use client';
 
 import { walletSheetVestingTab } from '@/components/Vesting/WalletSheetVestingTab';
-import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
+import { useNetworkTakesFold } from '@/hooks/useNetworkTakesFold';
 import { customSettings } from '@/lib/constants';
 import { useVesting } from '@/providers/vesting-provider';
 import { SpecialDataTestId } from '@/testing/data-test-ids';
@@ -21,32 +21,32 @@ import { useEffect } from 'react';
  * Once the network takes the new token, the sheet's balance is that token, as in the header. Returns
  * the wallet's SESH balance to show beside it then, if it holds any and is on the staking chain.
  */
-function useNewTokenSheetBalance() {
-  const { sesh, newToken } = useStakingTokens();
-  const { networkTakesNewToken } = useNetworkTakesNewToken();
-  const showNewToken = !!newToken && networkTakesNewToken === true;
+function useFoldSheetBalance() {
+  const { sesh, fold } = useStakingTokens();
+  const { networkTakesFold } = useNetworkTakesFold();
+  const showFold = !!fold && networkTakesFold === true;
   const setPrimaryToken = useSetWalletSheetPrimaryToken();
-  const newTokenAddress = showNewToken ? newToken.address : undefined;
-  const newTokenSymbol = newToken?.symbol;
+  const foldAddress = showFold ? fold.address : undefined;
+  const foldSymbol = fold?.symbol;
 
   useEffect(() => {
-    if (!newTokenAddress || !newTokenSymbol) return;
+    if (!foldAddress || !foldSymbol) return;
     setPrimaryToken({
-      address: newTokenAddress,
-      name: newTokenSymbol,
-      symbol: newTokenSymbol,
+      address: foldAddress,
+      name: foldSymbol,
+      symbol: foldSymbol,
       // Absolute: the wallet app fetches it itself when the token is added to it.
       iconSrc: `${window.location.origin}/images/fold_logo.svg`,
     });
     return () => setPrimaryToken(null);
-  }, [newTokenAddress, newTokenSymbol, setPrimaryToken]);
+  }, [foldAddress, foldSymbol, setPrimaryToken]);
 
   // The sheet shows the new token only on the staking chain; elsewhere its balance is another row.
   const { chainId } = useWallet();
   const stakingChainId = useStakingChainId();
   const onStakingChain = chainId === stakingChainId;
-  const { balance: seshBalance } = useTokenBalance(showNewToken ? sesh?.address : undefined);
-  return showNewToken && onStakingChain && sesh && seshBalance
+  const { balance: seshBalance } = useTokenBalance(showFold ? sesh?.address : undefined);
+  return showFold && onStakingChain && sesh && seshBalance
     ? formatTokenBigInt(seshBalance, sesh)
     : null;
 }
@@ -67,7 +67,7 @@ function AlsoHeldLine({ amount }: { amount: string }) {
 
 export function WalletUserSheet() {
   const { contracts } = useVesting();
-  const seshAlsoHeld = useNewTokenSheetBalance();
+  const seshAlsoHeld = useFoldSheetBalance();
   return (
     <WalletUserSheetUI
       customTabs={[walletSheetVestingTab]}

@@ -1,6 +1,6 @@
 import { useVestingUnstakedBalance } from '@/app/vested-stakes/modules/VestingUnstakedBalanceModule';
 import { ActionModuleTooltip } from '@/components/ActionModule';
-import { GetNewTokenNote } from '@/components/GetNewTokenNote';
+import { GetFoldNote } from '@/components/GetFoldNote';
 import { type DecimalDelimiter, useDecimalDelimiter } from '@/lib/locale-client';
 import { useActiveVestingContract } from '@/providers/vesting-provider';
 import type { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
@@ -329,8 +329,8 @@ export const StakeAmountField = forwardRef<HTMLInputElement, StakeAmountFieldPro
         </FormControl>
         <FormMessage />
         {/* The amount starts at the balance, so a wallet under the minimum never types more than it has. */}
-        {token.lane === STAKING_LANE.NEW_TOKEN && (isOverBalance || isMinimumOverBalance) ? (
-          <GetNewTokenNote symbol={token.symbol} />
+        {token.lane === STAKING_LANE.FOLD && (isOverBalance || isMinimumOverBalance) ? (
+          <GetFoldNote symbol={token.symbol} />
         ) : null}
       </FormItem>
     );

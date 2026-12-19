@@ -7,7 +7,7 @@ import type { Address } from 'viem';
 /** Each kind of token's label colours: SESH in Session green, the new token in its own brand colours. */
 const TOKEN_LABEL_COLOURS = {
   sesh: 'border border-session-green/40 bg-[#0d2a1e] text-session-green',
-  newToken: 'bg-[#d9fce8] text-[#3a5e3c]',
+  fold: 'bg-[#d9fce8] text-[#3a5e3c]',
   other: 'bg-[#2775ca] text-white',
 } as const;
 
@@ -15,12 +15,12 @@ const sameAddress = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() ==
 
 /** A token's symbol as a coloured label. */
 export function TokenLabel({ token, className }: { token: Address; className?: string }) {
-  const { sesh, newToken } = useStakingTokens();
+  const { sesh, fold } = useStakingTokens();
   const info = useTokenInfo(token);
   const kind = sameAddress(token, sesh?.address)
     ? 'sesh'
-    : sameAddress(token, newToken?.address)
-      ? 'newToken'
+    : sameAddress(token, fold?.address)
+      ? 'fold'
       : 'other';
   return (
     <span

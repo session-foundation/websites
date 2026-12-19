@@ -389,8 +389,8 @@ function NoNodes() {
 /** The wallet has no stake in the token the list is filtered on: it may well have some in the other. */
 function NoNodesForToken({ token }: { token: Address }) {
   const dictionary = useTranslations('modules.stakedNodes');
-  const { sesh, newToken } = useStakingTokens();
-  const symbol = [sesh, newToken].find((t) => sameAddress(t?.address, token))?.symbol;
+  const { sesh, fold } = useStakingTokens();
+  const symbol = [sesh, fold].find((t) => sameAddress(t?.address, token))?.symbol;
   return (
     <ModuleGridInfoContent>
       <p data-testid={SpecialDataTestId.My_Stakes_No_Stakes_For_Token}>
@@ -406,8 +406,8 @@ function StakingTokenFilter({
   onChange,
 }: { value: Address | null; onChange: (token: Address | null) => void }) {
   const dictionary = useTranslations('modules.stakedNodes');
-  const { sesh, newToken } = useStakingTokens();
-  if (!sesh || !newToken) return null;
+  const { sesh, fold } = useStakingTokens();
+  if (!sesh || !fold) return null;
   return (
     <SegmentedToggle
       compact
@@ -426,8 +426,8 @@ function StakingTokenFilter({
           testId: ButtonDataTestId.My_Stakes_Token_Filter_Sesh,
         },
         {
-          value: newToken.address,
-          label: newToken.symbol,
+          value: fold.address,
+          label: fold.symbol,
           testId: ButtonDataTestId.My_Stakes_Token_Filter_New,
         },
       ]}

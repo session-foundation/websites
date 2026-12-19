@@ -16,7 +16,7 @@ const sesh: StakingToken = {
   requirement: 25_000n * 10n ** 9n,
 };
 const fold: StakingToken = {
-  lane: STAKING_LANE.NEW_TOKEN,
+  lane: STAKING_LANE.FOLD,
   address: '0x0000000000000000000000000000000000000002',
   symbol: 'FOLD',
   decimals: 18,
@@ -25,26 +25,26 @@ const fold: StakingToken = {
 const beneficiary = '0x0000000000000000000000000000000000000003';
 
 describe('stakingLanesFor', () => {
-  const lanes = (node: { newToken?: typeof fold; isGrandfathered: boolean; isVesting?: boolean; networkTakesNewToken?: boolean }) =>
-    stakingLanesFor({ sesh, isVesting: false, networkTakesNewToken: true, ...node });
+  const lanes = (node: { fold?: typeof fold; isGrandfathered: boolean; isVesting?: boolean; networkTakesFold?: boolean }) =>
+    stakingLanesFor({ sesh, isVesting: false, networkTakesFold: true, ...node });
 
   test('before the upgrade, every node stakes SESH', () => {
-    expect(lanes({ isGrandfathered: false, networkTakesNewToken: false })).toEqual([sesh]);
+    expect(lanes({ isGrandfathered: false, networkTakesFold: false })).toEqual([sesh]);
   });
 
   test('after it, a grandfathered node chooses, and any other stakes the new token', () => {
-    expect(lanes({ newToken: fold, isGrandfathered: true })).toEqual([sesh, fold]);
-    expect(lanes({ newToken: fold, isGrandfathered: false })).toEqual([fold]);
+    expect(lanes({ fold: fold, isGrandfathered: true })).toEqual([sesh, fold]);
+    expect(lanes({ fold: fold, isGrandfathered: false })).toEqual([fold]);
   });
 
   test('a vesting contract stakes SESH, so only for a grandfathered node', () => {
-    expect(lanes({ newToken: fold, isGrandfathered: true, isVesting: true })).toEqual([sesh]);
-    expect(lanes({ newToken: fold, isGrandfathered: false, isVesting: true })).toEqual([]);
+    expect(lanes({ fold: fold, isGrandfathered: true, isVesting: true })).toEqual([sesh]);
+    expect(lanes({ fold: fold, isGrandfathered: false, isVesting: true })).toEqual([]);
   });
 
   test('until the network takes the new token, only a grandfathered node can stake, in SESH', () => {
-    expect(lanes({ newToken: fold, isGrandfathered: true, networkTakesNewToken: false })).toEqual([sesh]);
-    expect(lanes({ newToken: fold, isGrandfathered: false, networkTakesNewToken: false })).toEqual([]);
+    expect(lanes({ fold: fold, isGrandfathered: true, networkTakesFold: false })).toEqual([sesh]);
+    expect(lanes({ fold: fold, isGrandfathered: false, networkTakesFold: false })).toEqual([]);
   });
 });
 
@@ -76,12 +76,12 @@ describe('minimumOperatorStake', () => {
 
 describe('stakingTokenFor', () => {
   test('finds the token by address, whatever its case', () => {
-    expect(stakingTokenFor({ sesh, newToken: fold }, fold.address)).toBe(fold);
-    expect(stakingTokenFor({ sesh, newToken: fold }, '0x00000000000000000000000000000000000000AA')).toBe(sesh);
+    expect(stakingTokenFor({ sesh, fold: fold }, fold.address)).toBe(fold);
+    expect(stakingTokenFor({ sesh, fold: fold }, '0x00000000000000000000000000000000000000AA')).toBe(sesh);
   });
 
   test('no address is SESH, and an unknown one is undefined', () => {
-    expect(stakingTokenFor({ sesh, newToken: fold }, null)).toBe(sesh);
+    expect(stakingTokenFor({ sesh, fold: fold }, null)).toBe(sesh);
     expect(stakingTokenFor({ sesh }, fold.address)).toBeUndefined();
   });
 });

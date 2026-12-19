@@ -7,7 +7,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from '@session/ui/lib/re
 
 import { SegmentedToggle } from '@/components/SegmentedToggle';
 import { BACKEND, PREFERENCE } from '@/lib/constants';
-import { NEXT_PUBLIC_PRICE_TOKEN, NEXT_PUBLIC_PRICE_TOKEN_NEW } from '@/lib/env';
+import { NEXT_PUBLIC_PRICE_TOKEN, NEXT_PUBLIC_PRICE_TOKEN_FOLD } from '@/lib/env';
 import { formatDate, formatUSD } from '@/lib/locale-client';
 import { ButtonDataTestId } from '@/testing/data-test-ids';
 import { useStakingTokens } from '@session/contracts/hooks/StakingTokens';
@@ -62,16 +62,14 @@ const formatPriceDateShort = (unixSeconds: number) =>
 export default function PriceModule() {
   const dictionary = useTranslations('modules.price');
   const titleFormat = useTranslations('modules.title');
-  const { sesh, newToken } = useStakingTokens();
-  const [showNewToken, setShowNewToken] = useState(false);
-  const canShowNewToken = !!NEXT_PUBLIC_PRICE_TOKEN_NEW && !!newToken;
-  const isNewToken = canShowNewToken && showNewToken;
-  const title = dictionary('title', isNewToken ? { tokenSymbol: newToken.symbol } : undefined);
+  const { sesh, fold } = useStakingTokens();
+  const [showFold, setShowFold] = useState(false);
+  const canShowFold = !!NEXT_PUBLIC_PRICE_TOKEN_FOLD && !!fold;
+  const isFold = canShowFold && showFold;
+  const title = dictionary('title', isFold ? { tokenSymbol: fold.symbol } : undefined);
 
   const { data } = useHistoricalPriceQuery(
-    isNewToken && NEXT_PUBLIC_PRICE_TOKEN_NEW
-      ? NEXT_PUBLIC_PRICE_TOKEN_NEW
-      : NEXT_PUBLIC_PRICE_TOKEN
+    isFold && NEXT_PUBLIC_PRICE_TOKEN_FOLD ? NEXT_PUBLIC_PRICE_TOKEN_FOLD : NEXT_PUBLIC_PRICE_TOKEN
   );
 
   const price = data?.length ? data[data.length - 1] : undefined;
@@ -105,15 +103,15 @@ export default function PriceModule() {
         <ModuleTitle className="p-4">
           {titleFormat('format', { title })} {usdFormatted}
         </ModuleTitle>
-        {canShowNewToken && sesh ? (
+        {canShowFold && sesh ? (
           <SegmentedToggle
             className="mx-4 w-max"
             label={dictionary('tokenLabel')}
-            value={isNewToken}
-            onChange={setShowNewToken}
+            value={isFold}
+            onChange={setShowFold}
             options={[
               { value: false, label: sesh.symbol, testId: ButtonDataTestId.Price_Token_Sesh },
-              { value: true, label: newToken.symbol, testId: ButtonDataTestId.Price_Token_New },
+              { value: true, label: fold.symbol, testId: ButtonDataTestId.Price_Token_Fold },
             ]}
           />
         ) : null}

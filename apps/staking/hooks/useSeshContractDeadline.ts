@@ -15,8 +15,8 @@ import { useMemo } from 'react';
  * or once it can no longer register its node.
  */
 export function useSeshContractDeadline(contract: ContributionContract, token?: StakingToken) {
-  const { newToken } = useStakingTokens();
-  const isSesh = !!newToken && token?.lane === STAKING_LANE.SESH;
+  const { fold } = useStakingTokens();
+  const isSesh = !!fold && token?.lane === STAKING_LANE.SESH;
   const [entry] = useGrandfatheredEntries([contract.service_node_pubkey], { enabled: isSesh });
   const { beneficiary, expiry } = entry ?? {};
   const operatorBeneficiary = contract.contributors[0]?.beneficiary_address;

@@ -8,7 +8,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { NodesListSkeleton } from '@/components/NodesListModule';
 import { OpenNodeCard } from '@/components/OpenNodeCard';
 import { useDisplayStatusBar } from '@/components/StatusBar';
-import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
+import { useNetworkTakesFold } from '@/hooks/useNetworkTakesFold';
 import { useOpenContributorContracts } from '@/hooks/useOpenContributorContracts';
 import { PREFERENCE, SESH_CONTRACTS_MIN_BALANCE, SOCIALS, URL } from '@/lib/constants';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
@@ -80,7 +80,7 @@ export default function OpenNodes() {
   );
 
   const stakingTokens = useStakingTokens();
-  const { networkTakesNewToken } = useNetworkTakesNewToken();
+  const { networkTakesFold } = useNetworkTakesFold();
   const contractTokens = useContributionContractTokens(
     useMemo(() => contracts.map(({ address }) => address as Address), [contracts])
   );
@@ -100,20 +100,19 @@ export default function OpenNodes() {
     (contract: { address: string; service_node_pubkey: string }) => {
       const takes = contractTokens.get(contract.address.toLowerCase())?.toLowerCase();
       if (!takes) return false;
-      if (takes === stakingTokens.newToken?.address.toLowerCase())
-        return networkTakesNewToken === false;
+      if (takes === stakingTokens.fold?.address.toLowerCase()) return networkTakesFold === false;
       return (
         takes === stakingTokens.sesh?.address.toLowerCase() &&
         pastSeshWindow.has(contract.service_node_pubkey)
       );
     },
-    [contractTokens, stakingTokens, networkTakesNewToken, pastSeshWindow]
+    [contractTokens, stakingTokens, networkTakesFold, pastSeshWindow]
   );
 
   // After the upgrade, SESH contracts are listed only to a wallet or vesting contract holding enough
   // SESH to stake in one; a stake or a slot it already has in a contract still lists that contract.
   const { balance: seshBalance, status: seshBalanceStatus } = useTokenBalance(
-    stakingTokens.newToken ? stakingTokens.sesh?.address : undefined,
+    stakingTokens.fold ? stakingTokens.sesh?.address : undefined,
     activeAddress
   );
   // A balance that can't be read lists them: hiding them would look like nothing to stake in.
@@ -125,7 +124,7 @@ export default function OpenNodes() {
   }, [stakingTokens, seshBalance, seshBalanceStatus, activeAddress]);
   const hiddenForSeshBalance = useCallback(
     (contract: { address: string }) => {
-      if (!stakingTokens.newToken || holdsEnoughSesh) return false;
+      if (!stakingTokens.fold || holdsEnoughSesh) return false;
       const takes = contractTokens.get(contract.address.toLowerCase())?.toLowerCase();
       return !!takes && takes === stakingTokens.sesh?.address.toLowerCase();
     },

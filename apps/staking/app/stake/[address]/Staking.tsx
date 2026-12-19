@@ -8,7 +8,7 @@ import { useIsClosedByUpgrade } from '@/components/StakedNode/ClosedByUpgrade';
 import { StakingTokenGate, useGatedToken } from '@/components/StakingTokenGate';
 import { getReadyContracts } from '@/hooks/parseContracts';
 import { useIsPastSeshWindow } from '@/hooks/useIsPastSeshWindow';
-import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
+import { useNetworkTakesFold } from '@/hooks/useNetworkTakesFold';
 import { useSeshContractDeadline } from '@/hooks/useSeshContractDeadline';
 import { formatDate } from '@/lib/locale-client';
 import { getContributionContracts } from '@/lib/queries/getContributionContracts';
@@ -106,9 +106,9 @@ function NewStakeUnlessClosed({
   const token = useGatedToken();
   const pastSeshWindow = useIsPastSeshWindow(contract, token);
   const seshDeadline = useSeshContractDeadline(contract, token);
-  const { networkTakesNewToken } = useNetworkTakesNewToken();
+  const { networkTakesFold } = useNetworkTakesFold();
   // The network ignores a stake in the new token made before its upgrade, for good.
-  if (token.lane === STAKING_LANE.NEW_TOKEN && networkTakesNewToken === false) {
+  if (token.lane === STAKING_LANE.FOLD && networkTakesFold === false) {
     return (
       <StakeInfo contract={contract} isSubmitting={false}>
         <div

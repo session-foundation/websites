@@ -1,6 +1,6 @@
 'use client';
 
-import { useNetworkTakesNewToken } from '@/hooks/useNetworkTakesNewToken';
+import { useNetworkTakesFold } from '@/hooks/useNetworkTakesFold';
 import {
   formatTokenBigInt,
   useStakingTokens,
@@ -14,13 +14,13 @@ import { useTranslations } from 'next-intl';
  * holds any. Undefined before then, and the button shows its own SESH balance.
  */
 function useHeaderBalance() {
-  const { sesh, newToken } = useStakingTokens();
-  const { networkTakesNewToken } = useNetworkTakesNewToken();
-  const showNewToken = !!newToken && networkTakesNewToken === true;
-  const { balance: newTokenBalance } = useTokenBalance(showNewToken ? newToken.address : undefined);
-  const { balance: seshBalance } = useTokenBalance(showNewToken ? sesh?.address : undefined);
-  if (!showNewToken || newTokenBalance === undefined) return undefined;
-  const parts = [formatTokenBigInt(newTokenBalance, newToken)];
+  const { sesh, fold } = useStakingTokens();
+  const { networkTakesFold } = useNetworkTakesFold();
+  const showFold = !!fold && networkTakesFold === true;
+  const { balance: foldBalance } = useTokenBalance(showFold ? fold.address : undefined);
+  const { balance: seshBalance } = useTokenBalance(showFold ? sesh?.address : undefined);
+  if (!showFold || foldBalance === undefined) return undefined;
+  const parts = [formatTokenBigInt(foldBalance, fold)];
   if (sesh && seshBalance) parts.push(formatTokenBigInt(seshBalance, sesh));
   return parts.join(' · ');
 }

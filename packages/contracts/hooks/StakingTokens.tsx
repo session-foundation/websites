@@ -40,8 +40,8 @@ export function useStakingTokens() {
     functionName: 'stakingRequirement',
     chainIdOverride: stakingChainId,
   });
-  const { data: newTokenAddress, status: newTokenStatus } = useQuery({
-    queryKey: ['stakingNewToken', stakingChainId],
+  const { data: foldAddress, status: foldStatus } = useQuery({
+    queryKey: ['stakingFoldToken', stakingChainId],
     queryFn: () =>
       readIfImplemented(() =>
         readContract(config, {
@@ -52,26 +52,26 @@ export function useStakingTokens() {
         })
       ),
   });
-  const hasNewToken = !!newTokenAddress && newTokenAddress !== zeroAddress;
-  const { data: newTokenRequirement, status: requirementStatus } = useContractReadQuery({
+  const hasFold = !!foldAddress && foldAddress !== zeroAddress;
+  const { data: foldRequirement, status: requirementStatus } = useContractReadQuery({
     contract: 'ServiceNodeRewards',
     functionName: 'foldStakingRequirement',
     chainIdOverride: stakingChainId,
-    enabled: hasNewToken,
+    enabled: hasFold,
   });
   const { data: symbol, status: symbolStatus } = useContractReadQuery({
     contract: 'Token',
     functionName: 'symbol',
     chainIdOverride: stakingChainId,
-    addressOverride: hasNewToken ? newTokenAddress : null,
-    enabled: hasNewToken,
+    addressOverride: hasFold ? foldAddress : null,
+    enabled: hasFold,
   });
   const { data: decimals, status: decimalsStatus } = useContractReadQuery({
     contract: 'Token',
     functionName: 'decimals',
     chainIdOverride: stakingChainId,
-    addressOverride: hasNewToken ? newTokenAddress : null,
-    enabled: hasNewToken,
+    addressOverride: hasFold ? foldAddress : null,
+    enabled: hasFold,
   });
 
   return useMemo(() => {
@@ -85,27 +85,24 @@ export function useStakingTokens() {
             requirement: seshRequirement,
           }
         : undefined;
-    const newToken: StakingToken | undefined =
-      hasNewToken &&
-      newTokenRequirement !== undefined &&
-      symbol !== undefined &&
-      decimals !== undefined
+    const fold: StakingToken | undefined =
+      hasFold && foldRequirement !== undefined && symbol !== undefined && decimals !== undefined
         ? {
-            lane: STAKING_LANE.NEW_TOKEN,
-            address: newTokenAddress,
+            lane: STAKING_LANE.FOLD,
+            address: foldAddress,
             symbol,
             decimals,
-            requirement: newTokenRequirement,
+            requirement: foldRequirement,
           }
         : undefined;
     const statuses = [
       seshStatus,
-      newTokenStatus,
-      ...(hasNewToken ? [requirementStatus, symbolStatus, decimalsStatus] : []),
+      foldStatus,
+      ...(hasFold ? [requirementStatus, symbolStatus, decimalsStatus] : []),
     ];
     return {
       sesh,
-      newToken,
+      fold,
       isLoading: statuses.some((status) => status !== 'success'),
       isError: statuses.includes('error'),
     };
@@ -113,10 +110,10 @@ export function useStakingTokens() {
     stakingChainId,
     seshRequirement,
     seshStatus,
-    hasNewToken,
-    newTokenAddress,
-    newTokenStatus,
-    newTokenRequirement,
+    hasFold,
+    foldAddress,
+    foldStatus,
+    foldRequirement,
     requirementStatus,
     symbol,
     symbolStatus,
@@ -270,18 +267,18 @@ export function useGrandfathered(
 export function useContractsFromBeforeUpgrade(contracts: Array<Address>) {
   const { config } = useWallet();
   const stakingChainId = useStakingChainId();
-  const { newToken } = useStakingTokens();
+  const { fold } = useStakingTokens();
 
   const results = useQueries({
     queries: contracts.map((address) => ({
       ...contributionContractTokenQuery(config, stakingChainId, address),
-      enabled: !!newToken,
+      enabled: !!fold,
     })),
   });
 
   // The cards make the same read, so its answer is cached before the upgrade too, when every
   // contract lacks `TOKEN()` and none is closed.
-  const fromBefore = newToken
+  const fromBefore = fold
     ? contracts.filter((_, i) => results[i]?.data === null).map((address) => address.toLowerCase())
     : [];
   const key = fromBefore.join();
@@ -389,14 +386,14 @@ export function useGrandfatheredEntries(pubkeys: Array<string>, { enabled = true
 export function useNodesPastSeshWindow(
   nodes: Array<{ pubkey: string; beneficiary?: string | null }>
 ) {
-  const { newToken } = useStakingTokens();
+  const { fold } = useStakingTokens();
   const entries = useGrandfatheredEntries(
     nodes.map(({ pubkey }) => pubkey),
-    { enabled: !!newToken }
+    { enabled: !!fold }
   );
 
   const now = Math.trunc(Date.now() / 1000);
-  const past = newToken
+  const past = fold
     ? nodes
         .filter(({ beneficiary }, i) => {
           const entry = entries[i];

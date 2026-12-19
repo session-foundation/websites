@@ -26,8 +26,8 @@ export function ClaimTokensDialog({
     addressOverride: address,
   });
   // Before the upgrade a claim over the limit reverts; the upgraded contract pays what it can.
-  const { newToken, isLoading: isLoadingTokens } = useStakingTokens();
-  const isClaimOverLimit = isSeshClaimOverLimit && !isLoadingTokens && !newToken;
+  const { fold, isLoading: isLoadingTokens } = useStakingTokens();
+  const isClaimOverLimit = isSeshClaimOverLimit && !isLoadingTokens && !fold;
 
   const { data: claimData, isError } = useStakingBackendQueryWithParams(
     getRewardsClaimSignature,
