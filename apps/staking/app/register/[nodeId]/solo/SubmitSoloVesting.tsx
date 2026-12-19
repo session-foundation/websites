@@ -43,10 +43,12 @@ export function SubmitSoloVesting({ params }: { params: UseRegisterNodeParams })
       blsSignature: params.blsSignature,
       nodePubKey: params.nodePubKey,
       userSignature: params.userSignature,
+      bls381: params.bls381,
       rewardsAddress,
       vestingContractAddress: vestingContractAddress,
+      stakeAmount: stakingToken.requirement,
     };
-  }, [params, vestingContractAddress]);
+  }, [params, vestingContractAddress, stakingToken.requirement]);
 
   const {
     registerAndStake,
