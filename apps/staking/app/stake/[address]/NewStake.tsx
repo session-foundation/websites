@@ -23,8 +23,8 @@ import { PREFERENCE, SESSION_NODE_MIN_STAKE_MULTI_OPERATOR } from '@/lib/constan
 import { NEXT_PUBLIC_TESTNET } from '@/lib/env';
 import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
 import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
-import { useTOS } from '@/providers/tos-provider';
 import { useDecimalDelimiter } from '@/lib/locale-client';
+import { useTOS } from '@/providers/tos-provider';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
 import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
@@ -44,15 +44,15 @@ import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { safeTrySync } from '@session/util-js/try';
 import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
 import { useWallet } from '@session/wallet/hooks/useWallet';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { usePreferences } from 'usepref';
 import { formatUnits, isAddress, isAddressEqual } from 'viem';
 import { arbitrum } from 'viem/chains';
-import type { StakeOrder } from './stakeOrder';
 import { z } from 'zod';
+import type { StakeOrder } from './stakeOrder';
 
 const StakeFunding = dynamic(() => import('./StakeFunding'), { ssr: false });
 

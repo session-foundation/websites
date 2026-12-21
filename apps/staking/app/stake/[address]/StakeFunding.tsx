@@ -16,11 +16,11 @@ import {
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  http,
   type Address,
   createPublicClient,
   formatEther,
   formatUnits,
-  http,
   isHash,
   zeroAddress,
 } from 'viem';
@@ -68,7 +68,7 @@ type Props = { order: StakeOrder; onCancel: () => void; onCredit: () => Promise<
 
 const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
 const units = (amount: bigint, token: { symbol: string; decimals: number } = sesh) =>
-  formatUnits(amount, token.decimals) + ' ' + token.symbol;
+  `${formatUnits(amount, token.decimals)} ${token.symbol}`;
 
 export default function StakeFunding(props: Props) {
   // Web3Sheet and the SDK can resolve different wagmi peers. Share the portal's
@@ -135,7 +135,7 @@ function FundingAccount(props: Props) {
           {t('login')}
         </Button>
       ) : (
-        <p role="status">{t('checking')}</p>
+        <output>{t('checking')}</output>
       )}
       <Button data-testid="button:funding-back" variant="ghost" onClick={props.onCancel}>
         {t('back')}
@@ -159,7 +159,7 @@ function ResumeStake(props: Props & { embedded: Address }) {
   if (delivery) return <FundingReview {...props} originalAmount={delivery} />;
   return (
     <>
-      <p role="status">{error || (loading ? t('checking') : t('noPending'))}</p>
+      <output>{error || (loading ? t('checking') : t('noPending'))}</output>
       {error && (
         <Button data-testid="button:funding-check-status" onClick={refresh}>
           {t('check')}
@@ -312,7 +312,7 @@ function FundingReview({
   }
 
   if (credited)
-    return <p role="status">{t('confirmed', { amount: units(order.amount), beneficiary })}</p>;
+    return <output>{t('confirmed', { amount: units(order.amount), beneficiary })}</output>;
   return (
     <div className="flex min-w-0 flex-col gap-3 break-words text-sm">
       <p>
@@ -371,12 +371,12 @@ function FundingReview({
               ) : null}
             </>
           ) : selected && !problem ? (
-            <p role="status">{t('quoting')}</p>
+            <output>{t('quoting')}</output>
           ) : null}
         </>
       ) : null}
       {(pending || busy || status.recoveryChecking) && (
-        <p role="status">{status.statusMsg || t('checking')}</p>
+        <output>{status.statusMsg || t('checking')}</output>
       )}
       {shortfall === 0n &&
         !pending &&

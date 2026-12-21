@@ -1,7 +1,7 @@
 import { SENT_DECIMALS, SENT_SYMBOL, addresses } from '@session/contracts';
 import {
-  ServiceNodeContributionAbi as abi,
   ServiceNodeContributionFactoryAbi,
+  ServiceNodeContributionAbi as abi,
 } from '@session/contracts/abis';
 import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type { ContributionContract } from '@session/staking-api-js/schema';
@@ -59,7 +59,7 @@ export function stakeKey({ node, owner, beneficiary, amount }: StakeOrder) {
     beneficiary,
     amount,
   ];
-  return 'session-' + keccak256(stringToHex(fields.join(':').toLowerCase()));
+  return `session-${keccak256(stringToHex(fields.join(':').toLowerCase()))}`;
 }
 
 function calls({ node, amount, beneficiary }: StakeOrder) {
@@ -139,11 +139,14 @@ export function originalDelivery(
   return action?.externalExecution ? BigInt(action.externalExecution.inputAmount) : undefined;
 }
 
+const hexPrefix = /^0x/;
+const delegatedAccount = /^0xef0100[0-9a-f]{40}$/i;
+
 export async function checkStake(client: PublicClient, order: StakeOrder, resume: boolean) {
   const { node, amount, owner, beneficiary, shortfall } = order;
   const code = await client.getCode({ address: owner });
   // The SDK can resume direct top-level wallet transactions only.
-  if (code && code !== '0x' && !/^0xef0100[0-9a-f]{40}$/i.test(code))
+  if (code && code !== '0x' && !delegatedAccount.test(code))
     throw new Error(
       'This wallet cannot resume cross-chain staking. Stake from your Arbitrum balance.'
     );
@@ -192,7 +195,7 @@ export async function checkStake(client: PublicClient, order: StakeOrder, resume
     !isAddressEqual(token, sesh.address) ||
     !isAddressEqual(rewards, addresses.ServiceNodeRewards[arbitrum.id]) ||
     status !== CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib ||
-    params.serviceNodePubkey !== BigInt('0x' + node.service_node_pubkey.replace(/^0x/, '')) ||
+    params.serviceNodePubkey !== BigInt(`0x${node.service_node_pubkey.replace(hexPrefix, '')}`) ||
     params.fee !== node.fee ||
     !isAddressEqual(operator, node.operator_address) ||
     manual !== node.manual_finalize ||
