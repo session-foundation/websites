@@ -20,6 +20,10 @@ import { WalletInteractionButtonWithLocales } from '@/components/WalletInteracti
 import { useBannedRewardsAddresses } from '@/hooks/useBannedRewardsAddresses';
 import type { UseContributeStakeToOpenNodeParams } from '@/hooks/useContributeStakeToOpenNode';
 import { PREFERENCE, SESSION_NODE_MIN_STAKE_MULTI_OPERATOR } from '@/lib/constants';
+import { NEXT_PUBLIC_TESTNET } from '@/lib/env';
+import { REMOTE_FEATURE_FLAG } from '@/lib/feature-flags';
+import { useRemoteFeatureFlagQuery } from '@/lib/feature-flags-client';
+import { useTOS } from '@/providers/tos-provider';
 import { useDecimalDelimiter } from '@/lib/locale-client';
 import { useUser } from '@/providers/user-provider';
 import { useVesting } from '@/providers/vesting-provider';
@@ -27,22 +31,30 @@ import { ButtonDataTestId, InputDataTestId } from '@/testing/data-test-ids';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { SENT_DECIMALS, SENT_SYMBOL } from '@session/contracts';
 import { formatSENTBigIntNoRounding } from '@session/contracts/hooks/Token';
+import { CONTRIBUTION_CONTRACT_STATUS } from '@session/staking-api-js/enums';
 import type { ContributionContract } from '@session/staking-api-js/schema';
 import { EditButton } from '@session/ui/components/EditButton';
 import { PubKey } from '@session/ui/components/PubKey';
 import { cn } from '@session/ui/lib/utils';
+import { Button } from '@session/ui/ui/button';
 import { Form, FormErrorMessage, FormField, useForm } from '@session/ui/ui/form';
 import { isEthereumAddress } from '@session/util-crypto/keys';
 import { bigIntMin, bigIntToString, stringToBigInt } from '@session/util-crypto/maths';
 import { areEthereumAddressesEqual } from '@session/util-crypto/string';
 import { safeTrySync } from '@session/util-js/try';
 import { useWalletTokenBalance } from '@session/wallet/components/WalletButton';
+import { useWallet } from '@session/wallet/hooks/useWallet';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { ErrorBoundary } from 'next/dist/client/components/error-boundary';
 import { useEffect, useMemo, useState } from 'react';
 import { usePreferences } from 'usepref';
-import { isAddress } from 'viem';
+import { formatUnits, isAddress, isAddressEqual } from 'viem';
+import { arbitrum } from 'viem/chains';
+import type { StakeOrder } from './stakeOrder';
 import { z } from 'zod';
+
+const StakeFunding = dynamic(() => import('./StakeFunding'), { ssr: false });
 
 type GetStakeFormSchemaArgs = {
   stakeAmount: GetStakeAmountFormFieldSchemaArgs;
@@ -60,15 +72,18 @@ export type StakeFormSchema = z.infer<ReturnType<typeof getStakeFormSchema>>;
 export function NewStake({
   contract,
   refetch,
-}: { contract: ContributionContract; refetch: () => void }) {
+}: {
+  contract: ContributionContract;
+  refetch: () => void;
+}) {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const { getItem } = usePreferences();
   const [acceptedNotice, setAcceptedNotice] = useState<boolean>(
     !!getItem(PREFERENCE.INFO_NOTICE_DONT_SHOW_STAKE)
   );
-  const [stakingParams, setStakingParams] = useState<UseContributeStakeToOpenNodeParams | null>(
-    null
-  );
+  const [stakingParams, setStakingParams] = useState<
+    (UseContributeStakeToOpenNodeParams & { funding?: StakeOrder }) | null
+  >(null);
 
   const { activeAddress, connectedAddress } = useUser();
   const { activeContract: vestingContract, isLoading } = useVesting();
@@ -89,7 +104,23 @@ export function NewStake({
     [activeAddress, contract.operator_address]
   );
 
-  const { value: balanceValue } = useWalletTokenBalance();
+  const { value: balanceValue, refetch: refreshBalance } = useWalletTokenBalance();
+  const { chainId } = useWallet();
+  const acceptedTerms = useTOS();
+  const { enabled: disabled, isLoading: checking } = useRemoteFeatureFlagQuery(
+    REMOTE_FEATURE_FLAG.DISABLE_NODE_STAKING_MULTI
+  );
+  const canFund =
+    !NEXT_PUBLIC_TESTNET &&
+    !vestingContract &&
+    !isLoading &&
+    acceptedTerms &&
+    !disabled &&
+    !checking &&
+    contract.status === CONTRIBUTION_CONTRACT_STATUS.OpenForPublicContrib &&
+    connectedAddress &&
+    areEthereumAddressesEqual(connectedAddress, activeAddress);
+  const funding = stakingParams?.funding;
 
   const { minStake, maxStake } = getContributionRangeForWallet(contract, activeAddress);
 
@@ -137,8 +168,13 @@ export function NewStake({
     mode: 'onChange',
   });
 
-  const onSubmit = (data: StakeFormSchema) => {
-    setIsSubmitting(true);
+  const onSubmit = (data: StakeFormSchema, resume = false) => {
+    if (
+      stakingParams ||
+      (!NEXT_PUBLIC_TESTNET &&
+        (chainId !== arbitrum.id || (!vestingContract && balanceValue === undefined)))
+    )
+      return;
 
     // TODO: this should not be required, the schema should infer the type properly but I cant seem to get it to work.
     let rewardsAddress = isEthereumAddress(data.rewardsAddress) ? data.rewardsAddress : undefined;
@@ -181,7 +217,7 @@ export function NewStake({
     }
 
     const [errBigInt, stakeAmount] = safeTrySync(() =>
-      stringToBigInt(data.stakeAmount, SENT_DECIMALS)
+      stringToBigInt(data.stakeAmount, SENT_DECIMALS, decimalDelimiter)
     );
 
     if (errBigInt) {
@@ -192,30 +228,60 @@ export function NewStake({
       return;
     }
 
+    const missing =
+      !vestingContract && balanceValue !== undefined && stakeAmount > balanceValue
+        ? stakeAmount - balanceValue
+        : 0n;
+    const useFunding = !NEXT_PUBLIC_TESTNET && (resume || missing > 0n);
+    if (useFunding && (!canFund || !connectedAddress || balanceValue === undefined)) return;
+
+    setIsSubmitting(true);
     setStakingParams({
-      stakeAmount: stakeAmount,
+      funding:
+        useFunding && connectedAddress
+          ? {
+              owner: connectedAddress,
+              node: contract,
+              amount: stakeAmount,
+              shortfall: resume ? 0n : missing,
+              beneficiary: rewardsAddress,
+            }
+          : undefined,
+      stakeAmount,
       contractAddress: contract.address,
       beneficiary: rewardsAddress,
     });
   };
 
   const handleEdit = () => {
+    setIsSubmitting(false);
     setStakingParams(null);
   };
 
   const watchedStakeAmount = form.watch('stakeAmount');
 
   const watchedStakeAmountBigInt = useMemo(() => {
-    const [err, amount] = safeTrySync(() => stringToBigInt(watchedStakeAmount, SENT_DECIMALS));
+    const [err, amount] = safeTrySync(() =>
+      stringToBigInt(watchedStakeAmount, SENT_DECIMALS, decimalDelimiter)
+    );
     if (err) return 0n;
 
     return amount;
-  }, [watchedStakeAmount]);
+  }, [watchedStakeAmount, decimalDelimiter]);
+
+  const shortfall =
+    canFund &&
+    chainId === arbitrum.id &&
+    balanceValue !== undefined &&
+    watchedStakeAmountBigInt > balanceValue
+      ? watchedStakeAmountBigInt - balanceValue
+      : 0n;
+  const fundLabel = dictionary('funding.open', { amount: formatUnits(shortfall, SENT_DECIMALS) });
 
   const watchedRewardsAddress = form.watch('rewardsAddress');
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && !funding) {
       form.reset(defaultValues);
       /**
        * Trigger the form validation on load and on form reload. This means the user will see an
@@ -223,7 +289,7 @@ export function NewStake({
        */
       void form.trigger('stakeAmount');
     }
-  }, [isLoading, defaultValues, form]);
+  }, [isLoading, defaultValues, form, funding]);
 
   return (
     <StakeInfo contract={contract} isSubmitting={isSubmitting}>
@@ -241,9 +307,9 @@ export function NewStake({
             label={dictionaryShared('rewardsAddress')}
             tooltip={dictionaryShared('rewardsAddressDescription')}
           >
-            {watchedRewardsAddress ? (
+            {funding || watchedRewardsAddress ? (
               <PubKey
-                pubKey={watchedRewardsAddress}
+                pubKey={funding?.beneficiary ?? watchedRewardsAddress}
                 force="collapse"
                 alwaysShowCopyButton
                 leadingChars={8}
@@ -276,7 +342,7 @@ export function NewStake({
       ) : null}
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={form.handleSubmit((data) => onSubmit(data))}
           className={cn(
             activeAddress && !stakingParams && allowNewStake ? 'flex flex-col gap-4' : 'hidden'
           )}
@@ -330,10 +396,26 @@ export function NewStake({
             type="submit"
             className="w-full"
             data-testid={ButtonDataTestId.Stake_Submit_Confirm}
-            aria-label={dictionary('buttonStake.aria')}
+            aria-label={shortfall ? fundLabel : dictionary('buttonStake.aria')}
+            disabled={
+              !NEXT_PUBLIC_TESTNET &&
+              !vestingContract &&
+              chainId === arbitrum.id &&
+              (balanceValue === undefined || (watchedStakeAmountBigInt > balanceValue && !canFund))
+            }
           >
-            {dictionary('buttonStake.text')}
+            {shortfall ? fundLabel : dictionary('buttonStake.text')}
           </WalletInteractionButtonWithLocales>
+          {canFund && chainId === arbitrum.id && !shortfall && balanceValue !== undefined ? (
+            <WalletInteractionButtonWithLocales
+              type="button"
+              variant="ghost"
+              data-testid="button:stake-resume-funding"
+              onClick={form.handleSubmit((data) => onSubmit(data, true))}
+            >
+              {dictionary('funding.resume')}
+            </WalletInteractionButtonWithLocales>
+          ) : null}
           <FormErrorMessage />
         </form>
       </Form>
@@ -349,7 +431,27 @@ export function NewStake({
       ) : null}
       <ErrorBoundary errorComponent={ErrorStake}>
         {acceptedNotice && stakingParams ? (
-          vestingContract ? (
+          funding ? (
+            canFund &&
+            connectedAddress &&
+            isAddressEqual(connectedAddress, funding.owner) &&
+            areEthereumAddressesEqual(contract.address, funding.node.address) &&
+            !bannedRewardsAddresses.some(({ address }) =>
+              isAddressEqual(address, funding.beneficiary)
+            ) ? (
+              <StakeFunding
+                order={funding}
+                onCancel={handleEdit}
+                onCredit={async () => {
+                  await Promise.all([refreshBalance(), refetch()]);
+                }}
+              />
+            ) : (
+              <Button data-testid="button:funding-back" variant="ghost" onClick={handleEdit}>
+                {dictionary('funding.back')}
+              </Button>
+            )
+          ) : vestingContract ? (
             <SubmitContributeFundsVesting
               stakingParams={stakingParams}
               setIsSubmitting={setIsSubmitting}

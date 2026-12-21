@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.5.0",
+    "@privy-io/react-auth": "3.53.1",
     "@session/auth": "workspace:*",
     "@session/contracts": "workspace:*",
     "@session/feature-flags": "workspace:*",
@@ -31,6 +32,7 @@
     "@session/util-logger": "workspace:*",
     "@session/util-react": "workspace:*",
     "@session/wallet": "workspace:*",
+    "@spicenet-io/spiceflow-ui": "5.0.9",
     "@tanstack/react-query": "5.61.5",
     "better-sqlite3-multiple-ciphers": "11.1.2",
     "bufferutil": "^4.0.8",
@@ -50,6 +52,7 @@
     "usepref": "^1.0.1",
     "utf-8-validate": "^6.0.5",
     "viem": "2.21.54",
+    "wagmi": "2.13.5",
     "zod": "^3.23.8"
   },
   "devDependencies": {
