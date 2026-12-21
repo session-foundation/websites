@@ -19,6 +19,7 @@ import {
   hasContribution,
   liveNodeAbi,
   matchesStake,
+  originalDelivery,
   sesh,
   stakeCalls,
   stakeKey,
@@ -93,6 +94,7 @@ function client(overrides: Record<string, unknown> = {}, reward: Address = benef
     ...overrides,
   };
   return {
+    getCode: async () => overrides.code,
     multicall: async ({ contracts }: { contracts: { functionName: string }[] }) =>
       contracts.map(({ functionName }) => values[functionName]),
     getTransactionReceipt: async () => receipt,
@@ -142,7 +144,12 @@ describe('Session wallet funding', () => {
       inputAmount: String(order.shortfall),
       calls: calls.map((call) => ({ ...call, value: '0' })),
     } as NonNullable<AcceptedActionStatus['externalExecution']>;
-    expect(matchesStake({ ...order, shortfall: 0n }, saved)).toBe(true);
+    const pending = { externalExecution: saved, user: owner } as AcceptedActionStatus;
+    const delivered = { ...order, shortfall: 0n };
+    expect(originalDelivery(delivered, owner, [pending])).toBe(order.shortfall);
+    expect(originalDelivery(delivered, beneficiary, [pending])).toBeUndefined();
+    expect(originalDelivery(delivered, owner, [])).toBeUndefined();
+    expect(matchesStake(delivered, saved)).toBe(true);
     expect(matchesStake({ ...order, beneficiary: owner }, saved)).toBe(false);
     expect(matchesStake({ ...order, amount: order.amount + 1n }, saved)).toBe(false);
     expect(matchesStake({ ...order, node: { ...node, fee: 4100 } }, saved)).toBe(false);
@@ -151,6 +158,8 @@ describe('Session wallet funding', () => {
 
   it('checks fresh balance, eligibility, reservation, fee and remaining capacity', async () => {
     await checkStake(client(), order, false);
+    await checkStake(client({ code: '0xef0100' + 'ab'.repeat(20) }), order, false);
+    await expect(checkStake(client({ code: '0x6000' }), order, false)).rejects.toThrow();
     await checkStake(
       client({
         totalReservedContribution: order.amount,

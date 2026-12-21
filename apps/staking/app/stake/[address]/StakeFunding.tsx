@@ -10,10 +10,11 @@ import {
   assetPositionId,
   relayerService,
   useSpiceAccount,
+  useSpiceActionActivity,
   useSpiceSupply,
 } from '@spicenet-io/spiceflow-ui';
 import { useTranslations } from 'next-intl';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Address,
   createPublicClient,
@@ -30,6 +31,7 @@ import {
   checkStake,
   confirmStake,
   matchesStake,
+  originalDelivery,
   sesh,
   stakeCalls,
   stakeKey,
@@ -115,12 +117,16 @@ function FundingAccount(props: Props) {
         same(account.address, embeddedAddress)
     )
   ) {
-    return <FundingReview {...props} embedded={embeddedAddress} key={embeddedAddress} />;
+    return props.order.shortfall === 0n ? (
+      <ResumeStake {...props} embedded={embeddedAddress} key={embeddedAddress} />
+    ) : (
+      <FundingReview {...props} embedded={embeddedAddress} key={embeddedAddress} />
+    );
   }
   return (
     <>
       <p className="break-words text-sm">{t('consent', { owner })}</p>
-      {ready && authenticated && !linked ? (
+      {ready && authenticated ? (
         <Button data-testid="button:funding-sign-out" onClick={() => void logout()}>
           {t('switch')}
         </Button>
@@ -138,7 +144,41 @@ function FundingAccount(props: Props) {
   );
 }
 
-function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedded: Address }) {
+function ResumeStake(props: Props & { embedded: Address }) {
+  const t = useTranslations('actionModules.staking.funding');
+  const [delivery, setDelivery] = useState<bigint>();
+  const { actions, loading, error, refresh } = useSpiceActionActivity(props.embedded, !delivery, {
+    pendingOnly: true,
+  });
+  useEffect(() => {
+    if (!delivery && !loading && !error)
+      setDelivery(originalDelivery(props.order, props.embedded, actions));
+  }, [actions, loading, error, delivery, props.order, props.embedded]);
+
+  // External payment recovery requires the original positive output, even after delivery.
+  if (delivery) return <FundingReview {...props} originalAmount={delivery} />;
+  return (
+    <>
+      <p role="status">{error || (loading ? t('checking') : t('noPending'))}</p>
+      {error && (
+        <Button data-testid="button:funding-check-status" onClick={refresh}>
+          {t('check')}
+        </Button>
+      )}
+      <Button data-testid="button:funding-back" variant="ghost" onClick={props.onCancel}>
+        {t('back')}
+      </Button>
+    </>
+  );
+}
+
+function FundingReview({
+  order,
+  embedded,
+  onCancel,
+  onCredit,
+  originalAmount,
+}: Props & { embedded: Address; originalAmount?: bigint }) {
   const t = useTranslations('actionModules.staking.funding');
   const { connector } = useAccount();
   const { owner, shortfall, node, beneficiary } = order;
@@ -148,7 +188,7 @@ function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedd
   const [resuming, setResuming] = useState(false);
   const submitting = useRef(false);
   const key = stakeKey(order);
-  const paymentAmount = formatUnits(shortfall, sesh.decimals);
+  const paymentAmount = formatUnits(originalAmount ?? shortfall, sesh.decimals);
   const buildActionCalls = useCallback(
     (amount: bigint, ctx: BuildActionCallsContext) => stakeCalls(order, amount, ctx),
     [order]
@@ -177,6 +217,7 @@ function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedd
     buildActionCalls,
     async beforeSubmit(review) {
       if (
+        originalAmount ||
         !source ||
         !ready ||
         !review.feeQuote ||
@@ -241,7 +282,7 @@ function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedd
   const gasSource = reserve?.fundingSource;
 
   async function submit() {
-    if (submitting.current || !flow.canExecute || (!retry && !ready)) return;
+    if (submitting.current || !flow.canExecute || (!retry && (originalAmount || !ready))) return;
     submitting.current = true;
     setError('');
     try {
@@ -277,6 +318,7 @@ function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedd
       <p>
         {t('approval', { amount: units(order.amount), node: node.address, owner, beneficiary })}
       </p>
+      {review && <p>{t('capacity')}</p>}
       {review ? (
         <>
           <label className="flex flex-col gap-1">
@@ -339,9 +381,16 @@ function FundingReview({ order, embedded, onCancel, onCredit }: Props & { embedd
       {shortfall === 0n &&
         !pending &&
         !status.recoveryChecking &&
+        !status.activity.loading &&
+        !problem &&
         !busy &&
         !status.finalizationError && <p>{t('noPending')}</p>}
       {problem && <p role="alert">{problem}</p>}
+      {status.recoveryError && !busy && (
+        <Button data-testid="button:funding-check-status" onClick={() => void flow.refreshStatus()}>
+          {t('check')}
+        </Button>
+      )}
       {status.finalizationError ? (
         <Button data-testid="button:funding-check" onClick={flow.retryFinalization}>
           {t('receipt')}

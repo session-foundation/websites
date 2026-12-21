@@ -125,8 +125,28 @@ export function matchesStake(
   );
 }
 
+export function originalDelivery(
+  order: StakeOrder,
+  embedded: Address,
+  actions: AcceptedActionStatus[]
+) {
+  const action = actions.find(
+    (item) =>
+      item.user.toLowerCase() === embedded.toLowerCase() &&
+      item.externalExecution &&
+      matchesStake(order, item.externalExecution)
+  );
+  return action?.externalExecution ? BigInt(action.externalExecution.inputAmount) : undefined;
+}
+
 export async function checkStake(client: PublicClient, order: StakeOrder, resume: boolean) {
   const { node, amount, owner, beneficiary, shortfall } = order;
+  const code = await client.getCode({ address: owner });
+  // The SDK can resume direct top-level wallet transactions only.
+  if (code && code !== '0x' && !/^0xef0100[0-9a-f]{40}$/i.test(code))
+    throw new Error(
+      'This wallet cannot resume cross-chain staking. Stake from your Arbitrum balance.'
+    );
   const contract = { address: node.address, abi };
   const [
     enrolled,

@@ -254,6 +254,7 @@ export function NewStake({
   };
 
   const handleEdit = () => {
+    if (funding) setAcceptedNotice(!!getItem(PREFERENCE.INFO_NOTICE_DONT_SHOW_STAKE));
     setIsSubmitting(false);
     setStakingParams(null);
   };
@@ -281,7 +282,7 @@ export function NewStake({
   const watchedRewardsAddress = form.watch('rewardsAddress');
 
   useEffect(() => {
-    if (!isLoading && !funding) {
+    if (!isLoading) {
       form.reset(defaultValues);
       /**
        * Trigger the form validation on load and on form reload. This means the user will see an
@@ -289,14 +290,14 @@ export function NewStake({
        */
       void form.trigger('stakeAmount');
     }
-  }, [isLoading, defaultValues, form, funding]);
+  }, [isLoading, defaultValues, form]);
 
   return (
     <StakeInfo contract={contract} isSubmitting={isSubmitting}>
       {activeAddress ? (
         <ContributeFundsFeeActionModuleRow
           contract={contract}
-          stakeAmount={watchedStakeAmountBigInt}
+          stakeAmount={funding?.amount ?? watchedStakeAmountBigInt}
           minStake={minStake}
           maxStake={maxStake}
         />
@@ -330,7 +331,10 @@ export function NewStake({
             tooltip={dictionaryShared('stakeAmountDescription')}
           >
             <span className="font-semibold">
-              {watchedStakeAmount} {SENT_SYMBOL}
+              {funding
+                ? bigIntToString(funding.amount, SENT_DECIMALS, decimalDelimiter)
+                : watchedStakeAmount}{' '}
+              {SENT_SYMBOL}
             </span>
             <EditButton
               onClick={handleEdit}
