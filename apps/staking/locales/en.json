@@ -512,6 +512,36 @@
           "aria": "Remove stake from the node and delete the registration"
         }
       },
+      "funding": {
+        "open": "Fund {amount} SESH with Spice Flow",
+        "resume": "Resume Spice Flow stake",
+        "back": "Back to stake",
+        "consent": "Sign in with {owner} to use your Spicenet account and funding wallet across participating apps. Your connected wallet will stake the SESH.",
+        "switch": "Sign out and reconnect your staking wallet",
+        "check": "Check pending stake",
+        "login": "Sign in with staking wallet",
+        "checking": "Checking wallet and pending stakes…",
+        "walletChanged": "Reconnect the staking wallet on Arbitrum One.",
+        "quoteChanged": "The funding quote changed. Review the new amount.",
+        "receipt": "Check contribution receipt",
+        "mismatch": "The pending stake does not match this node, wallet, amount and rewards address.",
+        "failed": "Funding could not continue. Check your wallet activity.",
+        "insufficient": "Insufficient balance for the payment and fees.",
+        "confirmed": "Confirmed a contribution of {amount}. Rewards address: {beneficiary}.",
+        "approval": "On Arbitrum One, {owner} will approve {amount} for {node} and contribute it. Rewards go to {beneficiary}. Wallet gas is separate.",
+        "receive": "Receive {amount} on Arbitrum One",
+        "capacity": "Funding does not reserve a slot. If the node fills, delivered SESH stays in your wallet.",
+        "choose": "Choose a token and network",
+        "empty": "No available balance on other networks",
+        "unavailable": "This balance is unavailable. Choose another token or network.",
+        "cap": "Maximum payment including fees: {amount} on {chain} ({token}).",
+        "fees": "Spicenet fee: {platform}. Network and bridge costs: {network}.",
+        "gas": "Includes delivery of {amount} ETH for Arbitrum gas.",
+        "extra": "Additional gas payment: {amount} on chain {chain}.",
+        "quoting": "Checking the route and fees…",
+        "noPending": "No matching stake found. Enter the original stake amount and rewards address.",
+        "confirm": "Fund and stake"
+      },
       "buttonStake": {
         "text": "Stake",
         "aria": "Stake to the node"
