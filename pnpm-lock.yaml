@@ -9,6 +9,9 @@ overrides:
   '@types/react-dom': 19.0.4
   react-is: 19.0.0-rc.1
   next: 15.5.28
+  '@spicenet-io/spiceflow-ui@5.0.9>viem@2.21.54': '-'
+
+packageExtensionsChecksum: sha256-nWdChphwR56vtXp/D+9lMVm5nRC6EsjXI9YiYs94ZwU=
 
 importers:
 
@@ -185,7 +188,7 @@ importers:
         version: link:../../packages/wallet
       '@spicenet-io/spiceflow-ui':
         specifier: 5.0.9
-        version: 5.0.9(677fbfda4651d24b30a324d81b90befd)
+        version: 5.0.9(8782028c25e529bf7c270e26ae4630dc)
       '@tanstack/react-query':
         specifier: 5.61.5
         version: 5.61.5(react@19.0.0)
@@ -4483,7 +4486,6 @@ packages:
       '@tanstack/react-query': '>=5.0.0'
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
-      viem: '>=2.21.0'
       wagmi: '>=2.12.0'
     peerDependenciesMeta:
       '@privy-io/react-auth':
@@ -16708,22 +16710,28 @@ snapshots:
       - fastestsmallesttextencoderdecoder
     optional: true
 
-  '@spicenet-io/spiceflow-core@0.10.4(viem@2.21.54(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8))':
+  '@spicenet-io/spiceflow-core@0.10.4(viem@2.57.17(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8))':
     dependencies:
-      viem: 2.21.54(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8)
+      viem: 2.57.17(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8)
 
-  '@spicenet-io/spiceflow-ui@5.0.9(677fbfda4651d24b30a324d81b90befd)':
+  '@spicenet-io/spiceflow-ui@5.0.9(8782028c25e529bf7c270e26ae4630dc)':
     dependencies:
-      '@spicenet-io/spiceflow-core': 0.10.4(viem@2.21.54(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8))
+      '@spicenet-io/spiceflow-core': 0.10.4(viem@2.57.17(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8))
       '@swapper-finance/deposit-sdk': 0.3.2
       '@tanstack/react-query': 5.61.5(react@19.0.0)
       react: 19.0.0
       react-dom: 19.0.0(react@19.0.0)
       tslib: 2.8.1
-      viem: 2.21.54(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8)
+      viem: 2.57.17(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8)
       wagmi: 2.13.5(@react-native-async-storage/async-storage@1.23.1(react-native@0.74.1(@babel/core@7.26.0)(@babel/preset-env@7.24.5(@babel/core@7.26.0))(@types/react@19.0.11)(bufferutil@4.0.8)(react@19.0.0)(utf-8-validate@6.0.5)))(@tanstack/query-core@5.61.5)(@tanstack/react-query@5.61.5(react@19.0.0))(@types/react@19.0.11)(bufferutil@4.0.8)(immer@10.1.1)(react@19.0.0)(typescript@5.8.2)(utf-8-validate@6.0.5)(viem@2.21.54(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)(zod@3.23.8))(zod@3.23.8)
     optionalDependencies:
       '@privy-io/react-auth': 3.53.1(@react-native-async-storage/async-storage@1.23.1(react-native@0.74.1(@babel/core@7.26.0)(@babel/preset-env@7.24.5(@babel/core@7.26.0))(@types/react@19.0.11)(bufferutil@4.0.8)(react@19.0.0)(utf-8-validate@6.0.5)))(@solana-program/system@0.16.0(@solana/kit@8.7.0(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)))(@solana-program/token@0.16.1(@solana/kit@8.7.0(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5)))(@solana/kit@8.7.0(bufferutil@4.0.8)(typescript@5.8.2)(utf-8-validate@6.0.5))(@stripe/stripe-js@1.54.2)(@types/react@19.0.11)(bufferutil@4.0.8)(css-to-react-native@3.2.0)(date-fns@3.6.0)(immer@10.1.1)(react-dom@19.0.0(react@19.0.0))(react-native@0.74.1(@babel/core@7.26.0)(@babel/preset-env@7.24.5(@babel/core@7.26.0))(@types/react@19.0.11)(bufferutil@4.0.8)(react@19.0.0)(utf-8-validate@6.0.5))(react@19.0.0)(typescript@5.8.2)(use-sync-external-store@1.2.0(react@19.0.0))(utf-8-validate@6.0.5)(zod@3.23.8)
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
 
   '@stablelib/aead@1.0.1': {}
 
