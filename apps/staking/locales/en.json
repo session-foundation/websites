@@ -16,6 +16,7 @@
     "none": "None",
     "error": {
       "UserRejectedRequest": "user rejected the request",
+      "UnauthorizedProvider": "your wallet has not authorized this site for the connected account. Disconnect and reconnect your wallet, then try again",
       "InvalidBLSSignature": "invalid BLS signature, try again later",
       "InvalidBLSProofOfPossession": "BLS proof of possession is invalid",
       "SignatureExpired": "signature expired, try again later",
