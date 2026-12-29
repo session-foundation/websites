@@ -19,7 +19,7 @@ export default function useExitNode({
   blsSignature,
   excludedSigners,
 }: UseExitNodeParams) {
-  const dict = useTranslations('nodeCard.staked.requestExit.dialog.stage');
+  const dict = useTranslations('nodeCard.staked.exit.stage');
   const dictGeneral = useTranslations('general');
 
   const {

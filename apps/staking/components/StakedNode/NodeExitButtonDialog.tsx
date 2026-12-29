@@ -161,7 +161,7 @@ function NodeExitContractWriteDialog({
           aria-label={dictionary('buttons.submitAria')}
           className="w-full"
           data-testid={ButtonDataTestId.Staked_Node_Exit_Dialog_Submit}
-          disabled={isDisabled || simulateEnabled}
+          disabled={isDisabled || (simulateEnabled && status !== PROGRESS_STATUS.ERROR)}
           onClick={handleClick}
         >
           {dictionary('buttons.submit')}
